@@ -4,9 +4,7 @@ import static io.algernon.vespera.TestSteps.claim;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.JOB_START;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.NO_SCHEDULED_WRITE_MEANWHILE;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.STEPS_IN_JOB_ORDER;
-import static io.algernon.vespera.engine.pipeline.SixJobsForTests.WRITTEN_AT;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.ZONE;
-import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aClock;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aJob;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aReport;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aStep;
@@ -702,11 +700,15 @@ class EachStepsChartIsKeptBesideTheReportTest {
                         JOB_START.plusSeconds(EMBEDDING_SCORING_ENDS).toString(), false,
                         List.of(new Line("done", List.of(0.0, (double) BETWEEN_READINGS),
                                 List.of((double) SURVIVORS_SCORED, (double) SURVIVORS_SCORED))))));
-        claim("relevance scoring's chart is keyed by the same run, not finished, and starts at its own first sample: 5"
-                        + " survivors scored at seconds 0 and 10, nothing of embedding scoring's",
+        long relevanceScoringsFirstReading = BETWEEN_READINGS - EMBEDDING_SCORING_ENDS;
+        claim("relevance scoring's chart is keyed by the same run, not finished, and starts at its own step's start: 0"
+                        + " at second 0, then 5 survivors scored at its two readings, 5 and 15 s after it started,"
+                        + " nothing of embedding scoring's",
                 () -> assertThat(Chart.in(fileOf(StepNames.RELEVANCE_SCORING))).isEqualTo(new Chart(theRun, null,
-                        false, List.of(new Line("done", List.of(0.0, (double) BETWEEN_READINGS),
-                                List.of((double) SURVIVORS_SCORED_FOR_RELEVANCE,
+                        false, List.of(new Line("done",
+                                List.of(0.0, (double) relevanceScoringsFirstReading,
+                                        (double) relevanceScoringsFirstReading + BETWEEN_READINGS),
+                                List.of(0.0, (double) SURVIVORS_SCORED_FOR_RELEVANCE,
                                         (double) SURVIVORS_SCORED_FOR_RELEVANCE))))));
     }
 
@@ -885,7 +887,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
     // ---- the job
 
     private JobSampler aSampler(AtomicReference<Map<String, Long>> recorded, Supplier<JobSampler.RunsRead> runs) {
-        return aSampler(recorded, runs, aClock());
+        return aSampler(recorded, runs, Clock.fixed(JOB_START, ZONE));
     }
 
     private JobSampler aSampler(
@@ -914,7 +916,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
     /** The sampler's clock, at the instant {@link SixJobsForTests#aClock} stands at until the test moves it on. */
     private static final class MovingClock extends Clock {
 
-        private volatile Instant now = JOB_START.plusSeconds(WRITTEN_AT);
+        private volatile Instant now = JOB_START;
 
         void moveOn(long seconds) {
             now = now.plusSeconds(seconds);

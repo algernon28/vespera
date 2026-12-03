@@ -3,7 +3,6 @@ package io.algernon.vespera.engine.pipeline;
 import static io.algernon.vespera.TestSteps.claim;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.JOB_START;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.NO_SCHEDULED_WRITE_MEANWHILE;
-import static io.algernon.vespera.engine.pipeline.SixJobsForTests.WRITTEN_AT;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.ZONE;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aJob;
 import static io.algernon.vespera.engine.pipeline.SixJobsForTests.aReport;
@@ -459,7 +458,7 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
     /** The sampler's clock, at the instant the report's clock stands at until the test moves it on. */
     private static final class MovingClock extends Clock {
 
-        private volatile Instant now = JOB_START.plusSeconds(WRITTEN_AT);
+        private volatile Instant now = JOB_START;
 
         void moveOn(long seconds) {
             now = now.plusSeconds(seconds);

@@ -119,6 +119,9 @@ class EachStepHasAChartBeneathItsLegTest {
 
     private static final String NO_COUNT = "no count reported";
 
+    /** The words of a running step whose main counter has said no count yet (ADR-450). */
+    private static final String NO_COUNT_YET = "no count yet";
+
     /** The words of a step not started (ADR-450). */
     private static final String NOT_STARTED = "not started";
 
@@ -552,6 +555,36 @@ class EachStepHasAChartBeneathItsLegTest {
                 });
         claim("it says nothing in its plot: its lines say how its step went",
                 () -> assertThat(kept.words()).isEmpty());
+    }
+
+    /**
+     * ADR-450 §2: a step that runs and whose main counter has said no count yet says so, and says it reported none only
+     * once its chart is frozen.
+     */
+    @Test
+    @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
+            type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A running step's chart whose main counter has not spoken says it has no count yet, over its kinds' lines")
+    void aRunningStepWithNoCountYetSaysSo() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Files.writeString(working.resolve("chart-step-content-redundancy.json"),
+                aStepsFile("content-redundancy", null, ONE_KIND_OF_ONE_SAMPLE), UTF_8);
+
+        Drawn running;
+        try (WindowForTests window = WindowForTests.shown(overThe(working))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            running = window.read(root -> drawn(root, "content-redundancy"));
+        }
+
+        claim("content redundancy's chart, not finished, its done holding no point and its kind one, says it has no count"
+                        + " yet and draws its kind's line with its axes",
+                () -> {
+                    assertThat(running.words()).isEqualTo(NO_COUNT_YET);
+                    assertThat(running.lines()).containsExactlyElementsOf(ONE_KIND_OF_ONE_SAMPLE);
+                    assertThat(running.plotShown()).as("whether its axes and grid show").isTrue();
+                });
     }
 
     /**

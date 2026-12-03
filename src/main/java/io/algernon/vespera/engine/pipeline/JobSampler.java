@@ -818,7 +818,12 @@ final class JobSampler implements JobExecutionListener {
             .toList();
 
     /** One sample of a chart: its second, the count done where a counter said one, and each kind's count. */
-    private record Point(long seconds, Long done, long[] kinds) {}
+    private record Point(long seconds, Long done, long[] kinds, boolean origin) {
+
+        Point(long seconds, Long done, long[] kinds) {
+            this(seconds, done, kinds, false);
+        }
+    }
 
     /** A stage's chart as it is held while the invocation runs, which is what its file holds, guarded by {@link #writing}. */
     private static final class KeptChart {
@@ -911,7 +916,8 @@ final class JobSampler implements JobExecutionListener {
         boolean running = "running".equals(states.get(step.step()));
         boolean ran = executions.containsKey(step.step());
         if (step.runStage() == null && key.isEmpty()) {
-            beforeTheHandOver(step, chart, runs, states, running, ran, now, nowRecorded, nowDiscarded);
+            beforeTheHandOver(step, chart, runs, states, running, ran, now, nowRecorded, nowDiscarded,
+                    startOf(executions.get(step.step()), zone));
             return;
         }
         if (chart.finishedAt != null || chart.finishedEarlier) {
@@ -954,7 +960,7 @@ final class JobSampler implements JobExecutionListener {
         List<Point> pointsBefore = new ArrayList<>(chart.points);
         Instant firstSampleBefore = chart.firstSampleAt;
         if (sampling) {
-            takeASample(step, chart, runs, now, nowRecorded, nowDiscarded);
+            takeASample(step, chart, runs, now, nowRecorded, nowDiscarded, startOf(executions.get(step.step()), zone));
         }
         if (finishes) {
             StepExecution execution = executions.get(step.step());
@@ -1064,7 +1070,7 @@ final class JobSampler implements JobExecutionListener {
      */
     private void beforeTheHandOver(
             StepOfChart stage, KeptChart chart, InvocationRuns runs, Map<String, String> states, boolean running,
-            boolean ran, Instant now, Map<String, Long> nowRecorded, Map<String, Long> nowDiscarded)
+            boolean ran, Instant now, Map<String, Long> nowRecorded, Map<String, Long> nowDiscarded, Instant stepStart)
             throws IOException {
         if (censusHandedOver || censusEmptied) {
             return;
@@ -1085,7 +1091,7 @@ final class JobSampler implements JobExecutionListener {
         }
         chart.key.clear();
         chart.key.put(WALK_KEY, String.valueOf(walked));
-        takeASample(stage, chart, runs, now, nowRecorded, nowDiscarded);
+        takeASample(stage, chart, runs, now, nowRecorded, nowDiscarded, stepStart);
         writeTheChart(stage, chart);
     }
 
@@ -1114,10 +1120,25 @@ final class JobSampler implements JobExecutionListener {
         return key;
     }
 
-    /** One sample of a chart (ADR-432 section 3): the count done, each kind's count standing, and the chart's own second. */
+    /** The instant {@code execution} started, null where it has not or is not known. */
+    private static Instant startOf(StepExecution execution, ZoneId zone) {
+        return execution == null || execution.getStartTime() == null
+                ? null : execution.getStartTime().atZone(zone).toInstant();
+    }
+
+    /**
+     * One sample of a chart (ADR-432 section 3): the count done, each kind's count standing, and the chart's own second.
+     * A chart's first sample in the invocation, its step having started before it, is preceded by the chart's origin
+     * (ADR-450 section 4): second 0 at the step's start, each kind's count standing as the invocation began, and a
+     * {@code done} of 0 drawn only once a later sample holds a {@code done}.
+     */
     private void takeASample(
             StepOfChart stage, KeptChart chart, InvocationRuns runs, Instant now, Map<String, Long> nowRecorded,
-            Map<String, Long> nowDiscarded) {
+            Map<String, Long> nowDiscarded, Instant stepStart) {
+        if (chart.firstSampleAt == null && chart.points.isEmpty() && stepStart != null && stepStart.isBefore(now)) {
+            chart.firstSampleAt = stepStart;
+            chart.points.add(new Point(0, null, kindsOf(stage, runs, baseline, discardedBaseline), true));
+        }
         long seconds = secondOf(chart, now);
         Long done = null;
         if (stage.runStage() == null) {
@@ -1131,6 +1152,13 @@ final class JobSampler implements JobExecutionListener {
                 done = Long.parseLong(counter.group(2).replace(",", ""));
             }
         }
+        chart.points.add(new Point(seconds, done, kindsOf(stage, runs, nowRecorded, nowDiscarded)));
+        thin(chart);
+    }
+
+    /** Each kind of {@code stage}'s count standing, from the counts recorded and discarded given (ADR-432 section 3). */
+    private long[] kindsOf(
+            StepOfChart stage, InvocationRuns runs, Map<String, Long> nowRecorded, Map<String, Long> nowDiscarded) {
         HeldRuns start = startRuns;
         long[] kinds = new long[stage.kinds().size()];
         for (int i = 0; i < kinds.length; i++) {
@@ -1144,8 +1172,7 @@ final class JobSampler implements JobExecutionListener {
             long discardedHere = Math.max(0, nowDiscarded.getOrDefault(kind, 0L) - discardedBaseline.getOrDefault(kind, 0L));
             kinds[i] = Math.max(0, before + recordedHere - discardedHere);
         }
-        chart.points.add(new Point(seconds, done, kinds));
-        thin(chart);
+        return kinds;
     }
 
     /** Thins a chart passing {@link #MOST_SAMPLES} to every other point, oldest first (ADR-382 section 5, ADR-412 section 1). */
@@ -1186,10 +1213,12 @@ final class JobSampler implements JobExecutionListener {
         } else if (!chart.key.isEmpty() && !chart.finishedEarlier) {
             List<Object> doneSeconds = new ArrayList<>();
             List<Object> doneValues = new ArrayList<>();
+            // the origin's done, 0, is drawn only beside a done of a later sample (ADR-450 section 4)
+            boolean counted = chart.points.stream().anyMatch(point -> !point.origin() && point.done() != null);
             for (Point point : chart.points) {
-                if (point.done() != null) {
+                if (point.done() != null || point.origin() && counted) {
                     doneSeconds.add(point.seconds());
-                    doneValues.add(point.done());
+                    doneValues.add(point.done() == null ? 0L : point.done());
                 }
             }
             lines.add(line("done", doneSeconds, doneValues));

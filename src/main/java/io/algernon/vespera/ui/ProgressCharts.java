@@ -43,6 +43,9 @@ final class ProgressCharts {
 
     static final String NO_COUNT = "no count reported";
 
+    /** What a chart says where its step runs and its main counter has said no count yet (ADR-450 §2). */
+    static final String NO_COUNT_YET = "no count yet";
+
     /** What a chart says where its step has not started (ADR-450). */
     static final String NOT_STARTED = "not started";
 
@@ -368,7 +371,8 @@ final class ProgressCharts {
     /**
      * The words a chart says in its plot (ADR-432 §5, ADR-450): that its step has not started, where no file is kept or
      * its file is not started; that it finished in an earlier invocation, where no chart of it was kept; that it reported
-     * no count, where it ran, or a chart kept of it holds lines, and none holds a count; none where it has a count.
+     * no count, where it ran, or a chart kept of it holds lines, and none holds a count, and that it has no count yet
+     * where it is not frozen; none where it has a count.
      */
     private static String wordsOf(StepChartFile.Chart drawn) {
         if (drawn == null || !drawn.started() && !drawn.finishedEarlier()) {
@@ -379,7 +383,10 @@ final class ProgressCharts {
         }
         boolean counted = drawn.lines().stream()
                 .anyMatch(line -> line.name().equals("done") && !line.values().isEmpty());
-        return counted ? "" : NO_COUNT;
+        if (counted) {
+            return "";
+        }
+        return drawn.finishedAt() == null && !drawn.finishedEarlier() ? NO_COUNT_YET : NO_COUNT;
     }
 
     /** Whether any line of {@code drawn} holds a point. */
