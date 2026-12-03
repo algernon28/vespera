@@ -68,7 +68,11 @@ import org.springframework.batch.core.step.StepExecution;
  *
  * <p>ADR-446 amends ADR-432 section 3: a step's chart draws its {@code done} from the step's main counter alone (the
  * table of ADR-446 section 1), the latest line of which is kept beside the last line; where it has said none, no
- * {@code done}. The census keeps its entries walked, and the report's reading and counts chart still follow the last line.
+ * {@code done}. The census keeps its entries walked, and the report's progress line and counts chart still follow the
+ * last line.
+ *
+ * <p>ADR-450 amends ADR-446 section 3: the report's {@code done} and {@code total} of a step, from which the control
+ * panel draws its bar, are read off the main counter's latest line once it has said one, and off the last line before.
  *
  * <p>It holds no rule: it decides no verdict, cache key, cluster or text of the deliverable.
  */
@@ -497,7 +501,10 @@ final class JobSampler implements JobExecutionListener {
         for (String step : STEPS_IN_JOB_ORDER) {
             StepExecution execution = executions.get(step);
             String state = states.get(step);
-            Matcher counter = COUNTER.matcher(lastLine.getOrDefault(step, ""));
+            // ADR-450: the bar's count and total are the main counter's latest line once it has said one, so that the
+            // bar holds one fraction while the step says other counters, and the step's last line before then
+            String mainLine = lastMainLine.get(step);
+            Matcher counter = COUNTER.matcher(mainLine != null ? mainLine : lastLine.getOrDefault(step, ""));
             boolean counted = counter.matches();
             Instant start = execution == null || execution.getStartTime() == null
                     ? null : execution.getStartTime().atZone(zone).toInstant();

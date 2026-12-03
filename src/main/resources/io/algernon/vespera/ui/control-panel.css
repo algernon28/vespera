@@ -386,6 +386,11 @@
     -fx-text-alignment: center;
 }
 
+/* a chart holding no point: no axis, its title and words alone (ADR-450) */
+.progress-chart.no-points .axis {
+    -fx-opacity: 0;
+}
+
 /* a chart whose step has finished: its lines and its legend's swatches dimmed, each line thinner (ADR-432 section 6) */
 .progress-chart.frozen .chart-series-line {
     -fx-opacity: 0.85;

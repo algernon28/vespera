@@ -119,6 +119,9 @@ class EachStepHasAChartBeneathItsLegTest {
 
     private static final String NO_COUNT = "no count reported";
 
+    /** The words of a step not started (ADR-450). */
+    private static final String NOT_STARTED = "not started";
+
     /** The opacity a frozen chart draws its lines and swatches at, and the width of its lines. */
     private static final double DIMMED = 0.85;
 
@@ -365,10 +368,10 @@ class EachStepHasAChartBeneathItsLegTest {
         claim("the extraction's chart draws the lines of its step's file, not those of stage 2's",
                 () -> assertThat(extraction.lines()).containsExactlyElementsOf(EXTRACTIONS_LINES));
         claim("byte-level reduction's chart, of which the working directory keeps a stage's file and no step's, draws no"
-                        + " line and says nothing",
+                        + " line and says its step has not started",
                 () -> {
                     assertThat(byteLevelReduction.lines()).isEmpty();
-                    assertThat(byteLevelReduction.words()).isEmpty();
+                    assertThat(byteLevelReduction.words()).isEqualTo(NOT_STARTED);
                 });
         claim("the window draws no chart of a stage", () -> assertThat(stagesCharts).isEmpty());
     }
@@ -377,7 +380,9 @@ class EachStepHasAChartBeneathItsLegTest {
 
     @Test
     @Story("The window shows how each step has gone")
-    @DisplayName("A chart says nothing before its step starts, says a step finished in an earlier invocation in place of a dot, and says a step reported no count")
+    @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
+            type = "adr")
+    @DisplayName("A chart says its step has not started, finished in an earlier invocation or reported no count, and one holding no point shows its words and no axis")
     void aChartSaysNothingBeforeItsStepStartsAndSaysWhyItDrawsNoCount() throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
         Files.writeString(working.resolve("chart-step-byte-level-reduction.json"),
@@ -409,17 +414,19 @@ class EachStepHasAChartBeneathItsLegTest {
             withACount = window.read(root -> drawn(root, "redundancy-signature"));
         }
 
-        claim("byte-level reduction's chart, its file written empty as the job began, draws no point and no line and"
-                        + " says nothing, under its title",
+        claim("byte-level reduction's chart, its file written empty as the job began, draws no point, no line and no"
+                        + " axis, and says its step has not started, under its title",
                 () -> {
                     assertThat(notStarted.title()).isEqualTo("byte-level-reduction");
                     assertThat(notStarted.lines()).isEmpty();
-                    assertThat(notStarted.words()).isEmpty();
+                    assertThat(notStarted.plotShown()).as("whether its axes and grid show").isFalse();
+                    assertThat(notStarted.words()).isEqualTo(NOT_STARTED);
                 });
         claim("the extraction's chart, its step finished in an earlier invocation, draws no point, no line and no legend,"
                         + " its title its name alone and no time it finished",
                 () -> {
                     assertThat(earlier.lines()).isEmpty();
+                    assertThat(earlier.plotShown()).as("whether its axes and grid show").isFalse();
                     assertThat(earlier.legendShown()).as("whether a legend shows").isFalse();
                     assertThat(earlier.title()).isEqualTo("extraction");
                 });
@@ -429,22 +436,25 @@ class EachStepHasAChartBeneathItsLegTest {
                     assertThat(earlierCentred).as("whether the words stand centred in the plot").isTrue();
                 });
         claim("the content census's chart, its step run and reporting no count, says it reported no count, centred in"
-                        + " its plot, and draws no point",
+                        + " its plot, and draws no point and no axis",
                 () -> {
                     assertThat(noCount.words()).isEqualTo(NO_COUNT);
                     assertThat(noCountCentred).as("whether the words stand centred in the plot").isTrue();
                     assertThat(noCount.lines()).allSatisfy(line -> assertThat(line.values()).isEmpty());
+                    assertThat(noCount.plotShown()).as("whether its axes and grid show").isFalse();
                 });
         claim("content redundancy's chart, run and reporting no count but a kind of verdict, says it reported no count"
-                        + " and draws its kind's line as its file holds it",
+                        + " and draws its kind's line as its file holds it, with its axes",
                 () -> {
                     assertThat(noCountWithAKind.words()).isEqualTo(NO_COUNT);
                     assertThat(noCountWithAKind.lines()).containsExactlyElementsOf(ONE_KIND_OF_ONE_SAMPLE);
+                    assertThat(noCountWithAKind.plotShown()).as("whether its axes and grid show").isTrue();
                 });
-        claim("the redundancy signatures' chart, run with a count, draws it and says nothing",
+        claim("the redundancy signatures' chart, run with a count, draws it with its axes and says nothing",
                 () -> {
                     assertThat(withACount.lines()).containsExactlyElementsOf(A_COUNT);
                     assertThat(withACount.words()).isEmpty();
+                    assertThat(withACount.plotShown()).as("whether its axes and grid show").isTrue();
                 });
     }
 
@@ -542,6 +552,36 @@ class EachStepHasAChartBeneathItsLegTest {
                 });
         claim("it says nothing in its plot: its lines say how its step went",
                 () -> assertThat(kept.words()).isEmpty());
+    }
+
+    /**
+     * ADR-450 §2 and §3: a chart kept under its run whose lines hold no point, as the seed-corpus comparison's, which
+     * says no counter, is kept, says its step reported no count and shows no axis, in place of an empty plot.
+     */
+    @Test
+    @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
+            type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A chart kept from an earlier invocation whose lines hold no point says its step reported no count and shows no axis")
+    void aChartKeptWithLinesAndNoCountSaysItReportedNone() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Files.writeString(working.resolve("chart-step-content-census.json"),
+                aStepsFile("content-census", todayAt(FINISHED_AT_HOUR, FINISHED_AT_MINUTE), NO_SAMPLE)
+                        .replace("\"finishedEarlier\":false", "\"finishedEarlier\":true"), UTF_8);
+
+        Drawn kept;
+        try (WindowForTests window = WindowForTests.shown(overThe(working))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            kept = window.read(root -> drawn(root, "content-census"));
+        }
+
+        claim("the content census's chart, kept from an earlier invocation with a done line of no point, says it reported"
+                        + " no count and shows no axis and no grid",
+                () -> {
+                    assertThat(kept.words()).isEqualTo(NO_COUNT);
+                    assertThat(kept.plotShown()).as("whether its axes and grid show").isFalse();
+                });
     }
 
     /**
@@ -1016,7 +1056,7 @@ class EachStepHasAChartBeneathItsLegTest {
     /** What a test reads of one step's chart. */
     private record Drawn(String title, boolean frozen, List<Line> lines, int latestMarks, List<Boolean> lastPointsMarked,
             List<Double> lineOpacities, List<Double> swatchOpacities, List<Double> lineWidths, boolean legendShown,
-            String words) {
+            String words, boolean plotShown) {
     }
 
     /** A first start's state over a corpus root and {@code working}, as the operator names them in the Folders section. */
@@ -1047,7 +1087,20 @@ class EachStepHasAChartBeneathItsLegTest {
                 seriesLines.stream().map(Node::getOpacity).toList(),
                 chart.lookupAll(".chart-legend-item-symbol").stream().map(Node::getOpacity).toList(),
                 seriesLines.stream().map(line -> ((Shape) line).getStrokeWidth()).toList(), chart.isLegendVisible(),
-                wordsOf(root, step));
+                wordsOf(root, step), plotShownOf(chart));
+    }
+
+    /** Whether {@code chart} shows its two axes, its grid lines and its zero lines; false where it shows none of them. */
+    private static boolean plotShownOf(LineChart<Number, Number> chart) {
+        boolean xShown = chart.getXAxis().isVisible() && chart.getXAxis().getOpacity() > 0;
+        boolean yShown = chart.getYAxis().isVisible() && chart.getYAxis().getOpacity() > 0;
+        List<Boolean> each = List.of(xShown, yShown, chart.isHorizontalGridLinesVisible(),
+                chart.getVerticalGridLinesVisible(), chart.isHorizontalZeroLineVisible(), chart.isVerticalZeroLineVisible());
+        if (each.stream().distinct().count() > 1) {
+            throw new AssertionError("the chart " + chart.getId() + " shows some of its axes and grid and not others: "
+                    + "axes, grid lines and zero lines " + each);
+        }
+        return xShown;
     }
 
     private static List<String> chartIds(List<String> steps) {
