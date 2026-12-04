@@ -37,7 +37,7 @@ A chart says *not started* from the moment the window draws it, before any file 
 
 ### 3. A chart holding no point shows its words alone
 
-**A chart none of whose lines holds a point shows no axis, no grid line and no zero line**: its title, its plot's background and its words, centred in it as ADR-432 §5 lays them. A chart that holds a point, of `done` or of a kind, shows its axes and its grid as before. Which it shows is decided at each reading.
+**A chart none of whose lines holds a point shows no axis, no grid line and no zero line**: its title, its plot's background and its words, centred in it as ADR-432 §5 lays them. The words span the plot, 8 px in from each side, their text centred and wrapping within them, so that their size is the plot's whatever they say. A chart that holds a point, of `done` or of a kind, shows its axes and its grid as before. Which it shows is decided at each reading.
 
 ### 4. A chart starts at its step's start
 
@@ -69,6 +69,7 @@ A step going through between two readings, as a census that walks its archive in
 | `engine.pipeline.EachStepsBarFollowsItsMainCounterTest.aStepsCountAndTotalStayItsMainCountersWhileAnotherCounterRunning` | §1: embedding scoring says its corpus survivors, 3 of 20, then its survivor chunks, 1,000 so far: at the reading after, the report's step holds `done` 3 and `total` 20, and its `progress` line the chunks' |
 | `engine.pipeline.EachStepsBarFollowsItsMainCounterTest.beforeItsMainCounterSpeaksAStepsCountIsItsLastLines` | §1: byte-level reduction's sizes read say 4 of 10, its main counter nothing: the report's step holds `done` 4 and `total` 10 |
 | `ui.EachStepHasAChartBeneathItsLegTest.aChartSaysNothingBeforeItsStepStartsAndSaysWhyItDrawsNoCount` | §2, §3: a chart not started says *not started*, one finished in an earlier invocation *finished in an earlier invocation*, one that ran with no count *no count reported*, each of the three holding no point shows no axis; a chart reporting no count but a kind's point shows its axes; a chart with a count shows its axes and says nothing |
+| `ui.EachStepHasAChartBeneathItsLegTest.longerWordsAfterShorterOnesAreDrawnWhole` | §3: the extraction's chart drawn saying *not started*, then drawn again from a file of a step finished in an earlier invocation: it draws *finished in an earlier invocation* whole, its words spanning the plot 8 px in from either side |
 | `ui.EachStepHasAChartBeneathItsLegTest.aRunningStepWithNoCountYetSaysSo` | §2: content redundancy, not finished, its `done` holding no point and a kind one: it says *no count yet* and shows its axes |
 | `engine.pipeline.EachStepsChartStartsAtItsStepsStartTest.aCensusThatWalksBetweenTwoReadingsDrawsALineFromZero` | §4: the census starts, walks 45,000 entries and ends at second 3; the one reading at second 10 freezes its chart, `done` 0 at second 0 and 45,000 at second 10 |
 | `engine.pipeline.EachStepsChartStartsAtItsStepsStartTest.aStepWhoseMainCounterHasNotSpokenDrawsNoDoneAtItsStart` | §4: byte-level reduction, only its sizes read said, a reading 10 s after it started: `done` holds no point, each of its five kinds a point at seconds 0 and 10 |
