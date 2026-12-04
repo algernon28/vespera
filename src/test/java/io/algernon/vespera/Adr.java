@@ -3390,6 +3390,14 @@ public final class Adr {
     public static final String THE_CENSUSS_CHART_IS_HELD_EMPTIED_ONLY_ONCE_ITS_EMPTY_FILE_IS_WRITTEN = FILE
             + "0449-the-censuss-chart-is-held-emptied-only-once-its-empty-file-is-written.md";
 
+    /**
+     * ADR-450 -- a step's {@code done} and {@code total} in the report are its main counter's latest line once it has
+     * said one, the last line before; a chart not started says so, and a chart holding no point shows no axis and no
+     * grid, its words alone (amends ADR-446 section 3, ADR-432 section 5 and ADR-438 section 4).
+     */
+    public static final String A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE = FILE
+            + "0450-a-steps-bar-follows-its-main-counter-and-a-chart-with-no-point-shows-its-words-alone.md";
+
     private Adr() {
     }
 }

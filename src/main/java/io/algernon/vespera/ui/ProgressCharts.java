@@ -32,8 +32,9 @@ import javafx.util.StringConverter;
  * The cockpit's fifteen charts, one for each step, each in the grid of its leg's charts, beneath the leg's bars
  * (ADR-432 §2), each drawn from the file the jar keeps for its step (ADR-432 §4), with the legend and the values of
  * ADR-365; a chart whose step has finished is drawn frozen (ADR-432 §6), and one whose step finished in an earlier
- * invocation or ran and reported no count says so in its plot (ADR-432 §5). The window draws what a file holds and
- * decides none of it.
+ * invocation or ran and reported no count says so in its plot (ADR-432 §5), and one whose step has not started says
+ * that; a chart holding no point draws no axis and no grid, its words alone (ADR-450). The window draws what a file
+ * holds and decides none of it.
  */
 final class ProgressCharts {
 
@@ -41,6 +42,12 @@ final class ProgressCharts {
     static final String FINISHED_EARLIER = "finished in an earlier invocation";
 
     static final String NO_COUNT = "no count reported";
+
+    /** What a chart says where its step runs and its main counter has said no count yet (ADR-450 §2). */
+    static final String NO_COUNT_YET = "no count yet";
+
+    /** What a chart says where its step has not started (ADR-450). */
+    static final String NOT_STARTED = "not started";
 
     /** The steps that judge, whose chart draws their verdicts by kind beside their counts (ADR-432 §2). */
     private static final List<String> JUDGING = List.of("byte-level-reduction", "extraction", "content-redundancy",
@@ -217,6 +224,9 @@ final class ProgressCharts {
         chart.setLegendSide(Side.TOP);
         chart.setLegendVisible(false);
         chart.getStyleClass().add("progress-chart");
+        // until a reading says otherwise, its step has not started (ADR-450)
+        chart.say(NOT_STARTED);
+        showsThePlot(chart, false);
         charts.put(step, chart);
         return chart;
     }
@@ -321,6 +331,7 @@ final class ProgressCharts {
             }
             chart.say(wordsOf(drawn));
             setAxes(chart, drawn);
+            showsThePlot(chart, holdsAPoint(drawn));
             if (drawn == null) {
                 chart.setLegendVisible(false);
                 continue;
@@ -357,18 +368,49 @@ final class ProgressCharts {
         return (today ? HOURS_AND_MINUTES : DAY_AND_TIME).format(finishedAt);
     }
 
-    /** The words a chart says in its plot: none where it is not started, or has a count (ADR-432 §5). */
+    /**
+     * The words a chart says in its plot (ADR-432 §5, ADR-450): that its step has not started, where no file is kept or
+     * its file is not started; that it finished in an earlier invocation, where no chart of it was kept; that it reported
+     * no count, where it ran, or a chart kept of it holds lines, and none holds a count, and that it has no count yet
+     * where it is not frozen; none where it has a count.
+     */
     private static String wordsOf(StepChartFile.Chart drawn) {
-        if (drawn == null) {
-            return "";
+        if (drawn == null || !drawn.started() && !drawn.finishedEarlier()) {
+            return NOT_STARTED;
         }
-        if (drawn.finishedEarlier()) {
-            // a file of such a step holding a line is a chart kept under its run, drawn frozen with no words (ADR-438 §4)
-            return drawn.lines().isEmpty() ? FINISHED_EARLIER : "";
+        if (drawn.finishedEarlier() && drawn.lines().isEmpty()) {
+            return FINISHED_EARLIER;
         }
         boolean counted = drawn.lines().stream()
                 .anyMatch(line -> line.name().equals("done") && !line.values().isEmpty());
-        return drawn.started() && !counted ? NO_COUNT : "";
+        if (counted) {
+            return "";
+        }
+        return drawn.finishedAt() == null && !drawn.finishedEarlier() ? NO_COUNT_YET : NO_COUNT;
+    }
+
+    /** Whether any line of {@code drawn} holds a point. */
+    private static boolean holdsAPoint(StepChartFile.Chart drawn) {
+        return drawn != null && drawn.lines().stream()
+                .anyMatch(line -> Math.min(line.values().size(), line.seconds().size()) > 0);
+    }
+
+    /**
+     * Shows {@code chart}'s axes, its grid and its zero lines where it holds a point, and none of them where it holds
+     * none, its style class {@code no-points}, so that a chart with nothing to plot shows its title and its words alone
+     * (ADR-450).
+     */
+    private static void showsThePlot(LineChart<Number, Number> chart, boolean shown) {
+        // the chart sets its axes visible as it lays them out, so the stylesheet hides them under the class below
+        chart.setHorizontalGridLinesVisible(shown);
+        chart.setVerticalGridLinesVisible(shown);
+        chart.setHorizontalZeroLineVisible(shown);
+        chart.setVerticalZeroLineVisible(shown);
+        if (shown) {
+            chart.getStyleClass().remove("no-points");
+        } else if (!chart.getStyleClass().contains("no-points")) {
+            chart.getStyleClass().add("no-points");
+        }
     }
 
     /**
