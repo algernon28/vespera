@@ -186,6 +186,7 @@ final class ProgressCharts {
         void say(String text) {
             words.setText(text);
             words.setVisible(!text.isEmpty());
+            placeTheWords();
             requestLayout();
         }
 
@@ -193,14 +194,20 @@ final class ProgressCharts {
         protected void layoutPlotChildren() {
             // the chart has laid out its plot's background and axes before it lays out the plot's lines
             super.layoutPlotChildren();
+            placeTheWords();
+        }
+
+        /**
+         * Spreads the words over the plot, 8 px in from each side, their text centred and wrapping within it: their size
+         * follows the plot's alone, so that new words need no new size and are never cut short by an earlier one.
+         */
+        private void placeTheWords() {
             Node background = lookup(".chart-plot-background");
-            if (background instanceof Region plot && words.isVisible()) {
-                double room = Math.max(1, plot.getWidth() - 16);
-                double across = Math.min(room, words.prefWidth(-1));
-                double high = words.prefHeight(across);
+            if (background instanceof Region plot && words.isVisible() && plot.getWidth() > 0) {
+                double across = Math.max(1, plot.getWidth() - 16);
+                double high = Math.max(1, plot.getHeight() - 16);
                 words.resize(across, high);
-                words.relocate(plot.getLayoutX() + (plot.getWidth() - across) / 2,
-                        plot.getLayoutY() + (plot.getHeight() - high) / 2);
+                words.relocate(plot.getLayoutX() + 8, plot.getLayoutY() + 8);
             }
         }
     }

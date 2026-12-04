@@ -104,6 +104,9 @@ class EachStepHasAChartBeneathItsLegTest {
      */
     private static final double ROOM_LEFT_AT_MOST = 32;
 
+    /** How far inside each side of its plot a chart's words stand, in pixels. */
+    private static final double WORDS_INSET = 8;
+
     /** How near the centre of a chart's words must stand to the centre of its plot. */
     private static final double CENTRED_WITHIN = 4;
 
@@ -401,6 +404,7 @@ class EachStepHasAChartBeneathItsLegTest {
         Drawn notStarted;
         Drawn earlier;
         boolean earlierCentred;
+        String earlierShown;
         Drawn noCount;
         Drawn noCountWithAKind;
         boolean noCountCentred;
@@ -411,6 +415,7 @@ class EachStepHasAChartBeneathItsLegTest {
             notStarted = window.read(root -> drawn(root, "byte-level-reduction"));
             earlier = window.read(root -> drawn(root, "extraction"));
             earlierCentred = window.read(root -> wordsCentredInThePlot(root, "extraction"));
+            earlierShown = window.read(root -> wordsAsDrawn(root, "extraction"));
             noCount = window.read(root -> drawn(root, "content-census"));
             noCountCentred = window.read(root -> wordsCentredInThePlot(root, "content-census"));
             noCountWithAKind = window.read(root -> drawn(root, "content-redundancy"));
@@ -437,6 +442,7 @@ class EachStepHasAChartBeneathItsLegTest {
                 () -> {
                     assertThat(earlier.words()).isEqualTo(FINISHED_EARLIER);
                     assertThat(earlierCentred).as("whether the words stand centred in the plot").isTrue();
+                    assertThat(earlierShown).as("the words as drawn, cut short by nothing").isEqualTo(FINISHED_EARLIER);
                 });
         claim("the content census's chart, its step run and reporting no count, says it reported no count, centred in"
                         + " its plot, and draws no point and no axis",
@@ -555,6 +561,46 @@ class EachStepHasAChartBeneathItsLegTest {
                 });
         claim("it says nothing in its plot: its lines say how its step went",
                 () -> assertThat(kept.words()).isEmpty());
+    }
+
+    /**
+     * ADR-450 §3: a chart laid out saying its step has not started, then drawn again saying its step finished in an
+     * earlier invocation, draws the longer words whole. Words sized to their text kept the size of the shorter words
+     * before them, the chart not laying its plot out again for words alone, and were drawn cut short, *finished i...*;
+     * they span the plot, whatever they say.
+     */
+    @Test
+    @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
+            type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A chart drawn saying its step has not started, then that it finished in an earlier invocation, draws the longer words whole")
+    void longerWordsAfterShorterOnesAreDrawnWhole() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path other = Files.createDirectories(folder.resolve("other"));
+
+        String before;
+        String after;
+        boolean spansThePlot;
+        try (WindowForTests window = WindowForTests.shown(listing(working, other))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            before = window.read(root -> wordsAsDrawn(root, "extraction"));
+            Files.writeString(working.resolve("chart-step-extraction.json"), finishedEarlier("extraction"), UTF_8);
+            chooseWorkingDirectory(window, other);
+            window.read(root -> null);
+            chooseWorkingDirectory(window, working);
+            window.read(root -> null);
+            after = window.read(root -> wordsAsDrawn(root, "extraction"));
+            spansThePlot = window.read(root -> wordsSpanThePlot(root, "extraction"));
+        }
+
+        claim("the extraction's chart first says its step has not started",
+                () -> assertThat(before).isEqualTo(NOT_STARTED));
+        claim("drawn again from its file, it draws whole that its step finished in an earlier invocation, with no"
+                        + " ellipsis",
+                () -> assertThat(after).isEqualTo(FINISHED_EARLIER));
+        claim("and its words span its plot, 8 px in from either side",
+                () -> assertThat(spansThePlot).as("whether the words span the plot").isTrue());
     }
 
     /**
@@ -979,6 +1025,22 @@ class EachStepHasAChartBeneathItsLegTest {
                 && said.getMinY() >= plot.getMinY() - ONE_PIXEL && said.getMaxY() <= plot.getMaxY() + ONE_PIXEL
                 && Math.abs(said.getCenterX() - plot.getCenterX()) <= CENTRED_WITHIN
                 && Math.abs(said.getCenterY() - plot.getCenterY()) <= CENTRED_WITHIN;
+    }
+
+    /** The text {@code step}'s chart's words draw, which ends with an ellipsis where they are cut short. */
+    private static String wordsAsDrawn(Parent root, String step) {
+        Node words = WindowForTests.node(root, "step-chart-words-" + step, Node.class);
+        return HeadlessToolkit.everyNodeUnder((Parent) words).stream().filter(Text.class::isInstance)
+                .map(node -> ((Text) node).getText()).findFirst().orElse("");
+    }
+
+    /** Whether {@code step}'s chart's words stand 8 px inside each side of its plot, within a pixel. */
+    private static boolean wordsSpanThePlot(Parent root, String step) {
+        LineChart<?, ?> chart = WindowForTests.node(root, "step-chart-" + step, LineChart.class);
+        Bounds plot = sceneBounds(chart.lookup(".chart-plot-background"));
+        Bounds said = sceneBounds(WindowForTests.node(root, "step-chart-words-" + step, Node.class));
+        return Math.abs(said.getMinX() - plot.getMinX() - WORDS_INSET) <= ONE_PIXEL
+                && Math.abs(plot.getMaxX() - said.getMaxX() - WORDS_INSET) <= ONE_PIXEL;
     }
 
     /** The words {@code step}'s chart shows in its plot: empty where it has none, they are not shown, or say nothing. */
