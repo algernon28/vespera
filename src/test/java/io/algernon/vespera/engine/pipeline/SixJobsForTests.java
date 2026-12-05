@@ -178,7 +178,7 @@ final class SixJobsForTests {
     }
 
     static StepExecution aStep(JobExecution job, String step, BatchStatus status, long start, Long end) {
-        StepExecution execution = new StepExecution(step, job);
+        StepExecution execution = new StepExecution(job.getStepExecutions().size() + 1L, step, job);
         execution.setStatus(status);
         execution.setStartTime(at(start));
         execution.setEndTime(end == null ? null : at(end));

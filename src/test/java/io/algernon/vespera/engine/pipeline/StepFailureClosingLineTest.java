@@ -51,7 +51,7 @@ class StepFailureClosingLineTest {
 
     private static StepExecution step(ExitStatus exit, Throwable failure) {
         StepExecution execution =
-                new StepExecution("embedding-scoring", new JobExecution(1L, new JobInstance(1L, "job"), new JobParameters()));
+                new StepExecution(1L, "embedding-scoring", new JobExecution(1L, new JobInstance(1L, "job"), new JobParameters()));
         execution.setExitStatus(exit);
         if (failure != null) {
             execution.addFailureException(failure);

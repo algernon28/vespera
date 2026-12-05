@@ -152,7 +152,7 @@ class InvocationAccountTest {
     private static JobExecution aJob() {
         JobExecution job = new JobExecution(1L, new JobInstance(1L, "vespera"), new JobParameters());
         job.setStatus(BatchStatus.COMPLETED);
-        StepExecution step = new StepExecution(StepNames.CENSUS, job);
+        StepExecution step = new StepExecution(1L, StepNames.CENSUS, job);
         step.setStatus(BatchStatus.COMPLETED);
         return job;
     }
