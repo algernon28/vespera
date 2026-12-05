@@ -39,6 +39,7 @@ import javafx.scene.text.Text;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import org.assertj.core.api.Assumptions;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,6 +73,20 @@ class TheArchitectureWindowTest {
             + "{\"name\": \"census\", \"state\": \"finished\", \"done\": null, \"total\": null},"
             + "{\"name\": \"byte-level-reduction\", \"state\": \"finished\", \"done\": null, \"total\": null},"
             + "{\"name\": \"extraction\", \"state\": \"running\", \"done\": 37, \"total\": 100}], \"charts\": []}";
+
+    /** The report of a run stopped at a gate in content redundancy, its signatures waiting on a value: ended. */
+    private static final String AT_A_GATE = "{\"ended\": true, \"steps\": ["
+            + "{\"name\": \"census\", \"state\": \"finished\", \"done\": null, \"total\": null},"
+            + "{\"name\": \"byte-level-reduction\", \"state\": \"finished\", \"done\": null, \"total\": null},"
+            + "{\"name\": \"extraction\", \"state\": \"finished\", \"done\": null, \"total\": null},"
+            + "{\"name\": \"content-census\", \"state\": \"finished\", \"done\": null, \"total\": null},"
+            + "{\"name\": \"redundancy-signature\", \"state\": \"stopped at a gate\", \"done\": null,"
+            + " \"total\": null}], \"charts\": []}";
+
+    /** The faintest a running outline gets as it pulses, half way through its cycle, and a gate's, half as deep. */
+    private static final double RUNNING_AT_ITS_FAINTEST = 0.35;
+
+    private static final double AT_A_GATE_AT_ITS_FAINTEST = 1 - (1 - RUNNING_AT_ITS_FAINTEST) / 2;
 
     /** A generation run's folder, as the trees under the working directory's {@code deliverable} folder are named. */
     private static final String A_RUN = "abcdef0123456789";
@@ -385,6 +400,56 @@ class TheArchitectureWindowTest {
 
     @Test
     @Story("The Architecture window lights what runs")
+    @Link(name = "ADR-451", url = Adr.A_PART_STOPPED_AT_A_GATE_PULSES, type = "adr")
+    @DisplayName("A part stopped at a gate pulses half as deep as a running one with motion on, no arrow running, and stands still with motion off")
+    void aPartAtAGatePulsesHalfAsDeepAsARunningOneAndStandsStillWithMotionOff(@TempDir Path folder)
+            throws Exception {
+        double gateHalfWay;
+        List<Double> finishedHalfWay;
+        List<Runner> runnersShown;
+        List<Double> gateWithMotionOff;
+        try (WindowForTests window = WindowForTests.readingEverySecond(folder)) {
+            window.reportWritten(folder, AT_A_GATE);
+            window.openArchitecture();
+            window.awaitingArchitecture(root -> styleOf(root, "stage-4"), classes -> classes.contains("lit-gate"));
+            // each pose is read in the same pass as it is set, before the timeline or the reading moves it again
+            gateHalfWay = window.readArchitecture(root -> {
+                motion(root).getSelectionModel().select(ArchitectureWindow.MOTION_ON);
+                drawing(root).pose(0.5);
+                return outlineOf(root, "stage-4");
+            });
+            finishedHalfWay = window.readArchitecture(root -> {
+                drawing(root).pose(0.5);
+                return List.of(outlineOf(root, "stage-0"), outlineOf(root, "stage-1"), outlineOf(root, "stage-2"),
+                        outlineOf(root, "stage-3"));
+            });
+            runnersShown = window.readArchitecture(root -> HeadlessToolkit.everyNodeUnder(root).stream()
+                    .filter(node -> node.getId() != null && node.getId().startsWith("architecture-runners-"))
+                    .map(node -> node.getId().substring("architecture-runners-".length()))
+                    .flatMap(lane -> shown(runners(root, 0.5, lane)).stream()).toList());
+            gateWithMotionOff = window.readArchitecture(root -> {
+                motion(root).getSelectionModel().select(ArchitectureWindow.MOTION_OFF);
+                List<Double> opacities = new ArrayList<>();
+                for (double at : new double[] {0, 0.25, 0.5, 0.75}) {
+                    drawing(root).pose(at);
+                    opacities.add(outlineOf(root, "stage-4"));
+                }
+                return opacities;
+            });
+        }
+
+        claim("with motion on, half way through its cycle, content redundancy's outline, at a gate, stands at "
+                        + AT_A_GATE_AT_ITS_FAINTEST + ", half as deep as a running outline's " + RUNNING_AT_ITS_FAINTEST,
+                () -> assertThat(gateHalfWay).isCloseTo(AT_A_GATE_AT_ITS_FAINTEST, Offset.offset(1e-9)));
+        claim("the four stages finished before it stand at their full opacity",
+                () -> assertThat(finishedHalfWay).containsOnly(1.0));
+        claim("no wire carries data at a gate, so no runner shows", () -> assertThat(runnersShown).isEmpty());
+        claim("with motion off, its outline stands at its full opacity at every point of the cycle",
+                () -> assertThat(gateWithMotionOff).containsOnly(1.0));
+    }
+
+    @Test
+    @Story("The Architecture window lights what runs")
     @DisplayName("A publish lights the destinations it was started with, and no box ticked while it runs")
     void aPublishLightsTheDestinationsItWasStartedWithAndNoBoxTickedSince(@TempDir Path folder) throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -545,6 +610,12 @@ class TheArchitectureWindowTest {
 
     private static List<Runner> shown(List<Runner> runners) {
         return runners.stream().filter(Runner::visible).toList();
+    }
+
+    /** The opacity of part {@code part}'s outline, the one that pulses. */
+    private static double outlineOf(Parent root, String part) {
+        return WindowForTests.node(root, "architecture-" + part, Node.class).lookup(".architecture-outline")
+                .getOpacity();
     }
 
     private static ArchitectureView drawing(Parent root) {
