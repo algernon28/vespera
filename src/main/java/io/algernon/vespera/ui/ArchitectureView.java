@@ -47,7 +47,8 @@ import javafx.util.Duration;
  * legend, each part at the place the picture gives it, on a pane of a fixed size the window scales. Each part is its
  * own node, {@code architecture-<part>}, its texts {@link SelectableText}s, its state its style class; each wire its own,
  * {@code architecture-wire-<name>}, {@code flowing} while it carries data. Two things move, behind {@link #moving}: the
- * outline of a running part pulses and the dashes of a flowing wire move along it, both on one timeline. Each part's
+ * outline of a running part pulses, and that of a part at a gate too, half as deep (ADR-451), and the dashes of a
+ * flowing wire move along it, all on one timeline. Each part's
  * texts lie inside its padding, clear of its outline, and the parts standing for a product, and the Docker group, carry
  * its official logo on a tile, {@code architecture-logo-<name>} (ADR-447).
  */
@@ -561,7 +562,9 @@ final class ArchitectureView extends Pane {
     }
 
     /**
-     * Sets the parts that pulse and the runners that move where {@code at}, of a pulse's cycle from 0 to 1: each runner
+     * Sets the parts that pulse and the runners that move where {@code at}, of a pulse's cycle from 0 to 1: a running
+     * part's outline fades to {@link #FAINTEST}, that of a part at a gate on the same cycle but half as deep (ADR-451),
+     * every other part's stands at 1; each runner
      * of a wire carrying data stands {@code at} of a gap past its place, so that it runs the way data goes; with
      * motion off they stand still at their places, still saying which way it goes.
      */
@@ -571,7 +574,11 @@ final class ArchitectureView extends Pane {
         }
         boolean moving = moving();
         double faded = moving ? (1 - FAINTEST) * (0.5 - 0.5 * Math.cos(2 * Math.PI * at)) : 0;
-        parts.forEach((part, shown) -> shown.outline().setOpacity(drawn.of(part) == Lit.RUNNING ? 1 - faded : 1));
+        parts.forEach((part, shown) -> shown.outline().setOpacity(switch (drawn.of(part)) {
+            case RUNNING -> 1 - faded;
+            case GATE -> 1 - faded / 2;
+            default -> 1;
+        }));
         wires.forEach((wire, laid) -> {
             boolean flows = drawn.flows(wire);
             for (Lane lane : laid.lanes()) {
