@@ -93,7 +93,7 @@ final class StubConfluence implements AutoCloseable {
             List.of("VESPERA_CONFLUENCE_USER", "VESPERA_CONFLUENCE_PARENT_ID", "VESPERA_CONFLUENCE_PARENT_TITLE");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TypeReference<Map<String, Object>> PROPERTY_VALUE =new TypeReference<>() {};
+    private static final TypeReference<Map<String, Object>> PROPERTY_VALUE = new TypeReference<>() {};
 
     /** A request as the stub was sent it: its method, the address the publish built, its headers and its body. */
     record Request(String method, URI addressed, Map<String, List<String>> headers, byte[] body) {
