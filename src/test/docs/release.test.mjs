@@ -2,8 +2,8 @@
 // carries none of its own: the tag's version and the tags refused, a version that is no release refused, a jar whose
 // manifest names another version or which could mint no run refused, the previous tag, the release notes read off two
 // copies of the index of records, the bump each record names and the next version (ADR-444), and whether a commit is
-// reachable from main. The last builds a git repository in a temporary folder, and one reads docs/adr; the rest are
-// pure.
+// reachable from main. The last builds a git repository in a temporary folder, and two read docs/adr, one of them with
+// the checkout's own tags; the rest are pure.
 //
 //   node --test src/test/docs/release.test.mjs
 
@@ -200,6 +200,27 @@ test("every record from ADR-444 on names its bump", async () => {
     .filter(({ number }) => number >= 444);
   assert.ok(named.length > 0, "ADR-444 itself is among the records");
   for (const { file, number } of named) {
+    assert.doesNotThrow(() => releaseOf(number, readFileSync(join(RECORDS, file), "utf8")), file);
+  }
+});
+
+/**
+ * What `node docs/release.mjs next` reads: every record the index holds and the index at the last release tag the
+ * checkout reaches does not, whatever its number, so that one merged without the line fails here and not in the
+ * release. The records and the index are read as they stand in the working tree, so a record not yet committed is
+ * held too; the tag's index is read from git, which needs the whole history and its tags, as the build does.
+ */
+test("every record merged since the last release tag names its bump, whatever its number", async () => {
+  const { previousTag, freshRecords, releaseOf } = await release();
+  const ran = (...args) => spawnSync("git", args, { cwd: RECORDS, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const tags = ran("tag", "--merged", "HEAD");
+  assert.equal(tags.status, 0, `git tag --merged HEAD: ${tags.stderr}`);
+  const previous = previousTag("v999999.0.0", tags.stdout.split("\n").filter(Boolean));
+  assert.ok(previous !== null, "no release tag is reachable from HEAD: fetch the tags, with the whole history");
+  const atTheTag = ran("show", `${previous}:docs/adr/README.md`);
+  assert.equal(atTheTag.status, 0, `git show ${previous}:docs/adr/README.md: ${atTheTag.stderr}`);
+  const fresh = freshRecords(readFileSync(join(RECORDS, "README.md"), "utf8"), atTheTag.stdout);
+  for (const { number, file } of fresh) {
     assert.doesNotThrow(() => releaseOf(number, readFileSync(join(RECORDS, file), "utf8")), file);
   }
 });
