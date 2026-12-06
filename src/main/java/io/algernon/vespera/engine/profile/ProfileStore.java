@@ -6,7 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
@@ -115,21 +116,32 @@ public class ProfileStore {
      * Writes one line at WARN, the first time this process loads the file, naming the retired keys that hold a value:
      * a {@code value} neither null nor blank (ADR-392 section 4), where a sequence or a mapping holds a value when it
      * has at least one entry and is unset when empty (ADR-453). A retired key unset passes silently.
+     *
+     * <p>Each key is judged from the parser's tokens, never from a tree: a scalar is read as the text written, so a
+     * number Jackson cannot read, {@code .nan} or {@code .inf}, holds a value and fails nothing.
      */
     private void warnOfRetiredKeysHoldingAValue(String yaml) {
-        List<String> holding = new ArrayList<>();
-        try {
-            JsonNode root = YAML.readTree(yaml);
-            for (String key : RETIRED_KEYS) {
-                JsonNode block = root.isObject() ? root.get(key) : null;
-                JsonNode value = block != null && block.isObject() ? block.get("value") : null;
-                if (holdsAValue(value)) {
-                    holding.add(key);
+        Set<String> holdingKeys = new HashSet<>();
+        try (JsonParser parser = YAML.createParser(yaml)) {
+            if (parser.nextToken() == JsonToken.START_OBJECT) {
+                while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                    String key = parser.currentName();
+                    JsonToken block = parser.nextToken();
+                    if (RETIRED_KEYS.contains(key) && block == JsonToken.START_OBJECT) {
+                        if (valueOfTheBlockHoldsAValue(parser)) {
+                            holdingKeys.add(key);
+                        } else {
+                            holdingKeys.remove(key);
+                        }
+                    } else {
+                        parser.skipChildren();
+                    }
                 }
             }
-        } catch (JacksonException unreadAsATree) {
+        } catch (JacksonException unreadAsYaml) {
             return;
         }
+        List<String> holding = RETIRED_KEYS.stream().filter(holdingKeys::contains).toList();
         if (holding.isEmpty() || !WARNED_OF.add(file.toAbsolutePath().normalize())) {
             return;
         }
@@ -140,17 +152,33 @@ public class ProfileStore {
     }
 
     /**
-     * Whether one retired key's {@code value} holds a value (ADR-453 section 1): a container, with at least one entry;
-     * a scalar, neither null nor blank. Judged on the node's shape alone, so no shape fails.
+     * Whether the {@code value} of the block the parser stands at the start of holds a value (ADR-453 section 1): a
+     * sequence or mapping with at least one entry, a scalar neither null nor blank. Leaves the parser at the block's
+     * end, and never asks a scalar for its number.
      */
-    private static boolean holdsAValue(JsonNode value) {
-        if (value == null || value.isNull() || value.isMissingNode()) {
-            return false;
+    private static boolean valueOfTheBlockHoldsAValue(JsonParser parser) {
+        boolean holds = false;
+        while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+            String field = parser.currentName();
+            JsonToken token = parser.nextToken();
+            if (!"value".equals(field)) {
+                parser.skipChildren();
+                continue;
+            }
+            if (token == JsonToken.START_ARRAY || token == JsonToken.START_OBJECT) {
+                JsonToken end = token == JsonToken.START_ARRAY ? JsonToken.END_ARRAY : JsonToken.END_OBJECT;
+                holds = parser.nextToken() != end;
+                if (holds) {
+                    // the first entry is under the parser: step over it and its siblings to the container's end
+                    do {
+                        parser.skipChildren();
+                    } while (parser.nextToken() != end);
+                }
+            } else {
+                holds = token != JsonToken.VALUE_NULL && !parser.getString().isBlank();
+            }
         }
-        if (value.isContainer()) {
-            return !value.isEmpty();
-        }
-        return !value.asString().isBlank();
+        return holds;
     }
 
     /** Writes the profile out whole, creating the working directory if it is not there yet. */
