@@ -19,7 +19,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -61,7 +63,9 @@ import org.junit.jupiter.api.io.TempDir;
  * anew, it says how the
  * last invocation of the working directory chosen ended and why (§1). It shows every ending, the window's own child's as
  * it ends and an earlier one dated, read as the window opens and as another working directory is chosen, and nothing
- * where the working directory never had an invocation, where its report is not that JSON, or while one runs (§2); what it says of each ending, from the
+ * where the working directory never had an invocation or where its report is not that JSON (§2); while an invocation
+ * runs, the window's own or another process's, the ending it showed before, kept as drawn and read nowhere again, under
+ * a heading, its tab titled Previous invocation and the output's selected (ADR-460); what it says of each ending, from the
  * invocation report, the exit code and, where the child wrote no report of its own, its last line of output (§3), and,
  * since ADR-432 §8, the gates, the next value and the files of the ending's report, with no Open report (§4); its
  * colours, at AA in both themes, and its texts, every one selectable (§5); the grip that sizes the sidebar, the
@@ -133,6 +137,28 @@ class TheEndingPanelTest {
 
     /** The id of the button that copied the panel's texts to the clipboard until ADR-457, drawn nowhere since. */
     private static final String COPY_DETAILS = "ending-copy";
+
+    private static final String PREVIOUS = "ending-previous";
+    private static final String REPORT_STATUS = "report-status";
+
+    // ---- the tabs' titles, and the heading above an ending kept while an invocation runs (ADR-460 §4)
+
+    private static final String OUTPUT = "Output";
+    private static final String LAST_INVOCATION = "Last invocation";
+    private static final String PREVIOUS_INVOCATION = "Previous invocation";
+    private static final String THE_HEADING = "Previous invocation, not the one running now";
+
+    /** The tabs as the window opens on an ending, or as an invocation ends, and while one runs with an ending kept. */
+    private static final List<String> OUTPUT_AND_LAST = List.of(OUTPUT_TAB + " " + OUTPUT, ENDING_TAB + " " + LAST_INVOCATION);
+    private static final List<String> OUTPUT_AND_PREVIOUS = List.of(OUTPUT_TAB + " " + OUTPUT,
+            ENDING_TAB + " " + PREVIOUS_INVOCATION);
+    private static final List<String> OUTPUT_ALONE = List.of(OUTPUT_TAB + " " + OUTPUT);
+
+    /** How the header's status line begins once the window has read the running child's own report. */
+    private static final String A_RUN_RUNNING = "run running";
+
+    /** The end of the invocation another process held the working directory for, as its report says. */
+    private static final Instant THE_HOLDS_END = Instant.parse("2026-11-18T12:00:00Z");
 
     // ---- the words of each kind of ending (§3)
 
@@ -388,8 +414,9 @@ class TheEndingPanelTest {
 
     @Test
     @Story("The window says why the last invocation ended")
-    @DisplayName("Nothing shows while the window's child runs, and the operator's Stop is shown as stopped by you at the step it ran, in the accent colour")
-    void theOperatorsStopIsShownAsStoppedByYouAtItsStepAndNothingShowsWhileTheChildRuns(@TempDir Path folder)
+    @DisplayName("While the window's child runs, the panel keeps the earlier ending as it was under a heading saying it is the previous invocation's, and the operator's Stop is shown as stopped by you at the step it ran, in the accent colour")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    void theOperatorsStopIsShownAsStoppedByYouAtItsStepAndThePreviousEndingShowsWhileTheChildRuns(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
         anEarlierRefusal(working);
@@ -397,43 +424,75 @@ class TheEndingPanelTest {
         state.hold(launchValues(folder, working));
 
         Shown asOpened;
+        String headingAsOpened;
+        String statusWhileItRuns;
         Shown whileItRuns;
+        String headingWhileItRuns;
+        boolean headingSelectable;
+        Color headingDrawnIn;
         boolean runsThen;
         Shown onceStopped;
+        String headingOnceStopped;
         Color kindDrawnIn;
         try (WindowForTests window = WindowForTests.shown(state)) {
+            window.readEverySecond();
             asOpened = window.awaiting(TheEndingPanelTest::seen, Shown::shown);
+            headingAsOpened = window.read(root -> textOf(root, PREVIOUS));
             assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
-            whileItRuns = window.awaiting(TheEndingPanelTest::seen, shown -> !shown.shown());
-            runsThen = state.childRuns();
+            window.awaiting(TheEndingPanelTest::placed, placed -> OUTPUT_AND_PREVIOUS.equals(placed.tabs()));
+            // the child's own report, which rewrites report.json: the panel must keep what it drew, not read this
             ReportFixtures.write(working, state.watchedChild().orElseThrow().pid(), "{\"ended\":false,\"steps\":"
                     + steps("census", "finished", "byte-level-reduction", "finished", "extraction", "running") + "}");
+            statusWhileItRuns = window.awaiting(root -> textOf(root, REPORT_STATUS),
+                    status -> status.startsWith(A_RUN_RUNNING));
+            window.act(root -> selectTab(root, ENDING_TAB));
+            whileItRuns = window.read(TheEndingPanelTest::seen);
+            headingWhileItRuns = window.read(root -> textOf(root, PREVIOUS));
+            headingSelectable = window.read(root -> HeadlessToolkit.nodeWithId(root, PREVIOUS)
+                    .filter(TextInputControl.class::isInstance).isPresent());
+            headingDrawnIn = window.read(root -> HeadlessToolkit.nodeWithId(root, PREVIOUS).isPresent()
+                    ? inkOf(PREVIOUS, root) : null);
+            runsThen = state.childRuns();
             state.stop();
             onceStopped = window.awaiting(TheEndingPanelTest::seen, shown -> STOPPED.equals(shown.kind()));
+            headingOnceStopped = window.read(root -> textOf(root, PREVIOUS));
             kindDrawnIn = window.read(root -> inkOf(KIND, root));
         }
         Map<String, Color> light = theme(stylesheet(), LIGHT_BLOCK);
 
-        claim("as the window opens, the panel shows the earlier invocation's ending",
-                () -> assertThat(asOpened.kind()).isEqualTo(FAILED_OR_REFUSED));
-        claim("once the window's child is started, no panel shows while it runs",
+        claim("as the window opens, the panel shows the earlier invocation's ending, with no heading above it",
+                () -> assertThat(List.of(asOpened.kind(), headingAsOpened)).containsExactly(FAILED_OR_REFUSED, ""));
+        claim("once the window's child is started and the window has read the child's own report, the child still running,"
+                        + " the panel shows the earlier invocation's ending exactly as it did, every text and button the"
+                        + " same, the child's report not read into it",
                 () -> {
-                    assertThat(whileItRuns.shown()).as("whether the panel shows").isFalse();
+                    assertThat(statusWhileItRuns).as("the header's status line").startsWith(A_RUN_RUNNING);
                     assertThat(runsThen).as("whether the child still ran").isTrue();
+                    assertThat(whileItRuns).isEqualTo(asOpened);
+                });
+        claim("above it stands the heading saying it is the previous invocation and not the one running now, text the"
+                        + " operator can select, drawn in the ordinary ink rather than the error or the accent colour",
+                () -> {
+                    assertThat(headingWhileItRuns).as("the heading").isEqualTo(THE_HEADING);
+                    assertThat(headingSelectable).as("whether the heading is selectable text").isTrue();
+                    assertThat(headingDrawnIn).as("the heading's colour").isEqualTo(light.get("-vespera-ink"));
                 });
         claim("once the operator stops it, the panel shows, undated, Stopped and Stopped by you at the step its report"
                         + " said was running, nothing about what the next Run does, no Open report, and no Open the"
                         + " logs folder, the working directory holding no logs folder",
                 () -> assertThat(onceStopped).isEqualTo(new Shown(true, "", STOPPED, "Stopped by you at extraction",
                         "", "", false, false, false)));
+        claim("and the heading is gone, the ending shown being the one that has just ended",
+                () -> assertThat(headingOnceStopped).as("the heading").isEmpty());
         claim("its kind is drawn in the accent colour",
                 () -> assertThat(kindDrawnIn).isEqualTo(light.get("-vespera-accent")));
     }
 
     @Test
     @Story("The window says why the last invocation ended")
-    @DisplayName("The output's tab is selected and the ending's taken away as the window's child starts, and the ending's comes back selected as it ends")
+    @DisplayName("As the window's child starts the output's tab is selected and the ending's stays beside it titled Previous invocation, the operator may select either while it runs, and the ending's is selected again, titled Last invocation, as it ends")
     @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void theOutputsTabIsSelectedAsAnInvocationStartsAndTheEndingsAgainAsItEnds(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -442,32 +501,187 @@ class TheEndingPanelTest {
         state.hold(launchValues(folder, working));
 
         Placed asOpened;
-        Placed outputChosen;
         Placed whileItRuns;
+        Placed endingChosen;
+        Placed endingChosenTicksLater;
+        Placed outputChosenAgain;
         Placed onceStopped;
         try (WindowForTests window = WindowForTests.shown(state)) {
+            window.readEverySecond();
             window.awaiting(TheEndingPanelTest::seen, Shown::shown);
             asOpened = window.read(TheEndingPanelTest::placed);
-            window.act(root -> selectTab(root, OUTPUT_TAB));
-            outputChosen = window.read(TheEndingPanelTest::placed);
             assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
-            whileItRuns = window.awaiting(TheEndingPanelTest::placed, placed -> placed.tabs().size() == 1);
+            whileItRuns = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_PREVIOUS.equals(placed.tabs()) && OUTPUT_TAB.equals(placed.selected()));
+            window.act(root -> selectTab(root, ENDING_TAB));
+            endingChosen = window.read(TheEndingPanelTest::placed);
             ReportFixtures.write(working, state.watchedChild().orElseThrow().pid(), "{\"ended\":false,\"steps\":"
                     + steps("census", "finished", "extraction", "running") + "}");
+            // the child's report read is a tick of the window's clock at least after the operator's choice
+            window.awaiting(root -> textOf(root, REPORT_STATUS), status -> status.startsWith(A_RUN_RUNNING));
+            endingChosenTicksLater = window.read(TheEndingPanelTest::placed);
+            window.act(root -> selectTab(root, OUTPUT_TAB));
+            outputChosenAgain = window.read(TheEndingPanelTest::placed);
             state.stop();
-            onceStopped = window.awaiting(TheEndingPanelTest::placed, placed -> placed.tabs().size() == 2);
+            onceStopped = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_LAST.equals(placed.tabs()) && ENDING_TAB.equals(placed.selected()));
         }
 
-        List<String> both = List.of(OUTPUT_TAB + " Output", ENDING_TAB + " Last invocation");
-        claim("as the window opens on an earlier ending, both tabs stand and the ending's is selected",
-                () -> assertThat(List.of(asOpened.tabs(), asOpened.selected())).containsExactly(both, ENDING_TAB));
-        claim("the operator selects the output's tab, and it is selected",
-                () -> assertThat(outputChosen.selected()).isEqualTo(OUTPUT_TAB));
-        claim("once the window's child is started, the ending's tab is gone and the output's alone stands, selected",
+        claim("as the window opens on an earlier ending, both tabs stand, the ending's titled Last invocation and selected",
+                () -> assertThat(List.of(asOpened.tabs(), asOpened.selected())).containsExactly(OUTPUT_AND_LAST,
+                        ENDING_TAB));
+        claim("once the window's child is started, both tabs still stand, the ending's titled Previous invocation, and"
+                        + " the output's is selected",
                 () -> assertThat(List.of(whileItRuns.tabs(), whileItRuns.selected()))
-                        .containsExactly(List.of(OUTPUT_TAB + " Output"), OUTPUT_TAB));
-        claim("once the operator stops it, the ending's tab is back, second, and selected",
-                () -> assertThat(List.of(onceStopped.tabs(), onceStopped.selected())).containsExactly(both, ENDING_TAB));
+                        .containsExactly(OUTPUT_AND_PREVIOUS, OUTPUT_TAB));
+        claim("while it runs the operator selects the ending's tab, and it stays selected over the ticks that follow",
+                () -> assertThat(List.of(endingChosen.selected(), endingChosenTicksLater.selected(),
+                        endingChosenTicksLater.tabs())).containsExactly(ENDING_TAB, ENDING_TAB, OUTPUT_AND_PREVIOUS));
+        claim("and selects the output's again, and it is selected",
+                () -> assertThat(outputChosenAgain.selected()).isEqualTo(OUTPUT_TAB));
+        claim("once the operator stops it, the ending's tab is titled Last invocation again, second, and selected",
+                () -> assertThat(List.of(onceStopped.tabs(), onceStopped.selected())).containsExactly(OUTPUT_AND_LAST,
+                        ENDING_TAB));
+    }
+
+    @Test
+    @Story("The window says why the last invocation ended")
+    @DisplayName("While another process holds the working directory chosen, the panel keeps the earlier ending under its heading with the output's tab selected; another working directory chosen shows its own; and as the hold ends the panel shows how that invocation ended")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    void aHoldOfAnotherProcessKeepsThePreviousEndingUnderItsHeadingAndAnotherFolderChosenDropsIt(@TempDir Path folder)
+            throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path atAGate = Files.createDirectories(folder.resolve("at-a-gate"));
+        anEarlierRefusal(working);
+        anEarlierGate(atAGate);
+        ControlPanelState state = aStateOver(folder, notStarting(folder));
+        WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
+                USER, List.of(atAGate), line -> { });
+        state.hold(launchValues(folder, working));
+
+        Shown asOpened;
+        Placed whileHeld;
+        Shown keptWhileHeld;
+        String headingWhileHeld;
+        Placed inTheOtherFolder;
+        Shown theOthersEnding;
+        String headingInTheOtherFolder;
+        Placed heldChosenBack;
+        Placed onceTheHoldEnded;
+        Shown endedHold;
+        String headingOnceTheHoldEnded;
+        Process holder = ChildForTests.builder("sleep").start();
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            asOpened = window.awaiting(TheEndingPanelTest::seen, Shown::shown);
+            Instant lockStarted = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+            Files.writeString(working.resolve(WorkingDirectoryWrite.LOCK_FILE_NAME), "pid=" + holder.pid()
+                    + " started=" + DateTimeFormatter.ISO_OFFSET_DATE_TIME
+                            .format(OffsetDateTime.ofInstant(lockStarted, ZoneOffset.UTC))
+                    + " command=run\n", UTF_8);
+            // the holder rewrites report.json as it runs: the panel must keep what it drew, not read this
+            ReportFixtures.write(working, holder.pid(), "{\"ended\":false,\"steps\":"
+                    + steps("census", "finished", "extraction", "running") + "}");
+            whileHeld = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_PREVIOUS.equals(placed.tabs()) && OUTPUT_TAB.equals(placed.selected()));
+            window.act(root -> selectTab(root, ENDING_TAB));
+            keptWhileHeld = window.read(TheEndingPanelTest::seen);
+            headingWhileHeld = window.read(root -> textOf(root, PREVIOUS));
+            choose(window, atAGate);
+            inTheOtherFolder = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_LAST.equals(placed.tabs()) && ENDING_TAB.equals(placed.selected()));
+            theOthersEnding = window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
+            headingInTheOtherFolder = window.read(root -> textOf(root, PREVIOUS));
+            choose(window, working);
+            heldChosenBack = window.awaiting(TheEndingPanelTest::placed, placed -> OUTPUT_ALONE.equals(placed.tabs()));
+            // the holder's last write, as it ends, then its end
+            ReportFixtures.write(working, holder.pid(), endedJob(ENDS, "completed", THE_HOLDS_END,
+                    steps("census", "finished"), List.of(), "[]", A_GATES_CLOSING),
+                    THE_HOLDS_END.minus(AN_HOUR_TWO_MINUTES_AND_THREE_SECONDS), THE_HOLDS_END, 1);
+            holder.destroyForcibly().waitFor();
+            onceTheHoldEnded = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_LAST.equals(placed.tabs()) && ENDING_TAB.equals(placed.selected()));
+            endedHold = window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
+            headingOnceTheHoldEnded = window.read(root -> textOf(root, PREVIOUS));
+        } finally {
+            holder.destroyForcibly();
+        }
+
+        claim("as the window opens, the panel shows the earlier invocation's ending",
+                () -> assertThat(asOpened.kind()).isEqualTo(FAILED_OR_REFUSED));
+        claim("once another process is seen holding the working directory chosen, both tabs stand, the ending's titled"
+                        + " Previous invocation, and the output's is selected",
+                () -> assertThat(List.of(whileHeld.tabs(), whileHeld.selected())).containsExactly(OUTPUT_AND_PREVIOUS,
+                        OUTPUT_TAB));
+        claim("the ending's tab selected, the panel shows the earlier invocation's ending exactly as it did, under the"
+                        + " heading saying it is the previous invocation, the other process's report not read into it",
+                () -> {
+                    assertThat(keptWhileHeld).isEqualTo(asOpened);
+                    assertThat(headingWhileHeld).as("the heading").isEqualTo(THE_HEADING);
+                });
+        claim("choosing another working directory, held by nobody, shows its own ending, Ended, with no heading, its tab"
+                        + " titled Last invocation and selected",
+                () -> {
+                    assertThat(List.of(inTheOtherFolder.tabs(), inTheOtherFolder.selected()))
+                            .containsExactly(OUTPUT_AND_LAST, ENDING_TAB);
+                    assertThat(List.of(theOthersEnding.kind(), headingInTheOtherFolder)).containsExactly(ENDED, "");
+                });
+        claim("choosing the held one back finds no ending kept for it, so the output's tab stands alone",
+                () -> assertThat(List.of(heldChosenBack.tabs(), heldChosenBack.selected()))
+                        .containsExactly(OUTPUT_ALONE, OUTPUT_TAB));
+        claim("once the hold ends, its report having ended, the panel shows that ending, dated, Ended, with no heading,"
+                        + " its tab titled Last invocation and selected",
+                () -> {
+                    assertThat(List.of(onceTheHoldEnded.tabs(), onceTheHoldEnded.selected()))
+                            .containsExactly(OUTPUT_AND_LAST, ENDING_TAB);
+                    assertThat(List.of(endedHold.when(), endedHold.kind(), endedHold.line(), headingOnceTheHoldEnded))
+                            .containsExactly("Last invocation, " + DAY_AND_MINUTE.format(THE_HOLDS_END), ENDED,
+                                    A_GATES_CLOSING, "");
+                });
+    }
+
+    @Test
+    @Story("The window says why the last invocation ended")
+    @DisplayName("Where the panel showed nothing as the window's child started, only the output's tab stands while it runs, and as it ends its own ending shows, selected, with no heading")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    void anInvocationStartedWhereNothingWasShownHasNoEndingsTabUntilItEndsAndThenItsOwn(@TempDir Path folder)
+            throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        ControlPanelState state = aStateOver(folder, SleepingJar.runtime());
+        state.hold(launchValues(folder, working));
+
+        Placed asOpened;
+        Placed whileItRuns;
+        Placed onceStopped;
+        Shown itsOwnEnding;
+        String heading;
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            window.readEverySecond();
+            asOpened = window.read(TheEndingPanelTest::placed);
+            assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
+            ReportFixtures.write(working, state.watchedChild().orElseThrow().pid(), "{\"ended\":false,\"steps\":"
+                    + steps("census", "finished", "extraction", "running") + "}");
+            window.awaiting(root -> textOf(root, REPORT_STATUS), status -> status.startsWith(A_RUN_RUNNING));
+            whileItRuns = window.read(TheEndingPanelTest::placed);
+            state.stop();
+            onceStopped = window.awaiting(TheEndingPanelTest::placed,
+                    placed -> OUTPUT_AND_LAST.equals(placed.tabs()) && ENDING_TAB.equals(placed.selected()));
+            itsOwnEnding = window.awaiting(TheEndingPanelTest::seen, shown -> STOPPED.equals(shown.kind()));
+            heading = window.read(root -> textOf(root, PREVIOUS));
+        }
+
+        claim("as the window opens on a working directory that never had an invocation, the output's tab stands alone",
+                () -> assertThat(List.of(asOpened.tabs(), asOpened.selected())).containsExactly(OUTPUT_ALONE,
+                        OUTPUT_TAB));
+        claim("once the window's child is started and its own report read, the output's tab still stands alone, selected",
+                () -> assertThat(List.of(whileItRuns.tabs(), whileItRuns.selected())).containsExactly(OUTPUT_ALONE,
+                        OUTPUT_TAB));
+        claim("once the operator stops it, the ending's tab stands, titled Last invocation and selected, showing that"
+                        + " child's own ending, Stopped, with no heading",
+                () -> {
+                    assertThat(List.of(onceStopped.tabs(), onceStopped.selected())).containsExactly(OUTPUT_AND_LAST,
+                            ENDING_TAB);
+                    assertThat(List.of(itsOwnEnding.kind(), heading)).containsExactly(STOPPED, "");
+                });
     }
 
     @Test
@@ -614,10 +828,11 @@ class TheEndingPanelTest {
 
     @Test
     @Story("The window says why the last invocation ended")
-    @DisplayName("Once an invocation has ended, the panel also shows its report's gates with the value each wants, its next value and the files it wrote, and a child starting takes them away")
+    @DisplayName("Once an invocation has ended, the panel also shows its report's gates with the value each wants, its next value and the files it wrote, and they stay with that ending while a child runs")
     @Issue("914")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
-    void onceItEndedThePanelShowsTheReportsGatesNextValueAndFilesAndAChildStartingTakesThemAway(@TempDir Path folder)
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    void onceItEndedThePanelShowsTheReportsGatesNextValueAndFilesAndTheyStayWhileAChildRuns(@TempDir Path folder)
             throws Exception {
         Path atAGate = Files.createDirectories(folder.resolve("at-a-gate"));
         Path refused = Files.createDirectories(folder.resolve("refused"));
@@ -632,6 +847,7 @@ class TheEndingPanelTest {
         boolean openReportAnywhere;
         TheReportsParts inTheRefused;
         Shown whileTheChildRuns;
+        String headingWhileTheChildRuns;
         TheReportsParts partsWhileTheChildRuns;
         try (WindowForTests window = WindowForTests.shown(state)) {
             window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
@@ -643,7 +859,10 @@ class TheEndingPanelTest {
             choose(window, atAGate);
             window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
             assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
-            whileTheChildRuns = window.awaiting(TheEndingPanelTest::seen, shown -> !shown.shown());
+            window.awaiting(TheEndingPanelTest::placed, placed -> OUTPUT_AND_PREVIOUS.equals(placed.tabs()));
+            window.act(root -> selectTab(root, ENDING_TAB));
+            whileTheChildRuns = window.read(TheEndingPanelTest::seen);
+            headingWhileTheChildRuns = window.read(root -> textOf(root, PREVIOUS));
             partsWhileTheChildRuns = window.read(TheEndingPanelTest::theReportsParts);
         }
 
@@ -660,10 +879,12 @@ class TheEndingPanelTest {
         claim("choosing a working directory whose last invocation was refused, at no gate, with no next value and no file"
                         + " named, shows none of the three",
                 () -> assertThat(inTheRefused).isEqualTo(new TheReportsParts("", "", "")));
-        claim("once the window's child is started, the panel shows nothing, the gate, the next value and the files with it",
+        claim("once the window's child is started, the panel, its tab selected, still shows the ending at the gate under"
+                        + " the heading saying it is the previous invocation, its gate, its next value and its files with it",
                 () -> {
-                    assertThat(whileTheChildRuns.shown()).as("whether the panel shows").isFalse();
-                    assertThat(partsWhileTheChildRuns).isEqualTo(new TheReportsParts("", "", ""));
+                    assertThat(List.of(whileTheChildRuns.kind(), whileTheChildRuns.line(), headingWhileTheChildRuns))
+                            .containsExactly(ENDED, A_GATES_CLOSING, THE_HEADING);
+                    assertThat(partsWhileTheChildRuns).isEqualTo(atTheGate);
                 });
     }
 
@@ -1028,11 +1249,14 @@ class TheEndingPanelTest {
                                 && button.isDisabled() && !button.getParent().isDisabled());
     }
 
-    /** The tab {@code id} of {@code output-and-ending} selected, as the operator selects one by its header. */
+    /**
+     * The tab {@code id} of {@code output-and-ending} selected, as the operator selects one by its header; where the
+     * pane holds no such tab, the selection is left as it is, so that the claim on what is shown or selected says so.
+     */
     private static void selectTab(Parent root, String id) {
         TabPane pane = WindowForTests.node(root, OUTPUT_AND_ENDING, TabPane.class);
-        pane.getSelectionModel().select(pane.getTabs().stream().filter(tab -> id.equals(tab.getId())).findFirst()
-                .orElseThrow(() -> new AssertionError("output-and-ending holds no tab " + id)));
+        pane.getTabs().stream().filter(tab -> id.equals(tab.getId())).findFirst()
+                .ifPresent(tab -> pane.getSelectionModel().select(tab));
     }
 
     /** The width of the sidebar's scroll, the one that holds its sections. */
