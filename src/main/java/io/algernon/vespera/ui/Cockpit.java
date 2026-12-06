@@ -36,6 +36,8 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleGroup;
 import javafx.collections.FXCollections;
@@ -121,11 +123,14 @@ final class Cockpit {
     private final HBox actions = new HBox();
     private final TextArea output = new TextArea();
     private final OutputPanel outputPanel = new OutputPanel(output);
-    /** The output's side of the column: the output above, the ending panel beneath it where it has one (ADR-417 §1, ADR-432 §1). */
-    private final SplitPane outputAndEnding = new SplitPane(output);
+    /**
+     * The output's side of the column: a pane of two tabs, the output's and, where the ending panel shows, the ending's
+     * (ADR-432 §1, ADR-454 §1).
+     */
+    private final TabPane outputAndEnding = new TabPane();
+    private final Tab outputTab = new Tab("Output", output);
     private final EndingPanel endingPanel;
-    /** Where the divider above the ending panel stood when the panel was last taken away, as a fraction of the split. */
-    private double endingDivider = 0.7;
+    private final Tab endingTab;
     /** The working directory this window's own child was last started on, and whether its ending is still the last of it. */
     private Path childFolder;
     private boolean childIsStillTheLast;
@@ -223,6 +228,7 @@ final class Cockpit {
         this.analysisReportsWindow = new AnalysisReportsWindow(root, dialogs, folders, this::say);
         this.endingPanel = new EndingPanel(this::openTheProfileWindow, dialogs::handToTheSystem,
                 this::browseForTheWorkingDirectory);
+        this.endingTab = new Tab("Last invocation", endingPanel.node());
         this.preflight = new PreflightPane(state, folders, property -> fields.get(property).text(), () -> cardKept);
         this.codeSets = new CodeSetsPane(state, dialogs, folders, this::foldersToKeepApart, this::loadFiles);
         this.topics = new TopicsPane(state, folders, this::loadFiles);
@@ -310,9 +316,13 @@ final class Cockpit {
 
         output.setId("output");
         output.getStyleClass().add("output");
+        // the output and the ending panel, two tabs of one pane, neither closable (ADR-454 §1)
         outputAndEnding.setId("output-and-ending");
-        outputAndEnding.setOrientation(Orientation.VERTICAL);
         outputAndEnding.getStyleClass().add("output-and-ending");
+        outputAndEnding.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        outputTab.setId("output-tab");
+        endingTab.setId("ending-tab");
+        outputAndEnding.getTabs().add(outputTab);
         // the output and its ending panel above, the legs below, behind one divider the operator drags (ADR-432 §1)
         ScrollPane legsArea = new ScrollPane(steps);
         legsArea.setId("legs-area");
@@ -2078,10 +2088,7 @@ final class Cockpit {
                 endingReadOf = null;
                 endingReadFor = NONE_IS_CHOSEN_READ;
                 endingPanel.showsThatNoneIsChosen();
-                if (!outputAndEnding.getItems().contains(endingPanel.node())) {
-                    outputAndEnding.getItems().add(endingPanel.node());
-                    outputAndEnding.setDividerPositions(endingDivider);
-                }
+                showTheEndingsTab();
             }
             return;
         }
@@ -2124,10 +2131,15 @@ final class Cockpit {
             return;
         }
         endingPanel.shows(said.get());
-        if (!outputAndEnding.getItems().contains(endingPanel.node())) {
-            outputAndEnding.getItems().add(endingPanel.node());
-            outputAndEnding.setDividerPositions(endingDivider);
+        showTheEndingsTab();
+    }
+
+    /** The ending's tab, added after the output's where it is not there, and selected: the panel shows an ending anew (ADR-454 §2). */
+    private void showTheEndingsTab() {
+        if (!outputAndEnding.getTabs().contains(endingTab)) {
+            outputAndEnding.getTabs().add(endingTab);
         }
+        outputAndEnding.getSelectionModel().select(endingTab);
     }
 
     private void openTheProfileWindow() {
@@ -2135,9 +2147,9 @@ final class Cockpit {
     }
 
     private void takeTheEndingPanelAway() {
-        if (outputAndEnding.getItems().contains(endingPanel.node())) {
-            endingDivider = outputAndEnding.getDividerPositions()[0];
-            outputAndEnding.getItems().remove(endingPanel.node());
+        // the panel goes: its tab with it, and the output's selected (ADR-454 §2)
+        if (outputAndEnding.getTabs().remove(endingTab)) {
+            outputAndEnding.getSelectionModel().select(outputTab);
         }
     }
 
