@@ -24,13 +24,13 @@
 
 **The caption of a row is the key's short description, then, where the file states a provenance that is not blank, an empty line and *Where this value came from: ‹provenance›***, the provenance whole, as ADR-377 §1 words it; the short description alone where the file states none or a blank one. `ProfileRow.captionOf(ProfileKey, Optional<Stated>)` gives it, in place of `tooltipOf`.
 
-**Three nodes of the row's first line carry it**: the title, `<prefix><key>.title`; the key in brackets, `<prefix><key>.key`; and the control's wrapper, `<prefix><key>-captioned` (§2). The three carry one tooltip, made by `Captions.of`, whose text a load sets, so the three read alike after every load. It holds for every row `ProfileRow` draws: the Profile window's (`profile-`), Seed folder's (`seed-`) and the values wanted's (`wanted-`).
+**Three nodes of the row's first line carry it**: the title, `<prefix><key>.title`; the key in brackets, `<prefix><key>.key`; and the control's wrapper, `<prefix><key>-captioned`, with the controls inside it (§2). They carry one tooltip, made by `Captions.of`, whose text a load sets, so they read alike after every load. It holds for every row `ProfileRow` draws: the Profile window's (`profile-`), Seed folder's (`seed-`) and the values wanted's (`wanted-`).
 
 ### 2. The control stands on a wrapper
 
 **A row's control stands on a wrapper, `<prefix><key>-captioned`, as ADR-430 §8 has it**: a node holding the control alone, never disabled, carrying the caption, so that a pointer resting on a disabled control, a number whose *set* box is unticked or the choice of where the models run, shows it. The control is what stood to the right of the title and the key: the text field; the folder's field and *Browse*; the choice; the tags and their box; the *set* box and the number; or the value and *Edit it in its section*. The wrapper takes the control's place in the line and grows as the control grew, the control filling it, so no control moves.
 
-The choice of where the models run stands on its row's wrapper, `<prefix>modelsRunOn-captioned`, which replaces its holder, `<prefix>modelsRunOn.holder`; *Cloud is not supported yet.* goes with the holder, the key's short description saying that using the models in the cloud is not supported yet. A node inside the wrapper that has a caption of its own keeps it: a tag's remove button, *Remove ‹item›*.
+The choice of where the models run stands on its row's wrapper, `<prefix>modelsRunOn-captioned`, which replaces its holder, `<prefix>modelsRunOn.holder`; *Cloud is not supported yet.* goes with the holder, the key's short description saying that using the models in the cloud is not supported yet. **An enabled control takes the pointer's moves itself, and they reach no node above it**: measured on the Headless platform with its own pointer, resting on an enabled text field, the field of a choice, a tag's text or the box that adds a tag opens no caption the wrapper carries, and resting on a tag's remove button with its caption taken away opens none either. A caption installed on the wrapper alone opens over a disabled control, which takes no moves, and over the wrapper's own edges. **So the caption is also set on every control inside the wrapper that has no caption of its own**: the field, the folder's field and *Browse*, the choice and its field, each tag's text and the box that adds a tag, the *set* box, the number and its field, the value and *Edit it in its section*, a tag drawn later included. A control that has a caption of its own keeps it, and its caption opens there, the moves stopping at it: a tag's remove button, *Remove ‹item›*.
 
 ### 3. The full explanation is behind the toggle
 
@@ -55,7 +55,7 @@ The choice of where the models run stands on its row's wrapper, `<prefix>modelsR
 
 ### 6. Every tooltip wraps at `Captions.WIDTH`, set in code
 
-**Every tooltip of the control panel's window and of the Profile window is made by `Captions.of`**, which turns wrapping on and sets its maximum width to `Captions.WIDTH`, 480 px, about twelve words a line; a caption installed on a node goes through `Captions.on`, which installs one so made. The stylesheet does not bound a tooltip's width, its `-fx-max-width` never reaching a `Tooltip`; its `.tooltip` rule sets colours alone. A caption, the long provenance an operator may write among them, wraps within that width and opens on the screen.
+**Every tooltip of the control panel's window and of the Profile window is made by `Captions.of`**, which turns wrapping on and sets its maximum width to `Captions.WIDTH`, 480 px, about twelve words a line; `Captions.on` installs one so made where a node has a caption of its own. The stylesheet does not bound a tooltip's width, its `-fx-max-width` never reaching a `Tooltip`; its `.tooltip` rule sets colours alone. A caption, the long provenance an operator may write among them, wraps within that width and opens on the screen.
 
 ### 7. Names
 
@@ -63,13 +63,13 @@ The choice of where the models run stands on its row's wrapper, `<prefix>modelsR
 
 ### 8. The modules, and run ids
 
-**In `io.algernon.vespera.ui`**: `ProfileRow`, `CodeSetsPane`, `OutputsPane`, `TopicsPane`, `ProfileKey`'s javadoc and `profile-texts.json`. The control panel lies in no module of the jar's twelve, so **no run id moves**.
+**In `io.algernon.vespera.ui`**: `ProfileRow`, `CodeSetsPane`, `OutputsPane`, `TopicsPane`, `ProfileKey`'s javadoc and `profile-texts.json`; and the README's paragraph on the Profile window, which says what resting the pointer and pressing ▸ show. The control panel lies in no module of the jar's twelve, so **no run id moves**.
 
 ## Alternatives refused
 
 - **The full explanation in the caption, shortened.** A caption of 150 to 300 words is not read on mouse over, and a cut one hides what the row behind ▸ can hold whole.
 - **The short description behind the toggle as well as in the caption.** The same words twice in one row; the explanation begins where the caption ends.
-- **One caption on the row's whole first line.** The toggle carries a caption of its own, and a tag's remove button another; nested on one parent, which opens is the platform's choice, not the row's.
+- **One caption on the row's whole first line.** The toggle carries a caption of its own, and a tag's remove button another; a node's own caption opens where the pointer rests, the moves stopping at the control they reach, so a caption on the line would open over none of its controls and the row's caption would still be set on each.
 - **A toggle in each section of a key**, opening its explanation there. Three more toggles and details for three keys whose row in the Profile window already holds them.
 - **The data file's `tooltip` renamed `explanation`.** A change of every reader of the file and of the tests that hold its texts, for a name the operator never reads.
 
@@ -89,6 +89,8 @@ The choice of where the models run stands on its row's wrapper, `<prefix>modelsR
 | --- | --- |
 | `ui.AProfileRowsCaptionIsItsShortDescriptionTest.theTitleTheKeyAndTheControlCarryOneCaption` | §1, §2: for every key, the title, the key and `<prefix><key>-captioned` carry its short description, then the provenance where stated; each wrapper holds one node, under which the control lies, and is not disabled |
 | `ui.AProfileRowsCaptionIsItsShortDescriptionTest.restingThePointerOnTheTitleTheKeyOrADisabledControlOpensTheCaption` | §1, §2: the platform's pointer resting on a floor's title, its key and its disabled number, and on the disabled choice of where the models run, opens each row's short description |
+| `ui.AProfileRowsCaptionIsItsShortDescriptionTest.restingThePointerOnAnEnabledControlOpensTheCaption` | §2: the platform's pointer resting on an enabled text field, an editable choice, a tag's text and the box that adds a tag opens each row's caption |
+| `ui.AProfileRowsCaptionIsItsShortDescriptionTest.restingThePointerOnATagsRemoveButtonOpensItsOwnCaption` | §2: the platform's pointer resting on a tag's remove button, inside the wrapper, opens *Remove ‹item›*, not the row's caption |
 | `ui.AProfileRowsCaptionIsItsShortDescriptionTest.behindEachRowsToggleIsTheFullExplanation` | §3: every row, opened, shows `<prefix><key>.explanation` first, reading the key's explanation whole, and no `.short` line |
 | `ui.AProfileRowsCaptionIsItsShortDescriptionTest.theSectionsTitlesAndTheSeedFoldersRowCarryTheShortDescription` | §4: the Outputs and Topics titles, and Seed folder's title, key and control, carry §1's caption |
 | `ui.TheCodeSetsSectionTest.theCodeSetsProvenanceIsInTheirTitlesTooltip` | §4: the Code sets title carries §1's caption |
@@ -103,8 +105,9 @@ The choice of where the models run stands on its row's wrapper, `<prefix>modelsR
 
 ## What the implementation owes
 
-- `ProfileRow`: `captionOf(ProfileKey, Optional<Stated>)` in place of `tooltipOf`, the short description then the provenance; one `Captions.of` tooltip set on the title and on the key and installed on the control's wrapper, `<prefix><key>-captioned`, which holds the control alone, is never disabled, grows in the line as the control did and is filled by it; `load` setting that tooltip's text; `whereTheModelsRunControl` returning the choice alone, its holder and *Cloud is not supported yet.* gone; the details' first line `<prefix><key>.explanation`, a `SelectableText.Wrapping` of `key.tooltip()`, the `.short` line gone. Its javadocs cite this record.
+- `ProfileRow`: `captionOf(ProfileKey, Optional<Stated>)` in place of `tooltipOf`, the short description then the provenance; one `Captions.of` tooltip set on the title and on the key and installed on the control's wrapper, `<prefix><key>-captioned`, which holds the control alone, is never disabled, grows in the line as the control did and is filled by it; `load` setting that tooltip's text; `whereTheModelsRunControl` returning the choice alone, its holder and *Cloud is not supported yet.* gone; the details' first line `<prefix><key>.explanation`, a `SelectableText.Wrapping` of `key.tooltip()`, the `.short` line gone; the row's tooltip also set on every control inside the wrapper that carries none of its own, a choice's and a number's editor and each tag's text and the add box among them, tags drawn after a load or an edit included, a remove button keeping *Remove ‹item›*. Its javadocs cite this record.
 - `CodeSetsPane`, `OutputsPane`, `TopicsPane`: the title's tooltip made from `key.shortDescription()` and set at load by `ProfileRow.captionOf`. Their javadocs cite this record.
 - `ProfileKey`: the javadocs of `shortDescription()`, the caption's text, and of `tooltip()`, the explanation behind the toggle.
 - `profile-texts.json`: §5's four short descriptions.
+- `README.md`: the Profile window's paragraph says that resting the pointer on the title, the key or the control, disabled or not, shows one or two sentences on what the value does and the provenance where stated, and that ▸ opens the full explanation, the value in use, what a change redoes and the reports.
 - The tests above passing.

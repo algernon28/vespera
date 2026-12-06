@@ -56,6 +56,18 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
     /** The key whose control is always disabled: where the models run is shown and never edited. */
     private static final ProfileKey SHOWN_AND_NOT_EDITED = ProfileKey.MODELS_RUN_ON;
 
+    /** A key whose control is a text field, enabled. */
+    private static final ProfileKey A_TEXT = ProfileKey.CONFLUENCE_BASE_URL;
+
+    /** A key whose control is an editable choice, enabled. */
+    private static final ProfileKey A_CHOICE = ProfileKey.GENERATION_MODEL;
+
+    /** A key whose control is tags, each with a remove button carrying a caption of its own. */
+    private static final ProfileKey A_LIST = ProfileKey.CODE_NAME_ENDINGS;
+
+    /** The one item the profile states for {@link #A_LIST}. */
+    private static final String AN_ITEM = ".java";
+
     /** A provenance the operator wrote by hand. */
     private static final String HAND_WRITTEN = "picked off the frequency table";
 
@@ -128,8 +140,12 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
                 disabled[0] = WindowForTests.node(root, floor, Node.class).isDisabled();
                 disabled[1] = WindowForTests.node(root, models, Node.class).isDisabled();
             });
-            for (String id : List.of(floor + ".title", floor + ".key", floor, models)) {
-                opened.put(id, captionOpenedOver(window, id));
+            try {
+                for (String id : List.of(floor + ".title", floor + ".key", floor, models)) {
+                    opened.put(id, captionOpenedOver(window, id));
+                }
+            } finally {
+                window.actOnProfile(root -> pointerOffEveryWindow());
             }
         }
         Map<String, String> expected = new LinkedHashMap<>();
@@ -146,6 +162,63 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
                         + " description, and resting on the disabled choice opens where-the-models-run's",
                 () -> assertThat(opened).as("the caption opened over each node, by its id")
                         .containsExactlyEntriesOf(expected));
+    }
+
+    @Test
+    @Story("A profile row's caption is its short description")
+    @DisplayName("The pointer resting on an enabled control, a text field, the field of a choice, a tag's text and the box that adds a tag, opens the row's caption")
+    void restingThePointerOnAnEnabledControlOpensTheCaption(@TempDir Path folder) throws Exception {
+        String list = "profile-" + A_LIST.key();
+        Map<String, ProfileKey> rowOf = new LinkedHashMap<>();
+        rowOf.put("profile-" + A_TEXT.key(), A_TEXT);
+        rowOf.put("profile-" + A_CHOICE.key(), A_CHOICE);
+        rowOf.put(list + ".tag-1", A_LIST);
+        rowOf.put(list + ".add", A_LIST);
+        String profile = ProfileEdit.rewrite(Optional.empty(), A_LIST, AN_ITEM, HAND_WRITTEN);
+        Map<String, String> opened = new LinkedHashMap<>();
+        Map<String, Boolean> enabled = new LinkedHashMap<>();
+        try (WindowForTests window = windowOver(folder, profile)) {
+            window.actOnProfile(root -> rowOf.keySet().forEach(id ->
+                    enabled.put(id, !WindowForTests.node(root, id, Node.class).isDisabled())));
+            try {
+                for (String id : rowOf.keySet()) {
+                    opened.put(id, captionOpenedOver(window, id));
+                }
+            } finally {
+                window.actOnProfile(root -> pointerOffEveryWindow());
+            }
+        }
+        Map<String, String> expected = new LinkedHashMap<>();
+        rowOf.forEach((id, key) -> expected.put(id, key == A_LIST
+                ? key.shortDescription() + "\n\n" + CAME_FROM + HAND_WRITTEN : key.shortDescription()));
+
+        claim("the text field, the choice, the tag and the box are each enabled, so that what follows is a pointer on"
+                        + " an enabled control",
+                () -> assertThat(enabled).as("each control enabled, by its id").containsOnlyKeys(rowOf.keySet())
+                        .doesNotContainValue(false));
+        claim("resting on each opens its row's caption, the provenance after the list's short description",
+                () -> assertThat(opened).as("the caption opened over each node, by its id")
+                        .containsExactlyEntriesOf(expected));
+    }
+
+    @Test
+    @Story("A profile row's caption is its short description")
+    @DisplayName("The pointer resting on a tag's remove button, inside the control's wrapper, opens the button's own caption and not the row's")
+    void restingThePointerOnATagsRemoveButtonOpensItsOwnCaption(@TempDir Path folder) throws Exception {
+        String remove = "profile-" + A_LIST.key() + ".remove-1";
+        String profile = ProfileEdit.rewrite(Optional.empty(), A_LIST, AN_ITEM, HAND_WRITTEN);
+        String opened;
+        try (WindowForTests window = windowOver(folder, profile)) {
+            try {
+                opened = captionOpenedOver(window, remove);
+            } finally {
+                window.actOnProfile(root -> pointerOffEveryWindow());
+            }
+        }
+
+        claim("resting on the first tag's remove button opens \"Remove " + AN_ITEM + "\", the button's own caption,"
+                        + " and not the row's short description, though the button lies inside the row's wrapper",
+                () -> assertThat(opened).as("the caption opened over %s", remove).isEqualTo("Remove " + AN_ITEM));
     }
 
     @Test
@@ -286,11 +359,18 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
         return window.awaiting(root -> captionOpen(), Optional::isPresent).orElse(NOTHING_OPENED);
     }
 
-    /** The text of the tooltip open now, if one is. */
+    /**
+     * The text of the tooltip open now, if one is; where more than one is open, their texts joined by
+     * {@value #AND_ALSO}, so that a claim on one caption fails where another opened beside it.
+     */
     private static Optional<String> captionOpen() {
-        return Window.getWindows().stream().filter(Tooltip.class::isInstance).map(Tooltip.class::cast)
-                .filter(Tooltip::isShowing).map(Tooltip::getText).findFirst();
+        List<String> open = Window.getWindows().stream().filter(Tooltip.class::isInstance).map(Tooltip.class::cast)
+                .filter(Tooltip::isShowing).map(Tooltip::getText).toList();
+        return open.isEmpty() ? Optional.empty() : Optional.of(String.join(AND_ALSO, open));
     }
+
+    /** What joins the texts of two tooltips open at once. */
+    private static final String AND_ALSO = " | and also | ";
 
     /** Moves the platform's pointer past the right and bottom edges of every window, where it rests on nothing. */
     private static void pointerOffEveryWindow() {
