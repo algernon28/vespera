@@ -12,7 +12,6 @@ import java.util.function.Supplier;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -73,7 +72,7 @@ final class CodeSetsPane {
         });
         codeSetTitle.setId("code-set-title");
         codeSetTitle.getStyleClass().add("key-name");
-        codeSetTitle.setTooltip(new Tooltip(ProfileKey.CODE_SET_FOLDERS.tooltip()));
+        codeSetTitle.setTooltip(Captions.of(ProfileKey.CODE_SET_FOLDERS.tooltip()));
         Button save = new Button("Save");
         save.setId("code-sets-save");
         save.setOnAction(event -> saveCodeSets());

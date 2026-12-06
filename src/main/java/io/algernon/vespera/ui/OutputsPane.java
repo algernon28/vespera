@@ -13,7 +13,6 @@ import java.util.Optional;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
 
 /**
@@ -63,7 +62,7 @@ final class OutputsPane {
     Node pane() {
         title.setId("outputs-title");
         title.getStyleClass().add("key-name");
-        title.setTooltip(new Tooltip(ProfileKey.OUTPUTS.tooltip()));
+        title.setTooltip(Captions.of(ProfileKey.OUTPUTS.tooltip()));
         VBox pane = new VBox(title);
         BOXES.forEach((name, words) -> {
             CheckBox box = new CheckBox(words);

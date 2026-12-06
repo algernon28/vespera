@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javafx.scene.Node;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
 
 /**
@@ -70,7 +69,7 @@ final class PresetsInUse {
         KEYS_BY_RUN.values().stream().flatMap(List::stream).forEach(key -> {
             SelectableText.Wrapping row = SelectableText.wrapping(key + "  " + NOT_SAID_YET);
             row.setId("in-use-" + key);
-            row.setTooltip(new Tooltip(tooltipOf(key, Optional.empty())));
+            row.setTooltip(Captions.of(tooltipOf(key, Optional.empty())));
             rows.put(key, row);
         });
     }
