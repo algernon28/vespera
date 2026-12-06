@@ -3412,6 +3412,13 @@ public final class Adr {
     public static final String SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN = FILE
             + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
 
+    /**
+     * ADR-454 -- the output and the ending panel are two tabs of one pane, the ending's selected whenever it shows an
+     * ending anew (amends ADR-417 section 1 and ADR-432 sections 1 and 8).
+     */
+    public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
+            + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
+
     private Adr() {
     }
 }

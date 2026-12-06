@@ -146,7 +146,7 @@ class TheAnalysisReportsWindowTest {
             titleAfterPressingAgain = window.readAnalysisReports(root -> tabTitle(root, FIRST));
             window.actOnAnalysisReports(root -> WindowForTests.node(root, "reload-" + FIRST, Button.class).fire());
             titleAfterReload = window.readAnalysisReports(root -> tabTitle(root, FIRST));
-            theCockpitsTabs = window.read(WindowForTests::tabIds);
+            theCockpitsTabs = window.read(WindowForTests::tabIdsButTheOutputs);
         }
 
         claim("no Reports window was open before a report was opened, and the sidebar still lists the reports",
@@ -183,7 +183,7 @@ class TheAnalysisReportsWindowTest {
                 () -> assertThat(titleAfterPressingAgain).isEqualTo(Reports.TITLES.get(FIRST)));
         claim("and its Reload reads it again, its tab then titled as its file is now",
                 () -> assertThat(titleAfterReload).isEqualTo(WRITTEN_SINCE));
-        claim("the control panel's window holds no tab, no report's",
+        claim("the control panel's window holds no tab but the output's and the ending's, no report's",
                 () -> assertThat(theCockpitsTabs).containsExactlyElementsOf(THE_COCKPITS_TABS));
     }
 
@@ -226,7 +226,7 @@ class TheAnalysisReportsWindowTest {
                     A_CELL_LEADS_TO_NOT_WRITTEN));
             afterTheCellNotWritten = window.analysisReportTabIds();
             said = window.read(root -> WindowForTests.node(root, "outcome", TextInputControl.class).getText());
-            theCockpitsTabs = window.read(WindowForTests::tabIds);
+            theCockpitsTabs = window.read(WindowForTests::tabIdsButTheOutputs);
             handed = List.copyOf(window.dialogs.handed);
         }
 
@@ -251,7 +251,8 @@ class TheAnalysisReportsWindowTest {
                             tabOf(A_CELL_LEADS_TO));
                     assertThat(said).isEqualTo(A_CELL_LEADS_TO_NOT_WRITTEN + " is not written yet, so it is not opened");
                 });
-        claim("the control panel's window holds no tab, and nothing is handed to the system",
+        claim("the control panel's window holds no tab but the output's and the ending's, and nothing is handed to the"
+                        + " system",
                 () -> {
                     assertThat(theCockpitsTabs).containsExactlyElementsOf(THE_COCKPITS_TABS);
                     assertThat(handed).isEmpty();

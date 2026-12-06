@@ -270,6 +270,16 @@ final class WindowForTests implements AutoCloseable {
                 .flatMap(pane -> ((TabPane) pane).getTabs().stream()).map(Tab::getId).toList();
     }
 
+    /**
+     * As {@link #tabIds}, but for the tabs of {@code output-and-ending}, the output's and the ending's, the one pane of
+     * tabs the cockpit holds since ADR-454 §3: none where the window holds no other.
+     */
+    static List<String> tabIdsButTheOutputs(Parent root) {
+        return HeadlessToolkit.everyNodeUnder(root).stream()
+                .filter(node -> node instanceof TabPane && !"output-and-ending".equals(node.getId()))
+                .flatMap(pane -> ((TabPane) pane).getTabs().stream()).map(Tab::getId).toList();
+    }
+
     // ---- the Reports window (ADR-414)
 
     /** The id of the Reports window's pane of tabs, by which a test finds that window among the toolkit's (ADR-414 §2). */
