@@ -328,7 +328,7 @@ The JavaFX window inside the Vespera jar, opened by starting the jar with no arg
 _Avoid_: console (the jar's standard output, ADR-093), launcher (ADR-158; the Docling image's `launcher.py`, ADR-179), GUI, dashboard, front-end, app, UI, wrapper. Also "panel" alone, in a name of ours.
 
 **Output panel**:
-The part of the control panel's window that shows what its child writes to standard output, standard error merged in, as text the operator selects and copies; from a press of *Start Docker* or *Shut down Docker* until the next child, what that start or shut-down logs instead, a line at a time as it is logged (ADR-437), the NVIDIA Container Toolkit's install among a start's (ADR-445).
+The part of the control panel's window that shows what its child writes to standard output, standard error merged in, as text the operator selects and copies; from a press of *Start Docker* or *Shut down Docker* until the next child, what that start or shut-down logs instead, a line at a time as it is logged (ADR-437), the NVIDIA Container Toolkit's install among a start's (ADR-445). It holds the last 10,000 lines of what it shows, where there are more its first line saying how many are not shown, and its *Open the output file* opens the whole output file once it shows one (ADR-456).
 _Avoid_: console, console panel (the console is the jar's standard output), output tail, log view.
 
 **Ending panel**:

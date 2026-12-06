@@ -3428,6 +3428,16 @@ public final class Adr {
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
     /**
+     * ADR-456 -- the output panel holds at most the last {@code Child.HELD_LINES} lines of its source under one line
+     * saying how many are not shown, an output file's first load reading its last lines alone; the Output tab's
+     * Open the output file hands the file shown to the system; the window's look at its child waits for nothing, and a
+     * Stop waits outside the state's monitor (amends ADR-364 sections 1 and 7, ADR-437 section 4, ADR-454 section 1 and
+     * ADR-307 section 3).
+     */
+    public static final String THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD = FILE
+            + "0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md";
+
+    /**
      * ADR-458 -- a profile row's caption is its short description and where its value came from, on its title, its key
      * and its control's wrapper; the full explanation lies behind the row's toggle; the sections' titles carry the same
      * caption; and every tooltip wraps at {@code Captions.WIDTH}, set in code (reopens ADR-377 sections 1 and 4).

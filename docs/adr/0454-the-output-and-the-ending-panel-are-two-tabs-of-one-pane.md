@@ -1,5 +1,7 @@
 # ADR-454 — The output and the ending panel are two tabs of one pane
 
+> **Partly amended — see [ADR-456](0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md).** Of §1: `output-tab` holds `output-pane`, the row `output-actions` holding *Open the output file*, `open-output-file`, above `output`. The rest of this record stands.
+
 - **Date**: 2026-12-06
 - **Status**: accepted on 2026-12-06.
 - **Release**: minor
