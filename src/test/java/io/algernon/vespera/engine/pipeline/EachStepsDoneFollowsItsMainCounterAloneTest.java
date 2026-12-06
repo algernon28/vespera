@@ -103,8 +103,8 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
 
     private static final int COMPARED = 3;
 
-    /** A run of each run stage, of 64 hexadecimal characters, a different one for each. */
-    private static final Map<String, String> A_RUN_OF = Map.of(
+    /** A run of each run stage, of 64 hexadecimal characters, a different one for each; shared as {@link #THE_TABLE} is. */
+    static final Map<String, String> A_RUN_OF = Map.of(
             StageModules.BYTE_LEVEL_REDUCTION.stage(), "1".repeat(64),
             StageModules.EXTRACTION.stage(), "2".repeat(64),
             StageModules.CONTENT_CENSUS.stage(), "3".repeat(64),
@@ -118,11 +118,14 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
      * A step of the table: its name, the run stage it works under, its main counter's label, and the label of another
      * counter the shipped step says, null where it says no other.
      */
-    private record Counted(String step, String runStage, String main, String other) {
+    record Counted(String step, String runStage, String main, String other) {
     }
 
-    /** The thirteen steps that say a main counter, in job order, each with the labels the shipped step says. */
-    private static final List<Counted> THE_TABLE = List.of(
+    /**
+     * The thirteen steps that say a main counter, in job order, each with the labels the shipped step says; shared with
+     * {@code EachStepsDoneIsItsMainCountersCountAtEveryReadingTest} (ADR-459), so the labels are held in one place.
+     */
+    static final List<Counted> THE_TABLE = List.of(
             new Counted(StepNames.BYTE_LEVEL_REDUCTION, StageModules.BYTE_LEVEL_REDUCTION.stage(),
                     "Stage 1 (byte-level reduction, content hash)", "Stage 1 (byte-level reduction, duplicates recorded)"),
             new Counted(StepNames.EXTRACTION, StageModules.EXTRACTION.stage(),

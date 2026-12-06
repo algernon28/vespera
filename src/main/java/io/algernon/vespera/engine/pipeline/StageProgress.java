@@ -1,9 +1,16 @@
 package io.algernon.vespera.engine.pipeline;
 
+import java.lang.ref.WeakReference;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.scope.context.StepContext;
+import org.springframework.batch.core.scope.context.StepSynchronizationManager;
+import org.springframework.batch.core.step.StepExecution;
 
 /**
  * A loop's progress line, on the cadence ADR-093 fixed and ADR-192 section 8 capped. Over a known total T,
@@ -20,6 +27,13 @@ import org.slf4j.LoggerFactory;
  * <p>One instance per pass, held by whatever runs that pass, and single-threaded like the steps that
  * use it: Spring Batch runs these steps on the thread that launched them, and no progress counter is
  * shared across two of them.
+ *
+ * <p>ADR-459: its count is readable from another thread, and a counter made on a thread a step execution is
+ * bound to is known to that step execution by its label, the latest made of a label replacing an earlier one,
+ * so that {@code JobSampler} reads the count at each reading, whether or not the counter has said a line. It
+ * is known to the step execution object itself (never its name or id), held weakly, so nothing outlives the
+ * step execution and nothing of an earlier job is read for a later one. The registry takes no lock a step's
+ * thread waits on, and logs nothing.
  */
 final class StageProgress {
 
@@ -43,14 +57,64 @@ final class StageProgress {
     private final long total;
     private final long reportInterval;
 
-    private long done;
+    private volatile long done;
     private long reportedAt;
+
+    /** One step execution's counters by label, held weakly by the step execution (ADR-459). */
+    private record Known(WeakReference<StepExecution> execution, Map<String, StageProgress> byLabel) {}
+
+    private static final CopyOnWriteArrayList<Known> KNOWN = new CopyOnWriteArrayList<>();
 
     private StageProgress(String stage, boolean running, long total) {
         this.stage = stage;
         this.running = running;
         this.total = total;
         this.reportInterval = running ? 0L : intervalFor(total);
+        becomeKnown();
+    }
+
+    /** Makes this counter known to the step execution bound to the current thread, if any (ADR-459 section 1). */
+    private void becomeKnown() {
+        StepContext context = StepSynchronizationManager.getContext();
+        if (context == null) {
+            return;
+        }
+        StepExecution execution = context.getStepExecution();
+        KNOWN.removeIf(known -> known.execution().get() == null);
+        for (Known known : KNOWN) {
+            if (known.execution().get() == execution) {
+                known.byLabel().put(stage, this);
+                return;
+            }
+        }
+        Map<String, StageProgress> byLabel = new ConcurrentHashMap<>();
+        byLabel.put(stage, this);
+        KNOWN.add(new Known(new WeakReference<>(execution), byLabel));
+    }
+
+    /**
+     * The latest counter of {@code label} made under {@code execution} (the object itself, ADR-459), or null where
+     * none was made on a thread it was bound to.
+     */
+    private static StageProgress knownTo(StepExecution execution, String label) {
+        for (Known known : KNOWN) {
+            if (known.execution().get() == execution) {
+                return known.byLabel().get(label);
+            }
+        }
+        return null;
+    }
+
+    /** The count the latest counter of {@code label} under {@code execution} has reached, null before its first item. */
+    static Long countOf(StepExecution execution, String label) {
+        StageProgress counter = knownTo(execution, label);
+        return counter == null || counter.done <= 0 ? null : counter.done;
+    }
+
+    /** The total that counter counts to, null for a running counter or where none is known. */
+    static Long totalOf(StepExecution execution, String label) {
+        StageProgress counter = knownTo(execution, label);
+        return counter == null || counter.running ? null : counter.total;
     }
 
     /**
@@ -74,7 +138,8 @@ final class StageProgress {
      * is done.
      */
     void itemDone() {
-        done++;
+        long reached = done + 1;
+        done = reached;
         if (running) {
             if (done >= REPORT_EVERY_ITEMS && done % runningStep(done) == 0) {
                 log.info("{}: {} so far", stage, count(done));

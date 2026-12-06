@@ -3419,6 +3419,14 @@ public final class Adr {
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
+    /**
+     * ADR-459 -- a step's chart's {@code done} and its {@code done} and {@code total} in the report are its main counter's
+     * count at each reading, once it has counted one item, and not only at its lines; a resumed extraction counts from 0
+     * over what it has left to read (amends ADR-446 section 2 and ADR-450 section 1).
+     */
+    public static final String A_STEPS_DONE_IS_ITS_MAIN_COUNTERS_COUNT_AT_EVERY_READING = FILE
+            + "0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md";
+
     private Adr() {
     }
 }
