@@ -103,6 +103,13 @@ class TheEndingPanelTest {
     private static final String OUTPUT_AND_ENDING = "output-and-ending";
     private static final String OUTPUT_TAB = "output-tab";
     private static final String ENDING_TAB = "ending-tab";
+    private static final String OUTPUT_PANE = "output-pane";
+    private static final String OUTPUT_ACTIONS = "output-actions";
+    private static final String OPEN_OUTPUT_FILE = "open-output-file";
+    private static final String OPEN_OUTPUT_FILE_WRAPPER = "open-output-file-captioned";
+    private static final String OPEN_OUTPUT_FILE_TEXT = "Open the output file";
+    private static final String OPEN_OUTPUT_FILE_CAPTION =
+            "Opens the whole output file of this invocation in the application your system opens it with.";
     private static final String OUTPUT_AND_LEGS = "output-and-legs";
     private static final String SIDEBAR_GRIP = "sidebar-grip";
     private static final String OUTCOME = "outcome";
@@ -500,6 +507,7 @@ class TheEndingPanelTest {
     @DisplayName("The output and the panel are two tabs of one pane above the parts of the job, the panel's selected as the window opens on an ending, and the sidebar's width is dragged to size, down to a least")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
     @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
+    @Link(name = "ADR-456", url = Adr.THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD, type = "adr")
     void theEndingPanelLiesBeneathTheOutputAboveTheLegsAndTheSidebarIsDraggedToSize(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -520,8 +528,9 @@ class TheEndingPanelTest {
         }
 
         claim("the output and its panel are the first item of the split above the legs, a pane of two tabs that cannot be"
-                        + " closed, Output holding the output first and Last invocation holding the panel second, the"
-                        + " panel's selected",
+                        + " closed, Output first, holding a row with the button that opens the output file, disabled with"
+                        + " no output file shown, its caption on a wrapper that stays enabled, above the output, and Last"
+                        + " invocation holding the panel second, the panel's selected",
                 () -> assertThat(placed).isEqualTo(new Placed(true, List.of(OUTPUT_TAB + " Output",
                         ENDING_TAB + " Last invocation"), true, true, false, ENDING_TAB)));
         claim("dragging the sidebar's grip 80 px to the right widens the sidebar by 80 px",
@@ -986,13 +995,37 @@ class TheEndingPanelTest {
         }
         List<Tab> tabs = pane.getTabs();
         return new Placed(aboveTheLegs, tabs.stream().map(tab -> tab.getId() + " " + tab.getText()).toList(),
-                !tabs.isEmpty() && tabs.getFirst().getContent() == WindowForTests.node(root, "output", TextArea.class),
+                !tabs.isEmpty() && holdsTheButtonAboveTheOutput(tabs.getFirst().getContent(),
+                        WindowForTests.node(root, "output", TextArea.class)),
                 tabs.size() > 1 && tabs.get(1).getContent() != null
                         && HeadlessToolkit.everyNodeUnder(tabs.get(1).getContent()).stream()
                                 .anyMatch(node -> ENDING_PANEL.equals(node.getId())),
                 tabs.stream().anyMatch(tab -> tab.isClosable() && pane.getTabClosingPolicy()
                         != TabPane.TabClosingPolicy.UNAVAILABLE),
                 Optional.ofNullable(pane.getSelectionModel().getSelectedItem()).map(Tab::getId).orElse(""));
+    }
+
+    /**
+     * Whether the Output tab's {@code content} is {@code output-pane} holding, in order, {@code output-actions}, which
+     * holds the button {@code open-output-file} named <i>Open the output file</i>, and {@code output} itself (ADR-456
+     * section 5). The caption stands on the button's wrapper, {@code open-output-file-captioned}, which takes the mouse
+     * while the button is disabled and so is never disabled with it (ADR-430 section 8): the window here shows no
+     * output file, so the button is disabled and its wrapper is not.
+     */
+    private static boolean holdsTheButtonAboveTheOutput(Node content, TextArea output) {
+        if (content == null || !OUTPUT_PANE.equals(content.getId()) || !(content instanceof Parent pane)) {
+            return false;
+        }
+        List<Node> children = pane.getChildrenUnmodifiable();
+        return children.size() == 2 && OUTPUT_ACTIONS.equals(children.getFirst().getId())
+                && children.get(1) == output
+                && HeadlessToolkit.everyNodeUnder(children.getFirst()).stream()
+                        .anyMatch(node -> node instanceof Button button && OPEN_OUTPUT_FILE.equals(button.getId())
+                                && OPEN_OUTPUT_FILE_TEXT.equals(button.getText())
+                                && button.getParent() != null
+                                && OPEN_OUTPUT_FILE_WRAPPER.equals(button.getParent().getId())
+                                && OPEN_OUTPUT_FILE_CAPTION.equals(WindowForTests.caption(button.getParent()))
+                                && button.isDisabled() && !button.getParent().isDisabled());
     }
 
     /** The tab {@code id} of {@code output-and-ending} selected, as the operator selects one by its header. */

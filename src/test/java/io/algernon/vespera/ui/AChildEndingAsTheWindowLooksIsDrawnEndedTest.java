@@ -29,17 +29,19 @@ import org.junit.jupiter.api.io.TempDir;
  * the window asking whether it runs and asking how it ended was drawn running beside its own ending for a whole tick.
  *
  * <p>The test makes that ending land where it did by chance on a slow machine: its child, {@link PrintingJars#printing()},
- * runs until it is killed, and is killed while the toolkit's thread is seen inside the clock's look at how the child
- * ended, {@code ControlPanelState.ending} called by the cockpit's tick itself, rather than inside a look at whether it
- * runs. The look waits a moment for the process to end, so the kill lands inside it.
+ * runs until it is killed, and is killed while the toolkit's thread is seen inside the clock's tick,
+ * {@code Cockpit.refresh}, which reads files besides looking at the child, so that the kill lands inside a tick. Since
+ * the look at how the child ended waits for nothing (ADR-456 section 6), the thread is no longer caught inside the look
+ * itself; a tick that looked at its child twice could still find it running at the first look and ended at the second.
  */
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("896")
 @Link(name = "ADR-278", url = Adr.THE_CONTROL_PANEL_STARTS_THE_JAR_AS_ITS_CHILD_AND_STOPS_ONLY_ITS_OWN, type = "adr")
+@Link(name = "ADR-456", url = Adr.THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD, type = "adr")
 class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
 
-    /** How long the test watches the toolkit's thread for the clock's look at how the child ended: a tick is a second. */
+    /** How long the test watches the toolkit's thread for the clock's tick: a tick is a second. */
     private static final Duration WATCHING = Duration.ofSeconds(20);
 
     /** The word the window says a child ended with when it was killed by no Stop of the window's. */
@@ -73,7 +75,7 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
                     .as("the child prints \"%s\" within the tests' bound, before it is killed",
                             APrintingChildForTests.ITS_LAST_LINE)
                     .isTrue();
-            caught = caughtLookingAtHowTheChildEnded(toolkit);
+            caught = caughtInsideTheClocksTick(toolkit);
             child.destroyForcibly();
             said = window.awaiting(root -> new Said(endingKindOf(root), textOf(root, "child"), listChangeable(root)),
                     each -> FAILED_OR_REFUSED.equals(each.status()));
@@ -82,8 +84,8 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
         String endedAs = state.childCommand() + ": " + FAILED_OR_REFUSED + ", exit " + ending.exitCode() + " ("
                 + APrintingChildForTests.ITS_LAST_LINE + ")";
 
-        claim("the window's clock is seen looking at how its child ended while the child still runs, within "
-                        + WATCHING.toSeconds() + " seconds, twenty of its ticks, so that the child is killed inside that look",
+        claim("the window's clock is seen inside its tick while the child still runs, within "
+                        + WATCHING.toSeconds() + " seconds, twenty of its ticks, so that the child is killed inside that tick",
                 () -> assertThat(caught).isTrue());
         claim("on the tick the ending panel first says the child failed or was refused, the child's line says the child"
                         + " failed, with its exit code and its last line of output, and not that it is running; and the"
@@ -99,14 +101,13 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
     }
 
     /**
-     * Whether the toolkit's thread is seen, within {@link #WATCHING}, inside {@code ControlPanelState.ending} called by
-     * the cockpit's tick itself, {@code Cockpit.refresh}, and not by {@code ControlPanelState.childRuns}: the clock's
-     * look at how the child ended. Looked at without pause, the look lasting as long as it waits for the process.
+     * Whether the toolkit's thread is seen, within {@link #WATCHING}, inside the clock's tick, {@code Cockpit.refresh}.
+     * Looked at without pause, the tick lasting as long as its reads of the working directory's files.
      */
-    private static boolean caughtLookingAtHowTheChildEnded(Thread toolkit) {
+    private static boolean caughtInsideTheClocksTick(Thread toolkit) {
         long end = System.nanoTime() + WATCHING.toNanos();
         while (System.nanoTime() < end) {
-            if (looksAtHowTheChildEnded(toolkit.getStackTrace())) {
+            if (insideTheClocksTick(toolkit.getStackTrace())) {
                 return true;
             }
             Thread.onSpinWait();
@@ -114,12 +115,10 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
         return false;
     }
 
-    private static boolean looksAtHowTheChildEnded(StackTraceElement[] frames) {
-        for (int i = 0; i + 1 < frames.length; i++) {
-            if (frames[i].getClassName().equals(ControlPanelState.class.getName())
-                    && frames[i].getMethodName().equals("ending")) {
-                return frames[i + 1].getClassName().equals(Cockpit.class.getName())
-                        && frames[i + 1].getMethodName().equals("refresh");
+    private static boolean insideTheClocksTick(StackTraceElement[] frames) {
+        for (StackTraceElement frame : frames) {
+            if (frame.getClassName().equals(Cockpit.class.getName()) && frame.getMethodName().equals("refresh")) {
+                return true;
             }
         }
         return false;
