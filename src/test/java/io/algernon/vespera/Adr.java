@@ -3405,6 +3405,14 @@ public final class Adr {
     public static final String A_PART_STOPPED_AT_A_GATE_PULSES = FILE
             + "0451-a-part-stopped-at-a-gate-pulses-as-it-waits-for-the-operator.md";
 
+    /**
+     * ADR-453: a retired key's {@code value} that is a sequence or a mapping holds a value where it has an entry, an
+     * empty one being unset, and no shape of one retired key's value keeps the other from being named (amends ADR-392
+     * section 4).
+     */
+    public static final String A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY = FILE
+            + "0453-a-retired-keys-sequence-or-mapping-holds-a-value-where-it-has-an-entry.md";
+
     private Adr() {
     }
 }

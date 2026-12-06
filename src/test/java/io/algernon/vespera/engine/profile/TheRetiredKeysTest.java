@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
  * retired keys (ADR-392 §4): a profile naming either loads, every other answer read as written; where one holds a
  * value, the first load of the file in this process says so in one line at WARN and no later load says it again; one
  * left unset says nothing; and the next save writes neither. Any other name the profile does not have still fails the
- * load (ADR-120).
+ * load (ADR-120). A value written by hand as a sequence or a mapping holds a value where it has an entry, an empty one
+ * being unset, and no shape of one key's value keeps the other from being named (ADR-453).
  *
  * <p>Each test writes its own file in its own folder, since the line is written once per file in a process. Every
  * claim but the last fails while the profile has a component for either key, or while a load refuses them.
@@ -37,6 +38,7 @@ import org.slf4j.LoggerFactory;
 @Feature("Profile")
 @Issue("771")
 @Link(name = "ADR-392", url = Adr.VESPERA_FINDS_NO_TRANSLATION_SETS, type = "adr")
+@Link(name = "ADR-453", url = Adr.A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY, type = "adr")
 @Link(name = "ADR-120", url = Adr.A_PROFILE_VALUE_IS_TYPED_AND_UNREADABLE_IS_A_THIRD_STATE, type = "adr")
 class TheRetiredKeysTest {
 
@@ -86,6 +88,57 @@ class TheRetiredKeysTest {
             preferredLanguages:
               value: "  "
               provenance: null
+            """;
+
+    /** The languages holding a sequence of two, written by hand, and the floor unset beside them (ADR-453 section 1). */
+    private static final String THE_LANGUAGES_AS_A_SEQUENCE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: null
+              provenance: left for later
+            preferredLanguages:
+              value: [it, en]
+              provenance: the languages to keep
+            """;
+
+    /** The floor holding a mapping of two, written by hand, and no languages (ADR-453 section 1). */
+    private static final String THE_FLOOR_AS_A_MAPPING = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value:
+                it: "0.93"
+                en: "0.91"
+              provenance: one floor for each language
+            """;
+
+    /** The floor holding one scalar, and the languages a sequence written as a block (ADR-453 section 2). */
+    private static final String THE_FLOOR_AS_A_SCALAR_THE_LANGUAGES_AS_A_SEQUENCE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: "0.93"
+              provenance: read off the translations page
+            preferredLanguages:
+              value:
+                - it
+                - en
+              provenance: the languages to keep
+            """;
+
+    /** The floor holding an empty sequence, and the languages one scalar (ADR-453 sections 1 and 2). */
+    private static final String THE_FLOOR_AN_EMPTY_SEQUENCE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: []
+              provenance: left for later
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /** The floor holding an empty mapping, and the languages one scalar (ADR-453 sections 1 and 2). */
+    private static final String THE_FLOOR_AN_EMPTY_MAPPING = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: {}
+              provenance: left for later
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
             """;
 
     /** A name one letter short of a retired key's, which is no key the profile has or had. */
@@ -168,6 +221,79 @@ class TheRetiredKeysTest {
     }
 
     @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is a sequence with an entry holds a value, and the line names it")
+    void aRetiredKeyHoldingASequenceWithAnEntryIsNamed(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_LANGUAGES_AS_A_SEQUENCE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the languages preferred, written as the sequence [it, en], are named in the one line, the floor holding"
+                        + " no value",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is a mapping with an entry holds a value, and the line names it")
+    void aRetiredKeyHoldingAMappingWithAnEntryIsNamed(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_AS_A_MAPPING);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the similarity floor, written as a mapping of one floor for each language, is named in the one line",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, SIMILARITY_FLOOR, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("Where one key an earlier version read holds a sequence and the other a scalar, the one line names both")
+    void aKeyHoldingASequenceIsNamedBesideTheOtherHoldingAScalar(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_AS_A_SCALAR_THE_LANGUAGES_AS_A_SEQUENCE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor holding 0.93 and the languages holding a sequence are both named in the one line, in the"
+                        + " profile's order, the sequence not keeping the floor from being named",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is an empty sequence is unset, and the other holding a value is still named")
+    void anEmptySequenceIsUnsetAndTheOtherKeyIsStillNamed(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_AN_EMPTY_SEQUENCE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the one line names the languages preferred alone, the floor's [] holding nothing to be ignored",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is an empty mapping is unset, and the other holding a value is still named")
+    void anEmptyMappingIsUnsetAndTheOtherKeyIsStillNamed(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_AN_EMPTY_MAPPING);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the one line names the languages preferred alone, the floor's {} holding nothing to be ignored",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
     @Story("A profile written by an earlier version")
     @DisplayName("The next save of a profile naming the two keys an earlier version read writes neither, and every other answer as it was")
     void theNextSaveLeavesTheRetiredKeysOut(@TempDir Path workingDirectory) throws IOException {
@@ -200,6 +326,13 @@ class TheRetiredKeysTest {
         claim("the load is refused as a misshapen profile, only the two names an earlier version read being let"
                         + " through",
                 () -> assertThat(refusal).isInstanceOf(MisshapenProfileException.class));
+    }
+
+    /** The one line ADR-392 section 4 has a load write, naming {@code keys}, with {@code ignored} "it is" or "they are". */
+    private static String theLineNaming(ProfileStore store, String keys, String ignored) {
+        return store.file() + " holds " + keys + ", which Vespera no longer reads, since every copy of a document in"
+                + " another language is now kept: " + ignored + " ignored, and left out the next time Vespera writes"
+                + " the profile";
     }
 
     /** The lines {@link ProfileStore} writes at WARN while {@code loads} runs, each as it is formatted. */
