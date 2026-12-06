@@ -43,11 +43,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A profile row is one line (ADR-377 §3): its toggle, its title over its key, and its control; behind the toggle its
- * short description, the line of the value in use, its cost line, its warnings and its reports; its open state carried
- * by its key while the working directory stays the same; and the provenance the file states in its title's tooltip
- * alone, no line or field of the row holding it (§1). Each window is shown on the Headless platform at the control
- * panel's 1500 by 960, and the Profile window opened, its rows read and acted on there at the size it opens at
- * (ADR-389 §2, §3).
+ * full explanation (ADR-458 §3), the line of the value in use, its cost line, its warnings and its reports; its open
+ * state carried by its key while the working directory stays the same; and the provenance the file states in its
+ * caption alone, after its short description (ADR-458 §1), no line or field of the row holding it (ADR-377 §1). Each
+ * window is shown on the Headless platform at the control panel's 1500 by 960, and the Profile window opened, its rows
+ * read and acted on there at the size it opens at (ADR-389 §2, §3).
  */
 @Epic("Operation")
 @Feature("The control panel")
@@ -147,7 +147,8 @@ class TheProfileRowIsOneLineTest {
 
     @Test
     @Story("A profile row is one line")
-    @DisplayName("The toggle opens the row's description, the value in use, the cost, the warnings and the reports, and closes them again")
+    @Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
+    @DisplayName("The toggle opens the row's full explanation, the value in use, the cost, the warnings and the reports, and closes them again")
     void theToggleOpensItsDescriptionInUseLineCostWarningsAndReports(@TempDir Path folder) throws Exception {
         ProfileKey withWarnings = ProfileKey.RELEVANCE_SCORE_FLOOR;
         ProfileKey withAValueInUse = ProfileKey.GENERATION_MODEL;
@@ -209,10 +210,10 @@ class TheProfileRowIsOneLineTest {
                     assertThat(opened[0]).isEqualTo(OPEN);
                     assertThat(openedShown).containsExactly(true, true);
                 });
-        claim("the details hold, in order, the short description, the cost line, the approval's, the answers' and the"
+        claim("the details hold, in order, the full explanation, the cost line, the approval's, the answers' and the"
                         + " new sample's warnings, and the reports, and each text among them is selectable",
                 () -> {
-                    assertThat(details).containsExactly(prefix + ".short", prefix + ".cost", prefix + ".approval",
+                    assertThat(details).containsExactly(prefix + ".explanation", prefix + ".cost", prefix + ".approval",
                             prefix + ".answers", prefix + ".new-sample", prefix + ".reports");
                     assertThat(notSelectable).isEmpty();
                 });
@@ -223,8 +224,8 @@ class TheProfileRowIsOneLineTest {
                 });
         claim("the writing model's toggle is reached by the Tab key, and Space opens it",
                 () -> assertThat(byTheKeyboard).containsExactly(true, true));
-        claim("its details hold the line of the value in use after the short description, and no warning",
-                () -> assertThat(inUseDetails).containsExactly(inUsePrefix + ".short", inUsePrefix + ".in-use",
+        claim("its details hold the line of the value in use after the full explanation, and no warning",
+                () -> assertThat(inUseDetails).containsExactly(inUsePrefix + ".explanation", inUsePrefix + ".in-use",
                         inUsePrefix + ".cost"));
         claim("the line of the value in use names the value and says it comes from Vespera's settings",
                 () -> assertThat(inUseLine[0]).isEqualTo("Left empty, Vespera uses qwen3:8b (Vespera's settings)."));
@@ -278,8 +279,9 @@ class TheProfileRowIsOneLineTest {
     }
 
     @Test
-    @Story("A value's provenance is in its title's tooltip")
-    @DisplayName("The title's tooltip holds the value's explanation, then where the value came from, where the file says")
+    @Story("A value's provenance is in its row's caption")
+    @Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
+    @DisplayName("The title's caption holds the value's short description, then where the value came from, where the file says")
     void theTitlesTooltipHoldsTheExplanationAndWhereTheValueCameFrom(@TempDir Path folder) throws Exception {
         ProfileKey blank = NEVER_OPENED;
         ProfileKey absent = ProfileKey.RELEVANCE_SCORE_FLOOR;
@@ -294,13 +296,17 @@ class TheProfileRowIsOneLineTest {
             });
         }
 
-        claim("the floor's title's tooltip is the key's tooltip text, an empty line, then where its value came from, as"
-                        + " the file states it",
-                () -> assertThat(tooltips.get(A_FLOOR)).isEqualTo(A_FLOOR.tooltip() + "\n\n" + CAME_FROM + HAND_WRITTEN));
-        claim("a key stated with a blank provenance, and one the file does not state, show the key's tooltip text alone",
+        claim("the floor's title's caption is the key's short description, an empty line, then where its value came"
+                        + " from, as the file states it",
+                () -> assertThat(tooltips.get(A_FLOOR)).as("the floor's title's caption")
+                        .isEqualTo(A_FLOOR.shortDescription() + "\n\n" + CAME_FROM + HAND_WRITTEN));
+        claim("a key stated with a blank provenance, and one the file does not state, show the key's short description"
+                        + " alone",
                 () -> {
-                    assertThat(tooltips.get(blank)).isEqualTo(blank.tooltip());
-                    assertThat(tooltips.get(absent)).isEqualTo(absent.tooltip());
+                    assertThat(tooltips.get(blank)).as("the blank provenance's title's caption")
+                            .isEqualTo(blank.shortDescription());
+                    assertThat(tooltips.get(absent)).as("the unstated key's title's caption")
+                            .isEqualTo(absent.shortDescription());
                 });
     }
 
@@ -410,8 +416,9 @@ class TheProfileRowIsOneLineTest {
                     assertThat(line.control().minY()).isBetween(line.title().minY() - ONE_PIXEL, line.title().maxY());
                     assertThat(line.control().minX()).isGreaterThan(line.title().maxX());
                 }));
-        claim("each title's tooltip is its key's tooltip text",
-                () -> assertThat(tooltips).containsExactly(ProfileKey.SEED_FOLDER.tooltip(), A_FLOOR.tooltip()));
+        claim("each title's caption is its key's short description",
+                () -> assertThat(tooltips).as("the Seed folder's, then the wanted value's title's caption")
+                        .containsExactly(ProfileKey.SEED_FOLDER.shortDescription(), A_FLOOR.shortDescription()));
         claim("Seed folder's row starts closed and the wanted value's row open",
                 () -> {
                     assertThat(seed.toggleText()).isEqualTo(CLOSED);

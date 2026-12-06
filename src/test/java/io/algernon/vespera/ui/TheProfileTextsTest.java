@@ -27,11 +27,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each profile key's title, short description and tooltip are data in {@code profile-texts.json}, held to the rules of
- * ADR-377 §4: one entry for each key in {@code ProfileKey}'s order, a short description of one sentence, a tooltip that
- * does not name its own key and names a row or a report only by its title, and no text, the cost lines, warnings and
- * lines of the value in use among them, that names the work by a stage or a word of this project's own, states a
- * time, or says that every file whose reading failed is read again (ADR-183).
+ * Each profile key's title, short description and full explanation (its {@code tooltip}) are data in
+ * {@code profile-texts.json}, held to the rules of ADR-377 §4: one entry for each key in {@code ProfileKey}'s order, an
+ * explanation that does not name its own key and names a row or a report only by its title, and no text, the cost lines,
+ * warnings and lines of the value in use among them, that names the work by a stage or a word of this project's own,
+ * states a time, or says that every file whose reading failed is read again (ADR-183). The short description, which is
+ * the row's caption, is one or two sentences of at most {@value #MOST_WORDS} words, and the four ADR-458 §5 rewrote
+ * read as it words them.
  */
 @Epic("Operation")
 @Feature("The control panel")
@@ -80,9 +82,29 @@ class TheProfileTextsTest {
     /** A double-quoted text followed by a word, as a tooltip names a row or a report. */
     private static final Pattern QUOTED_THEN = Pattern.compile("\"([^\"]+)\"\\s+(row|report)\\b");
 
+    /** The most words a short description holds, a word being what stands between white space. */
+    static final int MOST_WORDS = 25;
+
+    /** The most sentences a short description holds. */
+    private static final int MOST_SENTENCES = 2;
+
+    /** A stop followed by a new sentence's capital: where one sentence ends and the next begins. */
+    private static final Pattern A_SENTENCE_BREAK = Pattern.compile("[.!?]\\s+[A-Z]");
+
+    /** The short descriptions ADR-458 §5 rewrote, as it words them. */
+    private static final Map<ProfileKey, String> REWRITTEN = Map.of(
+            ProfileKey.BOILERPLATE_DOCUMENT_FREQUENCY_FLOOR, "Text found in at least this share of your documents, like"
+                    + " a letterhead, is ignored when finding documents that say the same thing.",
+            ProfileKey.CONFIGURATION_SETTING_SHARE_FLOOR, "A text file in which at least this share of lines are"
+                    + " program settings is left out as configuration and gets no page.",
+            ProfileKey.CLUSTER_RESOLUTION, "How finely your documents are split into groups: a higher number makes"
+                    + " more, smaller groups, each with its own page.",
+            ProfileKey.OUTPUTS, "Which outputs Vespera makes: the HTML pages, the Confluence pages, the website, and a"
+                    + " file of records for your own search store.");
+
     @Test
     @Story("Each value's row explains it in plain words")
-    @DisplayName("Every key has a title, a one-sentence description and a tooltip, in the order of the keys, and no other key is listed")
+    @DisplayName("Every key has a title, a short description and an explanation, in the order of the keys, and no other key is listed")
     void everyKeyHasATitleAShortDescriptionAndATooltipAndNoOtherKeyIsListed() {
         @SuppressWarnings("unchecked")
         Map<String, Object> texts = (Map<String, Object>) JsonReader.read(theFile());
@@ -102,14 +124,41 @@ class TheProfileTextsTest {
                     assertThat(key.title()).as("%s's title", key.key()).doesNotContain("\n");
                     assertThat(key.shortDescription()).as("%s's short description", key.key()).doesNotContain("\n");
                 }));
-        claim("each short description is one sentence ending in a stop: it ends in one, and no stop inside it is"
-                        + " followed by a new sentence's capital",
-                () -> assertThat(ProfileKey.values()).allSatisfy(key -> assertThat(key.shortDescription())
-                        .as("%s's short description", key.key())
-                        .endsWith(".")
-                        .doesNotContainPattern("[.!?]\\s+[A-Z]")));
         claim("and the seed folder's row is titled \"" + THE_SEED_FOLDERS_TITLE + "\"",
                 () -> assertThat(ProfileKey.SEED_FOLDER.title()).isEqualTo(THE_SEED_FOLDERS_TITLE));
+    }
+
+    @Test
+    @Story("A profile row's caption is its short description")
+    @Issue("953")
+    @Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
+    @DisplayName("Every short description is one or two sentences of at most twenty-five words, ending in a stop")
+    void everyShortDescriptionIsOneOrTwoSentencesOfAtMostTwentyFiveWords() {
+        claim("each key's short description ends in a stop, holds at most " + (MOST_SENTENCES - 1) + " stop followed"
+                        + " by a new sentence's capital, so at most " + MOST_SENTENCES + " sentences, and at most "
+                        + MOST_WORDS + " words between white space",
+                () -> assertThat(ProfileKey.values()).allSatisfy(key -> {
+                    String text = key.shortDescription();
+                    assertThat(text).as("%s's short description", key.key()).endsWith(".");
+                    assertThat(A_SENTENCE_BREAK.matcher(text).results().count())
+                            .as("%s's short description's sentence breaks: %s", key.key(), text)
+                            .isLessThanOrEqualTo(MOST_SENTENCES - 1);
+                    assertThat(text.strip().split("\\s+"))
+                            .as("%s's short description's words: %s", key.key(), text)
+                            .hasSizeLessThanOrEqualTo(MOST_WORDS);
+                }));
+    }
+
+    @Test
+    @Story("A profile row's caption is its short description")
+    @Issue("953")
+    @Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
+    @DisplayName("The four short descriptions rewritten to say what their option does read as the record words them")
+    void theShortDescriptionsRewrittenReadAsTheRecordWordsThem() {
+        claim("the repeated text's, the configuration files', the grouping detail's and the outputs' short descriptions"
+                        + " are the record's words, each saying what its option does",
+                () -> assertThat(REWRITTEN).allSatisfy((key, words) -> assertThat(key.shortDescription())
+                        .as("%s's short description", key.key()).isEqualTo(words)));
     }
 
     @Test

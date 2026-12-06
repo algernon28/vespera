@@ -3412,6 +3412,14 @@ public final class Adr {
     public static final String SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN = FILE
             + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
 
+    /**
+     * ADR-458 -- a profile row's caption is its short description and where its value came from, on its title, its key
+     * and its control's wrapper; the full explanation lies behind the row's toggle; the sections' titles carry the same
+     * caption; and every tooltip wraps at {@code Captions.WIDTH}, set in code (reopens ADR-377 sections 1 and 4).
+     */
+    public static final String A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION = FILE
+            + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
+
     private Adr() {
     }
 }
