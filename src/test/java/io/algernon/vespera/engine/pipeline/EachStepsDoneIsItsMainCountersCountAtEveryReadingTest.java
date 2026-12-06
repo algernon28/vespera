@@ -34,6 +34,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,6 +122,24 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
 
     /** A counter of the seed-corpus comparison's shape, which the shipped step does not say: 3 compared of 20,000. */
     private static final int COMPARED = 3;
+
+    /** The extraction's main counter's label (ADR-446 section 1). */
+    private static final String THE_EXTRACTIONS_LABEL = "Stage 2 (extraction)";
+
+    /** How many readings the tests of ADR-459 section 4's third bullet make. */
+    private static final int READINGS = 50;
+
+    /** In the test whose counter moves as each reading is made, every fifth reading replaces the counter. */
+    private static final int REPLACED_EVERY = 5;
+
+    /** What the counter that replaces another counts before the reading goes on. */
+    private static final int THE_REPLACEMENT_COUNTS = 3;
+
+    /**
+     * A total over which a counter says no line however fast it counts in a test: its first falls every
+     * {@code min(5% of it, max(1,000, 1% of it))}, 10^13 items.
+     */
+    private static final long A_TOTAL_NO_LINE_FALLS_IN = 1_000_000_000_000_000L;
 
     @TempDir
     Path workingDirectory;
@@ -350,6 +372,128 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
                 });
     }
 
+    /**
+     * ADR-459 §4, its third bullet: the bar and the chart's {@code done} agree at every reading, each reading reading the
+     * main counter once. Within each reading, after the charts are written and before the report's steps are made, the
+     * sampler reads the finished census's read count; there the test counts the extraction's main counter one item on,
+     * or at every fifth reading replaces it with a counter of its label over another total, which counts three. The
+     * report must give the count the chart drew, over the total of the counter it drew it from.
+     */
+    @Test
+    @Story("The window shows how each step has gone")
+    @DisplayName("The bar and the chart give one count of a step's main counter at each reading, though the counter counts on or is replaced as the reading is made")
+    void theBarAndTheChartGiveOneCountThoughTheCounterMovesAsTheReadingIsMade() throws IOException {
+        MovingClock clock = new MovingClock();
+        JobSampler sampler = aSampler(clock, noRuns());
+        JobExecution job = aJob();
+        sampler.beforeJob(job);
+        recordsTheRun(job, StageModules.EXTRACTION);
+        ReadCountWatched census = ReadCountWatched.finished(job, StepNames.CENSUS);
+        StepExecution extraction = aStep(job, StepNames.EXTRACTION, BatchStatus.STARTED, 0, null);
+        TheMainCounter counter = new TheMainCounter(extraction, A_LARGE_TOTAL, 1);
+
+        List<Reading> wanted = new ArrayList<>();
+        List<Reading> given = new ArrayList<>();
+        for (int reading = 1; reading <= READINGS; reading++) {
+            wanted.add(new Reading(reading, counter.done, counter.done, counter.total));
+            long another = A_LARGE_TOTAL + reading;
+            census.meanwhile(reading % REPLACED_EVERY == 0
+                    ? () -> counter.isReplaced(another, THE_REPLACEMENT_COUNTS)
+                    : counter::countsOne);
+            readsOnce(sampler);
+            census.meanwhile(ReadCountWatched.NOTHING);
+            given.add(readingOf(StepNames.EXTRACTION, reading));
+            clock.moveOn(BETWEEN_READINGS);
+        }
+
+        claim("the extraction's main counter said no line, none of its counters reaching 1,000 of its 20,000 or so",
+                () -> assertThat(linesSaid()).isEmpty());
+        claim("the counter moved within each of the 50 readings, between the charts' writes and the report's steps,"
+                        + " where the sampler reads the census's read count",
+                () -> assertThat(counter.moves).as("how often the counter moved as a reading was made")
+                        .isEqualTo(READINGS));
+        claim("at each reading the report's done is the chart's last done",
+                () -> assertThat(given).as("the readings at which the report's done is not the chart's last done")
+                        .filteredOn(seen -> !java.util.Objects.equals(seen.chartDone(), seen.reportDone()))
+                        .isEmpty());
+        claim("at each reading the chart's done and the report's are the count the counter had reached as the reading"
+                        + " began, and the report's total is the total of that counter, never of the one replacing it",
+                () -> assertThat(given).as("each reading's chart done, report done and report total")
+                        .isEqualTo(wanted));
+    }
+
+    /**
+     * ADR-459 §4, its third bullet, on two threads: the extraction's main counter is made and counted without pause on a
+     * thread its step is bound to, as the step's own thread counts, while the test's thread makes 50 readings. A reading
+     * writes the fifteen charts between the chart's sample and the report's steps, time in which a counter counting
+     * without pause moves on, so that a reading reading the counter twice gives the report another count than the chart.
+     */
+    @Test
+    @Story("The window shows how each step has gone")
+    @DisplayName("The bar and the chart give one count at each of 50 readings while the step's main counter counts on its own thread")
+    void theBarAndTheChartGiveOneCountWhileTheMainCounterCountsOnItsOwnThread() throws Exception {
+        MovingClock clock = new MovingClock();
+        JobSampler sampler = aSampler(clock, noRuns());
+        JobExecution job = aJob();
+        sampler.beforeJob(job);
+        recordsTheRun(job, StageModules.EXTRACTION);
+        StepExecution extraction = aStep(job, StepNames.EXTRACTION, BatchStatus.STARTED, 0, null);
+
+        AtomicBoolean stops = new AtomicBoolean();
+        CountDownLatch itsFirstItem = new CountDownLatch(1);
+        AtomicReference<Throwable> itsFailure = new AtomicReference<>();
+        Thread theStepsThread = new Thread(() -> {
+            StepSynchronizationManager.register(extraction);
+            try {
+                StageProgress read = StageProgress.over(THE_EXTRACTIONS_LABEL, A_TOTAL_NO_LINE_FALLS_IN);
+                read.itemDone();
+                itsFirstItem.countDown();
+                while (!stops.get()) {
+                    read.itemDone();
+                }
+            } catch (RuntimeException | Error e) {
+                itsFailure.set(e);
+            } finally {
+                StepSynchronizationManager.close();
+            }
+        }, "the extraction's thread");
+        theStepsThread.setDaemon(true);
+        theStepsThread.start();
+        List<Reading> given = new ArrayList<>();
+        boolean counted;
+        try {
+            counted = itsFirstItem.await(10, TimeUnit.SECONDS);
+            for (int reading = 1; counted && reading <= READINGS; reading++) {
+                readsOnce(sampler);
+                given.add(readingOf(StepNames.EXTRACTION, reading));
+                clock.moveOn(BETWEEN_READINGS);
+            }
+        } finally {
+            stops.set(true);
+            theStepsThread.join(TimeUnit.SECONDS.toMillis(10));
+        }
+
+        claim("the extraction's thread counted its first item within 10 s, failed in nothing and stopped when told",
+                () -> {
+                    assertThat(counted).as("whether the counter counted its first item within 10 s").isTrue();
+                    assertThat(itsFailure.get()).as("what the extraction's thread failed with").isNull();
+                    assertThat(theStepsThread.isAlive()).as("whether the extraction's thread still runs").isFalse();
+                });
+        claim("the extraction's main counter said no line, its first falling at its 10^13th item",
+                () -> assertThat(linesSaid()).isEmpty());
+        claim("the counter counted on through the 50 readings: the report's done at the last is past its done at the first",
+                () -> assertThat(given.getLast().reportDone()).as("the report's done at the last reading")
+                        .isGreaterThan(given.getFirst().reportDone()));
+        claim("at each of the 50 readings the report's done is the chart's last done",
+                () -> assertThat(given).as("the readings at which the report's done is not the chart's last done")
+                        .filteredOn(seen -> !java.util.Objects.equals(seen.chartDone(), seen.reportDone()))
+                        .isEmpty());
+        claim("at each reading the report's total is the total the counter counts to, 10^15",
+                () -> assertThat(given).as("the readings at which the report's total is not the counter's")
+                        .filteredOn(seen -> !Long.valueOf(A_TOTAL_NO_LINE_FALLS_IN).equals(seen.reportTotal()))
+                        .isEmpty());
+    }
+
     /** ADR-459 §2, ADR-446 §1: the seed-corpus comparison has no main counter, so a counter it counts draws no done. */
     @Test
     @Story("The window shows how each step has gone")
@@ -447,6 +591,99 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
     /** Every line {@code StageProgress} logged in this test, in order. */
     private List<String> linesSaid() {
         return logged.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+    }
+
+    /**
+     * The extraction's main counter as the test holds it: the latest made of its label under the step, the count it has
+     * reached, the total it counts to, and how often it moved while the sampler was making a reading.
+     */
+    private static final class TheMainCounter {
+
+        private final StepExecution step;
+
+        private StageProgress progress;
+
+        private long done;
+
+        private long total;
+
+        private int moves;
+
+        /** Made over {@code total} under {@code step}, having counted {@code items} before any reading. */
+        TheMainCounter(StepExecution step, long total, int items) {
+            this.step = step;
+            this.total = total;
+            this.progress = on(step, () -> StageProgress.over(THE_EXTRACTIONS_LABEL, total));
+            itemsDone(step, progress, items);
+            this.done = items;
+        }
+
+        /** One item more counted. */
+        void countsOne() {
+            itemsDone(step, progress, 1);
+            done++;
+            moves++;
+        }
+
+        /** Replaced by a counter of the same label over {@code another}, which counts {@code items}. */
+        void isReplaced(long another, int items) {
+            progress = on(step, () -> StageProgress.over(THE_EXTRACTIONS_LABEL, another));
+            total = another;
+            itemsDone(step, progress, items);
+            done = items;
+            moves++;
+        }
+    }
+
+    /**
+     * A step execution finished at the job's start whose read count, each time it is read, first runs what the test has
+     * handed it. The sampler reads every step's read count as it makes the report's steps, after it has written the
+     * charts, so that what it is handed runs within a reading, between the charts and the report.
+     */
+    private static final class ReadCountWatched extends StepExecution {
+
+        static final Runnable NOTHING = () -> { };
+
+        private transient volatile Runnable meanwhile = NOTHING;
+
+        private ReadCountWatched(JobExecution job, String step) {
+            super(job.getStepExecutions().size() + 1L, step, job);
+        }
+
+        static ReadCountWatched finished(JobExecution job, String step) {
+            ReadCountWatched execution = new ReadCountWatched(job, step);
+            execution.setStatus(BatchStatus.COMPLETED);
+            execution.setStartTime(at(0));
+            execution.setEndTime(at(0));
+            job.addStepExecution(execution);
+            return execution;
+        }
+
+        void meanwhile(Runnable what) {
+            meanwhile = what;
+        }
+
+        @Override
+        public long getReadCount() {
+            meanwhile.run();
+            return super.getReadCount();
+        }
+    }
+
+    /** One reading as the files hold it: the step's chart's last {@code done}, and its {@code done} and {@code total} in the report. */
+    private record Reading(int reading, Long chartDone, Long reportDone, Long reportTotal) {
+    }
+
+    /** Reading {@code reading} of step {@code step} as its chart and {@code report.json} hold it, null where either holds none. */
+    private Reading readingOf(String step, int reading) throws IOException {
+        List<Double> drawn = doneOf(Chart.in(fileOf(step))).values();
+        JsonNode progress = stepOf(step).get("progress");
+        boolean given = progress != null && !progress.isNull();
+        return new Reading(
+                reading,
+                drawn.isEmpty() ? null : (long) drawn.getLast().doubleValue(),
+                given && progress.path("done").isNumber() ? progress.path("done").asLong() : null,
+                given && progress.path("total").isNumber() ? progress.path("total").asLong() : null);
     }
 
     /** The sampler's clock, at the instant the report's clock stands at until the test moves it on. */

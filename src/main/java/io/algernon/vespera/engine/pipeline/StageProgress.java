@@ -105,16 +105,20 @@ final class StageProgress {
         return null;
     }
 
-    /** The count the latest counter of {@code label} under {@code execution} has reached, null before its first item. */
-    static Long countOf(StepExecution execution, String label) {
-        StageProgress counter = knownTo(execution, label);
-        return counter == null || counter.done <= 0 ? null : counter.done;
-    }
+    /** A count and the total it counts to (null for a running counter), both read off one counter. */
+    record Reached(long count, Long total) {}
 
-    /** The total that counter counts to, null for a running counter or where none is known. */
-    static Long totalOf(StepExecution execution, String label) {
+    /**
+     * What the latest counter of {@code label} under {@code execution} has reached, its count and total read off one
+     * instance; null before its first item.
+     */
+    static Reached reachedBy(StepExecution execution, String label) {
         StageProgress counter = knownTo(execution, label);
-        return counter == null || counter.running ? null : counter.total;
+        if (counter == null) {
+            return null;
+        }
+        long reached = counter.done;
+        return reached <= 0 ? null : new Reached(reached, counter.running ? null : counter.total);
     }
 
     /**
