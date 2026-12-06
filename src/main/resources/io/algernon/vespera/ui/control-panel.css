@@ -494,12 +494,6 @@
     -fx-font-size: 11px;
 }
 
-/* A tooltip wraps at this width: a title's holds a key's whole explanation (ADR-377 section 1). */
-.tooltip {
-    -fx-wrap-text: true;
-    -fx-max-width: 480px;
-}
-
 .sidebar {
     -fx-background-color: -vespera-surface;
 }
