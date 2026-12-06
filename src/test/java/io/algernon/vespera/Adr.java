@@ -3460,6 +3460,14 @@ public final class Adr {
     public static final String A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION = FILE
             + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
 
+    /**
+     * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
+     * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
+     * ADR-432 section 8).
+     */
+    public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
+            + "0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
+
     private Adr() {
     }
 }
