@@ -42,8 +42,6 @@ final class ControlPanelState {
         }
     }
 
-    private static final Duration LOOK = Duration.ofMillis(50);
-
     private static final Duration ENDING_BOUND = Duration.ofSeconds(10);
 
     /** How long the control panel's end waits to see the child it killed, and the child's descendants, end (ADR-307 §1). */
@@ -490,14 +488,13 @@ final class ControlPanelState {
         return child != null && ending().isEmpty();
     }
 
-    /** How the child ended, once it has; empty while it runs and where none was started. */
+    /**
+     * How the child ended, once it has; empty while it runs and where none was started. It waits for nothing: an
+     * ending is reported only once the process has exited and its output has been read to the end (ADR-456 §6).
+     */
     synchronized Optional<Ending> ending() {
         if (child != null && ending == null) {
-            try {
-                ending = child.waitForEnding(LOOK).orElse(null);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            ending = child.endingNow().orElse(null);
         }
         return Optional.ofNullable(ending);
     }
@@ -556,24 +553,44 @@ final class ControlPanelState {
         return child == null ? List.of() : child.tail();
     }
 
-    /** Stops the child it started, once it runs; returns when the child is gone and has been seen to end. */
-    synchronized void stop() throws InterruptedException {
-        if (child == null || ending().isPresent()) {
-            return;
+    /**
+     * Stops the child it started, once it runs; returns when the child is gone and has been seen to end, or
+     * {@link #ENDING_BOUND} has passed. The child is taken inside the monitor; it is killed and waited for outside it,
+     * so that a look at the child taken meanwhile waits for nothing (ADR-456 §7).
+     */
+    void stop() throws InterruptedException {
+        Child taken;
+        synchronized (this) {
+            if (child == null || ending().isPresent()) {
+                return;
+            }
+            taken = child;
         }
-        child.stop();
-        ending = child.waitForEnding(ENDING_BOUND).orElse(null);
+        taken.stop();
+        Optional<Ending> found = taken.waitForEnding(ENDING_BOUND);
+        synchronized (this) {
+            if (ending == null && child == taken) {
+                ending = found.orElse(null);
+            }
+        }
     }
 
     /**
      * Kills the child it started, with its descendants, as the control panel's process ends, and waits up to
      * {@link #END_BOUND} to see them end; no child is started after it (ADR-307 §1). A child that has ended already is
-     * left as it is.
+     * left as it is. The state is marked ending and the child taken inside the monitor; the kill and the wait are made
+     * outside it (ADR-456 §7, amending ADR-307 §3).
      */
-    synchronized void endWithTheControlPanel() throws InterruptedException {
-        controlPanelEnds = true;
-        if (child != null && ending().isEmpty()) {
-            child.endWithin(END_BOUND);
+    void endWithTheControlPanel() throws InterruptedException {
+        Child taken = null;
+        synchronized (this) {
+            controlPanelEnds = true;
+            if (child != null && ending().isEmpty()) {
+                taken = child;
+            }
+        }
+        if (taken != null) {
+            taken.endWithin(END_BOUND);
         }
     }
 

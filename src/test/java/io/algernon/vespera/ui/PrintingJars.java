@@ -18,6 +18,8 @@ final class PrintingJars {
     private static Path printing;
     private static Path refusedPublish;
     private static Path endingAsTold;
+    private static Path detaching;
+    private static Path longOutput;
 
     private PrintingJars() {
     }
@@ -43,6 +45,30 @@ final class PrintingJars {
             endingAsTold = written("ending-as-told.jar", AChildEndingAsToldForTests.class);
         }
         return endingAsTold;
+    }
+
+    /** A child whose output a process outside its descendants holds open: {@link ADetachingChildForTests}. */
+    static ChildRuntime detaching() throws IOException {
+        return new ChildRuntime(theJava(), detachingJar());
+    }
+
+    /** A child printing far more than a pipe holds and ending with exit code 0: {@link ALongOutputChildForTests}. */
+    static ChildRuntime printingAHundredThousandLines() throws IOException {
+        return new ChildRuntime(theJava(), longOutputJar());
+    }
+
+    private static synchronized Path detachingJar() throws IOException {
+        if (detaching == null) {
+            detaching = written("detaching.jar", ADetachingChildForTests.class);
+        }
+        return detaching;
+    }
+
+    private static synchronized Path longOutputJar() throws IOException {
+        if (longOutput == null) {
+            longOutput = written("long-output.jar", ALongOutputChildForTests.class);
+        }
+        return longOutput;
     }
 
     private static Path theJava() {
