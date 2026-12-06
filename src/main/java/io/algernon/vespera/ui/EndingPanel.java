@@ -220,6 +220,10 @@ final class EndingPanel {
 
     // ---- what it draws (§1, §4, §5)
 
+    /** The heading of the panel while it keeps the previous ending (ADR-458 §4). */
+    static final String PREVIOUS_INVOCATION_HEADING = "Previous invocation, not the one running now";
+
+    private final SelectableText.Wrapping previous = SelectableText.wrapping(PREVIOUS_INVOCATION_HEADING);
     private final SelectableText.Wrapping when = SelectableText.wrapping("");
     private final SelectableText.Wrapping kind = SelectableText.wrapping("");
     private final SelectableText.Wrapping line = SelectableText.wrapping("");
@@ -242,6 +246,9 @@ final class EndingPanel {
      */
     EndingPanel(Runnable openProfile, Consumer<URI> handToTheSystem, Runnable chooseAFolder) {
         this.handToTheSystem = handToTheSystem;
+        previous.setId("ending-previous");
+        previous.getStyleClass().add("field-name");
+        offer(previous, false);
         when.setId("ending-when");
         kind.setId("ending-kind");
         line.setId("ending-line");
@@ -267,7 +274,7 @@ final class EndingPanel {
         HBox buttons = new HBox(this.openProfile, this.chooseAFolder, copy);
         buttons.getStyleClass().add("spaced-row");
         buttons.setAlignment(Pos.CENTER_LEFT);
-        VBox body = new VBox(when, kind, line, faults, facts, gates, next, files, buttons);
+        VBox body = new VBox(previous, when, kind, line, faults, facts, gates, next, files, buttons);
         body.getStyleClass().add("ending-body");
         HBox.setHgrow(body, Priority.ALWAYS);
         stripeAndBody.setId("ending-panel");
@@ -287,6 +294,7 @@ final class EndingPanel {
 
     /** Draws {@code said}. */
     void shows(Said said) {
+        offer(previous, false);
         text(when, said.when());
         text(kind, said.kind());
         text(line, said.line());
@@ -315,6 +323,11 @@ final class EndingPanel {
         offer(openProfile, said.line().contains(THE_PROFILE_WINDOW));
         offer(chooseAFolder, false);
         offer(copy, true);
+    }
+
+    /** Puts the heading of ADR-458 §4 above what the panel shows: it keeps the previous ending while an invocation runs. */
+    void keepsThePrevious() {
+        offer(previous, true);
     }
 
     /**

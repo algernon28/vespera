@@ -3419,6 +3419,14 @@ public final class Adr {
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
+    /**
+     * ADR-458 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
+     * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
+     * ADR-432 section 8).
+     */
+    public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
+            + "0458-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
+
     private Adr() {
     }
 }

@@ -141,6 +141,10 @@ final class Cockpit {
     private String endingReadFor;
     private Ending endingReadOf;
     private boolean endingCleared;
+    /** The working directory held or run in while the panel is not read again; null otherwise (ADR-458 §7). */
+    private String endingClearedFor;
+    /** The working directory whose ending the panel shows, and so keeps while an invocation runs; null where none (ADR-458). */
+    private String keptEndingFor;
     private final Accordion sidebar = new Accordion();
     private final Map<String, TitledPane> sections = new LinkedHashMap<>();
     private final Map<String, LaunchField> fields = new LinkedHashMap<>();
@@ -2065,8 +2069,11 @@ final class Cockpit {
     /**
      * Shows the last ending of the working directory chosen beneath the output, and the report it is read from in the
      * Report tab (ADR-417 §2): the window's own child's once it has ended, else the ending {@code report.json} records.
-     * Nothing shows while an invocation runs, the window's own or another process's. It reads again only where what it
-     * is read for changed: the window opening, another working directory chosen, a child ended, or a hold gone.
+     * While an invocation runs, the window's own or another process's hold, the panel keeps the ending it showed under
+     * a heading, its tab titled "Previous invocation" and the output's selected, and reads nothing again; where it
+     * showed none, or another working directory is chosen during a hold, its tab is not there (ADR-458 §1 to §7). It
+     * reads again only where what it is read for changed: the window opening, another working directory chosen, a child
+     * ended, or a hold gone.
      */
     private void showTheEnding(boolean runs, Optional<Ending> ending, ControlPanelState.Holders holders) {
         if (ending.isPresent() && ending.get() != noticedEnding) {
@@ -2087,6 +2094,8 @@ final class Cockpit {
                 endingCleared = false;
                 endingReadOf = null;
                 endingReadFor = NONE_IS_CHOSEN_READ;
+                endingClearedFor = null;
+                keptEndingFor = null;
                 endingPanel.showsThatNoneIsChosen();
                 showTheEndingsTab();
             }
@@ -2096,16 +2105,26 @@ final class Cockpit {
         Ending own = !cleared && ending.isPresent() && childIsStillTheLast
                 && sameFolder(Optional.ofNullable(childFolder), folder) ? ending.get() : null;
         String readFor = cleared ? null : folder.get().toAbsolutePath().normalize().toString();
-        if (cleared == endingCleared && own == endingReadOf && Objects.equals(readFor, endingReadFor)) {
+        String clearedFor = cleared && folder.isPresent() ? folder.get().toAbsolutePath().normalize().toString() : null;
+        if (cleared == endingCleared && own == endingReadOf && Objects.equals(readFor, endingReadFor)
+                && Objects.equals(clearedFor, endingClearedFor)) {
             return;
         }
         if (cleared) {
             endingCleared = true;
             endingReadOf = own;
             endingReadFor = readFor;
-            takeTheEndingPanelAway();
+            endingClearedFor = clearedFor;
+            if (keptEndingFor != null && keptEndingFor.equals(clearedFor)) {
+                keepTheEndingPanel();
+            } else {
+                // nothing shown for this working directory before it was held, or another was chosen (ADR-458 §3, §7)
+                keptEndingFor = null;
+                takeTheEndingPanelAway();
+            }
             return;
         }
+        endingClearedFor = null;
         Optional<EndingPanel.Said> said;
         if (own != null) {
             Optional<InvocationReportFile.Report> report = state.watchedChild()
@@ -2131,11 +2150,26 @@ final class Cockpit {
             return;
         }
         endingPanel.shows(said.get());
+        keptEndingFor = readFor;
         showTheEndingsTab();
+    }
+
+    /**
+     * The panel keeps the ending it showed under its heading while an invocation runs or another process holds the
+     * working directory: the tab stays, titled "Previous invocation", and the output's is selected (ADR-458 §1, §2, §5).
+     */
+    private void keepTheEndingPanel() {
+        endingPanel.keepsThePrevious();
+        endingTab.setText("Previous invocation");
+        if (!outputAndEnding.getTabs().contains(endingTab)) {
+            outputAndEnding.getTabs().add(endingTab);
+        }
+        outputAndEnding.getSelectionModel().select(outputTab);
     }
 
     /** The ending's tab, added after the output's where it is not there, and selected: the panel shows an ending anew (ADR-454 §2). */
     private void showTheEndingsTab() {
+        endingTab.setText("Last invocation");
         if (!outputAndEnding.getTabs().contains(endingTab)) {
             outputAndEnding.getTabs().add(endingTab);
         }
@@ -2147,6 +2181,8 @@ final class Cockpit {
     }
 
     private void takeTheEndingPanelAway() {
+        keptEndingFor = null;
+        endingTab.setText("Last invocation");
         // the panel goes: its tab with it, and the output's selected (ADR-454 §2)
         if (outputAndEnding.getTabs().remove(endingTab)) {
             outputAndEnding.getSelectionModel().select(outputTab);
