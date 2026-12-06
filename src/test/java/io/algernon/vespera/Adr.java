@@ -3398,6 +3398,13 @@ public final class Adr {
     public static final String A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE = FILE
             + "0450-a-steps-bar-follows-its-main-counter-and-a-chart-with-no-point-shows-its-words-alone.md";
 
+    /**
+     * ADR-452 -- Shut down Docker is disabled while its own shut-down runs and while the last check found the Docker
+     * daemon KO (amends ADR-390 section 5 and ADR-430 section 5).
+     */
+    public static final String SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN = FILE
+            + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
+
     private Adr() {
     }
 }

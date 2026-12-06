@@ -213,7 +213,12 @@ class TheWindowChecksAndStartsNothingAsItOpensTest {
             WindowForTests.within(() -> !docker.startsReturned.isEmpty());
             afterTheStart = firstCheckAfter(docker, docker.startsReturned.getFirst());
 
+            // the daemon OK from here, so that Shut down Docker, off while the daemon is KO, can be pressed (ADR-452 §1)
+            docker.checkAnswering(RecordingDockerControl.everyRow(DockerCheck.Mark.OK, DockerCheck.Mark.KO,
+                    DockerCheck.Mark.KO, DockerCheck.Mark.NOT_ASKED, DockerCheck.Mark.NOT_ASKED));
             firstCheckAfter(docker, Instant.now());
+            window.awaiting(root -> !WindowForTests.node(root, "shut-down-docker", Button.class).isDisabled(),
+                    Boolean::booleanValue);
             window.dialogs.answer = true;
             window.act(root -> WindowForTests.node(root, "shut-down-docker", Button.class).fire());
             WindowForTests.within(() -> !docker.shutDownsReturned.isEmpty());

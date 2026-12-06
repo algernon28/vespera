@@ -121,6 +121,10 @@ class RunAndAutoLabelWaitForDoclingAndOllamaTest {
             startReleased.countDown();
             window.awaiting(RunAndAutoLabelWaitForDoclingAndOllamaTest::held,
                     read -> read.runCaption().contains("Docker daemon"));
+            // the daemon OK and Docling KO, so that Shut down Docker, off while the daemon is KO, can be pressed (ADR-452 §1)
+            docker.checkAnswering(RecordingDockerControl.everyRow(OK, KO, OK, OK, OK));
+            window.awaiting(root -> !WindowForTests.node(root, "shut-down-docker", Button.class).isDisabled(),
+                    Boolean::booleanValue);
             window.dialogs.answer = true;
             window.act(root -> WindowForTests.node(root, "shut-down-docker", Button.class).fire());
             WindowForTests.within(() -> !docker.of("shut-down").isEmpty());
