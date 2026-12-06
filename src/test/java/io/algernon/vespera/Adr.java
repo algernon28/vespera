@@ -3413,11 +3413,37 @@ public final class Adr {
             + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
 
     /**
+     * ADR-453: a retired key's {@code value} that is a sequence or a mapping holds a value where it has an entry, an
+     * empty one being unset, and no shape of one retired key's value keeps the other from being named (amends ADR-392
+     * section 4).
+     */
+    public static final String A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY = FILE
+            + "0453-a-retired-keys-sequence-or-mapping-holds-a-value-where-it-has-an-entry.md";
+
+    /**
      * ADR-454 -- the output and the ending panel are two tabs of one pane, the ending's selected whenever it shows an
      * ending anew (amends ADR-417 section 1 and ADR-432 sections 1 and 8).
      */
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
+
+    /**
+     * ADR-456 -- the output panel holds at most the last {@code Child.HELD_LINES} lines of its source under one line
+     * saying how many are not shown, an output file's first load reading its last lines alone; the Output tab's
+     * Open the output file hands the file shown to the system; the window's look at its child waits for nothing, and a
+     * Stop waits outside the state's monitor (amends ADR-364 sections 1 and 7, ADR-437 section 4, ADR-454 section 1 and
+     * ADR-307 section 3).
+     */
+    public static final String THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD = FILE
+            + "0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md";
+
+    /**
+     * ADR-457 -- the ending panel's Copy details goes, and Open the logs folder, shown only where the working directory
+     * chosen holds a logs folder, hands that folder to the system (amends ADR-417 sections 1, 4 and 7, ADR-432 section 8
+     * and ADR-436 section 4).
+     */
+    public static final String THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER = FILE
+            + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
 
     /**
      * ADR-458 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading

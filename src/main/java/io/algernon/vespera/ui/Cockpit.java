@@ -122,13 +122,15 @@ final class Cockpit {
     private final Button labelAuto = new Button("Auto Label");
     private final HBox actions = new HBox();
     private final TextArea output = new TextArea();
-    private final OutputPanel outputPanel = new OutputPanel(output);
+    private final Button openOutputFile = new Button("Open the output file");
+    private final OutputPanel outputPanel;
     /**
      * The output's side of the column: a pane of two tabs, the output's and, where the ending panel shows, the ending's
      * (ADR-432 §1, ADR-454 §1).
      */
     private final TabPane outputAndEnding = new TabPane();
-    private final Tab outputTab = new Tab("Output", output);
+    private final VBox outputPane = new VBox();
+    private final Tab outputTab = new Tab("Output", outputPane);
     private final EndingPanel endingPanel;
     private final Tab endingTab;
     /** The working directory this window's own child was last started on, and whether its ending is still the last of it. */
@@ -220,6 +222,7 @@ final class Cockpit {
     Cockpit(ControlPanelState state, Dialogs dialogs) {
         this.state = state;
         this.dialogs = dialogs;
+        this.outputPanel = new OutputPanel(output, openOutputFile, dialogs::handToTheSystem, this::say);
         this.checkList = new CheckList(this::markClicked, this::progressClicked);
         this.downloads = new DownloadPanel(this::downloadModel, this::checkAtOnce,
                 this::showEnablement, checkList::progress);
@@ -231,7 +234,7 @@ final class Cockpit {
         this.reports = new ReportsPane(folders, this::openReport);
         this.analysisReportsWindow = new AnalysisReportsWindow(root, dialogs, folders, this::say);
         this.endingPanel = new EndingPanel(this::openTheProfileWindow, dialogs::handToTheSystem,
-                this::browseForTheWorkingDirectory);
+                this::browseForTheWorkingDirectory, this::say);
         this.endingTab = new Tab("Last invocation", endingPanel.node());
         this.preflight = new PreflightPane(state, folders, property -> fields.get(property).text(), () -> cardKept);
         this.codeSets = new CodeSetsPane(state, dialogs, folders, this::foldersToKeepApart, this::loadFiles);
@@ -320,6 +323,18 @@ final class Cockpit {
 
         output.setId("output");
         output.getStyleClass().add("output");
+        // the output's tab: the row of Open the output file above the output, which takes the height left (ADR-456 §5)
+        openOutputFile.setId("open-output-file");
+        StackPane openOutputFileWrapper = captioned(openOutputFile,
+                "Opens the whole output file of this invocation in the application your system opens it with.");
+        HBox outputActions = new HBox(openOutputFileWrapper);
+        outputActions.setAlignment(Pos.CENTER_RIGHT);
+        outputActions.setId("output-actions");
+        outputActions.getStyleClass().add("output-actions");
+        VBox.setVgrow(output, Priority.ALWAYS);
+        outputPane.getChildren().addAll(outputActions, output);
+        outputPane.setId("output-pane");
+        outputPane.getStyleClass().add("output-pane");
         // the output and the ending panel, two tabs of one pane, neither closable (ADR-454 §1)
         outputAndEnding.setId("output-and-ending");
         outputAndEnding.getStyleClass().add("output-and-ending");
@@ -2149,7 +2164,7 @@ final class Cockpit {
             takeTheEndingPanelAway();
             return;
         }
-        endingPanel.shows(said.get());
+        endingPanel.shows(said.get(), folder.get());
         keptEndingFor = readFor;
         showTheEndingsTab();
     }

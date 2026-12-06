@@ -14,6 +14,7 @@ import io.qameta.allure.Link;
 import io.qameta.allure.Story;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -47,7 +48,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.input.Clipboard;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
@@ -68,8 +68,10 @@ import org.junit.jupiter.api.io.TempDir;
  * a heading, its tab titled Previous invocation and the output's selected (ADR-458); what it says of each ending, from the
  * invocation report, the exit code and, where the child wrote no report of its own, its last line of output (§3), and,
  * since ADR-432 §8, the gates, the next value and the files of the ending's report, with no Open report (§4); its
- * colours, at AA in both themes, and its texts, every one selectable (§5); and the grip that sizes the sidebar, the
- * output and its panel standing above the legs (§1, as ADR-432 §1 has it).
+ * colours, at AA in both themes, and its texts, every one selectable (§5); the grip that sizes the sidebar, the
+ * output and its panel standing above the legs (§1, as ADR-432 §1 has it); and, since ADR-457, no Copy details, but
+ * Open the logs folder, offered only where the working directory chosen holds a {@code logs} folder, handing that
+ * folder to the system through the window's dialogs, which a test answers, so that no file manager opens.
  *
  * <p>Each test draws the window on the Headless platform (ADR-342 §6) through {@link WindowForTests}, and finds the
  * panel's parts by their ids. A child is the window's own: {@link PrintingJars#endingAsTold()} ends as the working
@@ -82,6 +84,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Issue("874")
 @Link(name = "ADR-417", url = Adr.THE_ENDING_PANEL_SAYS_HOW_THE_LAST_INVOCATION_ENDED_AND_WHY, type = "adr")
 @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
+@Link(name = "ADR-457", url = Adr.THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER, type = "adr")
 class TheEndingPanelTest {
 
     private static final String USER = System.getProperty("user.name");
@@ -97,15 +100,44 @@ class TheEndingPanelTest {
     private static final String FACTS = "ending-facts";
     private static final String OPEN_PROFILE = "ending-open-profile";
     private static final String OPEN_REPORT = "ending-open-report";
-    private static final String COPY = "ending-copy";
+    private static final String OPEN_LOGS = "ending-open-logs";
     private static final String GATES = "ending-gates";
     private static final String NEXT = "ending-next";
     private static final String FILES = "ending-files";
     private static final String OUTPUT_AND_ENDING = "output-and-ending";
     private static final String OUTPUT_TAB = "output-tab";
     private static final String ENDING_TAB = "ending-tab";
+    private static final String OUTPUT_PANE = "output-pane";
+    private static final String OUTPUT_ACTIONS = "output-actions";
+    private static final String OPEN_OUTPUT_FILE = "open-output-file";
+    private static final String OPEN_OUTPUT_FILE_WRAPPER = "open-output-file-captioned";
+    private static final String OPEN_OUTPUT_FILE_TEXT = "Open the output file";
+    private static final String OPEN_OUTPUT_FILE_CAPTION =
+            "Opens the whole output file of this invocation in the application your system opens it with.";
     private static final String OUTPUT_AND_LEGS = "output-and-legs";
     private static final String SIDEBAR_GRIP = "sidebar-grip";
+    private static final String OUTCOME = "outcome";
+
+    // ---- Open the logs folder (ADR-457)
+
+    /** The folder of the working directory the jar writes its logs in, each invocation's output file and vespera.log. */
+    private static final String LOGS = "logs";
+
+    /** The button's words, and its caption on mouse over. */
+    private static final String OPEN_THE_LOGS_FOLDER = "Open the logs folder";
+    private static final String ITS_CAPTION = "Opens this working directory's logs folder, which holds each invocation's"
+            + " output file and vespera.log, in your system's file manager.";
+
+    /** The start of what the window's line says where the folder cannot be opened, and the end where it is not there. */
+    private static final String COULD_NOT_BE_OPENED = "the logs folder could not be opened: ";
+    private static final String IS_NOT_THERE = " is not there";
+
+    /** The message of a hand-off to the system that throws. */
+    private static final String A_HAND_OFF_REFUSAL = "no application is set to open this address";
+
+    /** The id of the button that copied the panel's texts to the clipboard until ADR-457, drawn nowhere since. */
+    private static final String COPY_DETAILS = "ending-copy";
+
     private static final String PREVIOUS = "ending-previous";
     private static final String REPORT_STATUS = "report-status";
 
@@ -249,14 +281,11 @@ class TheEndingPanelTest {
         state.hold(launchValues(folder, refused));
 
         Shown asOpened;
-        String copied;
         Shown inTheOneNeverRun;
         Shown atTheGate;
         Shown inTheRefusedAgain;
         try (WindowForTests window = WindowForTests.shown(state)) {
             asOpened = window.awaiting(TheEndingPanelTest::seen, Shown::shown);
-            window.act(root -> WindowForTests.node(root, COPY, Button.class).fire());
-            copied = window.read(root -> Clipboard.getSystemClipboard().getString());
             choose(window, neverRun);
             inTheOneNeverRun = window.awaiting(TheEndingPanelTest::seen, shown -> !shown.shown());
             choose(window, atAGate);
@@ -269,22 +298,20 @@ class TheEndingPanelTest {
         Shown theRefusal = new Shown(true, "Last invocation, " + DAY_AND_MINUTE.format(THE_REFUSALS_END),
                 FAILED_OR_REFUSED, A_REFUSAL, "",
                 "Stopped before any step · exit " + FAILS + " · ended " + CLOCK.format(THE_REFUSALS_END), false, false,
-                true);
+                false);
         claim("as the window opens on a working directory whose last invocation was refused after it took the lock, the"
                         + " panel says when, Failed or refused, the refusal once although it is also the closing line,"
                         + " that it stopped before any step, its exit code and the time it ended; no Open report is"
-                        + " offered, Open profile is not, the line not naming the Profile window, and Copy details is",
+                        + " offered, Open profile is not, the line not naming the Profile window, and Open the logs"
+                        + " folder is not, the working directory holding no logs folder",
                 () -> assertThat(asOpened).isEqualTo(theRefusal));
-        claim("Copy details puts the panel's texts on the clipboard, top to bottom, one to a line",
-                () -> assertThat(copied).isEqualTo(String.join("\n", theRefusal.when(), theRefusal.kind(),
-                        theRefusal.line(), theRefusal.facts())));
         claim("choosing a working directory that never had an invocation shows no panel",
                 () -> assertThat(inTheOneNeverRun.shown()).as("whether the panel shows").isFalse());
         claim("choosing one whose last invocation ended at a gate shows when, Ended, its closing line, the time it ended"
-                        + " and how long it took, and no Open report",
+                        + " and how long it took, and no Open report and no Open the logs folder",
                 () -> assertThat(atTheGate).isEqualTo(new Shown(true,
                         "Last invocation, " + DAY_AND_MINUTE.format(theGatesEnd()), ENDED, A_GATES_CLOSING, "",
-                        "ended " + CLOCK.format(theGatesEnd()) + " · " + HOW_LONG, false, false, true)));
+                        "ended " + CLOCK.format(theGatesEnd()) + " · " + HOW_LONG, false, false, false)));
         claim("and choosing the first again shows its ending again",
                 () -> assertThat(inTheRefusedAgain).isEqualTo(theRefusal));
     }
@@ -317,10 +344,11 @@ class TheEndingPanelTest {
                 () -> assertThat(asOpened.shown()).as("whether the panel shows").isFalse());
         claim("once the window's own child has failed, the panel shows, undated, Failed or refused, its report's closing"
                         + " line, its fault with its type and causes, that it stopped at extraction, its exit code and"
-                        + " the time its report says it ended, and offers Copy details and no Open report",
+                        + " the time its report says it ended, and offers no Open report, and no Open the logs folder,"
+                        + " the working directory holding no logs folder",
                 () -> assertThat(onceItEnded).isEqualTo(new Shown(true, "", FAILED_OR_REFUSED, A_FAILURES_CLOSING,
                         THE_FAULT, "Stopped at extraction · exit " + FAILS + " · ended " + CLOCK.format(ended), false,
-                        false, true)));
+                        false, false)));
     }
 
     @Test
@@ -351,8 +379,9 @@ class TheEndingPanelTest {
         claim("and that it stopped before any step, its exit code and the time the window saw it end",
                 () -> assertThat(onceItEnded.facts())
                         .matches("Stopped before any step · exit " + FAILS + " · ended " + ANY_CLOCK_TIME));
-        claim("no Open report is offered, and Copy details is",
-                () -> assertThat(List.of(onceItEnded.openReport(), onceItEnded.copy())).containsExactly(false, true));
+        claim("no Open report is offered, and no Open the logs folder, the working directory holding no logs folder",
+                () -> assertThat(List.of(onceItEnded.openReport(), onceItEnded.openLogs())).containsExactly(false,
+                        false));
     }
 
     @Test
@@ -375,9 +404,10 @@ class TheEndingPanelTest {
 
         claim("once the jar refuses the command line the window built, exit code 2, the panel shows, undated, Defect of"
                         + " the control panel, the child's last line and the fixed sentence that it is a bug of the"
-                        + " control panel and not of the operator's settings, with Copy details",
+                        + " control panel and not of the operator's settings, with no Open the logs folder, the working"
+                        + " directory holding no logs folder",
                 () -> assertThat(onceItEnded).isEqualTo(new Shown(true, "", DEFECT, AN_UNKNOWN_OPTION, "",
-                        A_BUG_OF_THE_CONTROL_PANEL, false, false, true)));
+                        A_BUG_OF_THE_CONTROL_PANEL, false, false, false)));
         claim("its kind is drawn in the error colour",
                 () -> assertThat(kindDrawnIn).isEqualTo(light.get("-vespera-bad")));
     }
@@ -448,9 +478,10 @@ class TheEndingPanelTest {
                     assertThat(headingDrawnIn).as("the heading's colour").isEqualTo(light.get("-vespera-ink"));
                 });
         claim("once the operator stops it, the panel shows, undated, Stopped and Stopped by you at the step its report"
-                        + " said was running, nothing about what the next Run does, and Copy details, no Open report",
+                        + " said was running, nothing about what the next Run does, no Open report, and no Open the"
+                        + " logs folder, the working directory holding no logs folder",
                 () -> assertThat(onceStopped).isEqualTo(new Shown(true, "", STOPPED, "Stopped by you at extraction",
-                        "", "", false, false, true)));
+                        "", "", false, false, false)));
         claim("and the heading is gone, the ending shown being the one that has just ended",
                 () -> assertThat(headingOnceStopped).as("the heading").isEmpty());
         claim("its kind is drawn in the accent colour",
@@ -676,11 +707,11 @@ class TheEndingPanelTest {
         }
 
         claim("once the window's own child has ended, the panel shows, undated, Ended, its report's closing line, the"
-                        + " time it ended and how long it took, Open profile, the line naming the Profile window, and"
-                        + " no Open report",
+                        + " time it ended and how long it took, Open profile, the line naming the Profile window, no"
+                        + " Open report, and no Open the logs folder, the working directory holding no logs folder",
                 () -> assertThat(onceItEnded).isEqualTo(new Shown(true, "", ENDED,
                         A_CLOSING_NAMING_THE_PROFILE_WINDOW, "", "ended " + CLOCK.format(ended) + " · " + HOW_LONG,
-                        true, false, true)));
+                        true, false, false)));
         claim("and Open profile opens the Profile window",
                 () -> assertThat(profileWindowsOpened).as("Profile windows showing").isEqualTo(1));
     }
@@ -690,6 +721,7 @@ class TheEndingPanelTest {
     @DisplayName("The output and the panel are two tabs of one pane above the parts of the job, the panel's selected as the window opens on an ending, and the sidebar's width is dragged to size, down to a least")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
     @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
+    @Link(name = "ADR-456", url = Adr.THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD, type = "adr")
     void theEndingPanelLiesBeneathTheOutputAboveTheLegsAndTheSidebarIsDraggedToSize(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -710,8 +742,9 @@ class TheEndingPanelTest {
         }
 
         claim("the output and its panel are the first item of the split above the legs, a pane of two tabs that cannot be"
-                        + " closed, Output holding the output first and Last invocation holding the panel second, the"
-                        + " panel's selected",
+                        + " closed, Output first, holding a row with the button that opens the output file, disabled with"
+                        + " no output file shown, its caption on a wrapper that stays enabled, above the output, and Last"
+                        + " invocation holding the panel second, the panel's selected",
                 () -> assertThat(placed).isEqualTo(new Placed(true, List.of(OUTPUT_TAB + " Output",
                         ENDING_TAB + " Last invocation"), true, true, false, ENDING_TAB)));
         claim("dragging the sidebar's grip 80 px to the right widens the sidebar by 80 px",
@@ -795,7 +828,7 @@ class TheEndingPanelTest {
 
     @Test
     @Story("The window says why the last invocation ended")
-    @DisplayName("Once an invocation has ended, the panel also shows its report's gates with the value each wants, its next value and the files it wrote, Copy details copies them, and they stay with that ending while a child runs")
+    @DisplayName("Once an invocation has ended, the panel also shows its report's gates with the value each wants, its next value and the files it wrote, and they stay with that ending while a child runs")
     @Issue("914")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
     @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
@@ -812,7 +845,6 @@ class TheEndingPanelTest {
 
         TheReportsParts atTheGate;
         boolean openReportAnywhere;
-        String copied;
         TheReportsParts inTheRefused;
         Shown whileTheChildRuns;
         String headingWhileTheChildRuns;
@@ -821,8 +853,6 @@ class TheEndingPanelTest {
             window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
             atTheGate = window.awaiting(TheEndingPanelTest::theReportsParts, parts -> !parts.gates().isEmpty());
             openReportAnywhere = window.read(root -> HeadlessToolkit.nodeWithId(root, OPEN_REPORT).isPresent());
-            window.act(root -> WindowForTests.node(root, COPY, Button.class).fire());
-            copied = window.read(root -> Clipboard.getSystemClipboard().getString());
             choose(window, refused);
             window.awaiting(TheEndingPanelTest::seen, shown -> FAILED_OR_REFUSED.equals(shown.kind()));
             inTheRefused = window.read(TheEndingPanelTest::theReportsParts);
@@ -846,9 +876,6 @@ class TheEndingPanelTest {
                         ANOTHER_FILES_PATH));
         claim("no Open report is drawn anywhere in the window",
                 () -> assertThat(openReportAnywhere).as("whether an Open report is drawn").isFalse());
-        claim("Copy details copies the gate, the next value and the files with the panel's other texts",
-                () -> assertThat(copied).contains(THE_GATES_KEY, THE_NEXT_KEY, A_FILES_PATH, ANOTHER_FILES_PATH,
-                        A_GATES_CLOSING));
         claim("choosing a working directory whose last invocation was refused, at no gate, with no next value and no file"
                         + " named, shows none of the three",
                 () -> assertThat(inTheRefused).isEqualTo(new TheReportsParts("", "", "")));
@@ -867,9 +894,7 @@ class TheEndingPanelTest {
     void anEarlierInvocationWhoseReportNeverEndedIsShownAsEndedWithoutItsLastWrite(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
-        ReportFixtures.write(working, AN_EARLIER_PID, "{\"ended\":false,\"steps\":"
-                + steps("census", "finished", "byte-level-reduction", "finished", "extraction", "running") + "}",
-                THE_UNFINISHEDS_LAST_WRITE.minusSeconds(600), THE_UNFINISHEDS_LAST_WRITE, 1);
+        anEarlierUnfinished(working);
         ControlPanelState state = aStateOver(folder, notStarting(folder));
         state.hold(launchValues(folder, working));
 
@@ -888,17 +913,118 @@ class TheEndingPanelTest {
 
         claim("as the window opens on a working directory whose last report still says it runs and that nobody holds,"
                         + " the panel shows it dated by its last write, Ended without its last write, no line, the step"
-                        + " its report said was running and the time of its last write, with Copy details and no Open"
-                        + " report",
+                        + " its report said was running and the time of its last write, with no Open report, and no Open"
+                        + " the logs folder, the working directory holding no logs folder",
                 () -> assertThat(asOpened).isEqualTo(new Shown(true,
                         "Last invocation, " + DAY_AND_MINUTE.format(THE_UNFINISHEDS_LAST_WRITE), UNFINISHED, "", "",
                         "At extraction · last written " + CLOCK.format(THE_UNFINISHEDS_LAST_WRITE), false, false,
-                        true)));
+                        false)));
         claim("its stripe and its kind are drawn in the accent colour",
                 () -> assertThat(List.of(String.valueOf(stripeDrawnIn), String.valueOf(kindDrawnIn)))
                         .containsOnly(String.valueOf(light.get("-vespera-accent"))));
         claim("and no stale mark is shown, no invocation running",
                 () -> assertThat(markedStale).as("whether a stale mark is shown").isFalse());
+    }
+
+    @Test
+    @Story("The window opens the folder of the last invocation's logs")
+    @DisplayName("Open the logs folder is offered only where the working directory chosen has a logs folder, a press hands that folder to the system, and a folder gone or a hand-off refused is said on the window's line")
+    @Issue("962")
+    void openTheLogsFolderIsOfferedOnlyWhereTheWorkingDirectoryHasOneAndHandsThatFolderToTheSystem(@TempDir Path folder)
+            throws Exception {
+        Path withLogs = Files.createDirectories(folder.resolve("with-logs"));
+        Path withoutLogs = Files.createDirectories(folder.resolve("without-logs"));
+        Path aFileNamedLogs = Files.createDirectories(folder.resolve("a-file-named-logs"));
+        anEarlierRefusal(withLogs);
+        Path logs = Files.createDirectories(withLogs.resolve(LOGS));
+        anEarlierGate(withoutLogs);
+        anEarlierUnfinished(aFileNamedLogs);
+        Files.writeString(aFileNamedLogs.resolve(LOGS), "", UTF_8);
+        ControlPanelState state = aStateOver(folder, notStarting(folder));
+        WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
+                USER, List.of(withoutLogs, aFileNamedLogs), line -> { });
+        state.hold(launchValues(folder, withLogs));
+        URI theLogsFolder = logs.toUri();
+
+        Shown asOpened;
+        boolean copyDetailsAnywhere;
+        String words;
+        String caption;
+        String saidBefore;
+        List<URI> handedOnAPress;
+        String saidOnAPress;
+        Shown withNoLogs;
+        Shown withAFileOfThatName;
+        Shown withLogsAgain;
+        List<URI> handedOnceGone;
+        String saidOnceGone;
+        String saidOnARefusal;
+        String saidOnARefusalWithNoMessage;
+        List<URI> handedInTheEnd;
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            asOpened = window.awaiting(TheEndingPanelTest::seen, Shown::shown);
+            copyDetailsAnywhere = window.read(root -> HeadlessToolkit.nodeWithId(root, COPY_DETAILS).isPresent());
+            words = window.read(root -> WindowForTests.node(root, OPEN_LOGS, Button.class).getText());
+            caption = window.read(root -> WindowForTests.caption(root, OPEN_LOGS));
+            saidBefore = window.read(TheEndingPanelTest::said);
+            window.act(TheEndingPanelTest::openTheLogsFolder);
+            handedOnAPress = List.copyOf(window.dialogs.handed);
+            saidOnAPress = window.read(TheEndingPanelTest::said);
+            choose(window, withoutLogs);
+            withNoLogs = window.awaiting(TheEndingPanelTest::seen, shown -> ENDED.equals(shown.kind()));
+            choose(window, aFileNamedLogs);
+            withAFileOfThatName = window.awaiting(TheEndingPanelTest::seen, shown -> UNFINISHED.equals(shown.kind()));
+            choose(window, withLogs);
+            withLogsAgain = window.awaiting(TheEndingPanelTest::seen,
+                    shown -> FAILED_OR_REFUSED.equals(shown.kind()));
+            Files.delete(logs);
+            window.act(TheEndingPanelTest::openTheLogsFolder);
+            handedOnceGone = List.copyOf(window.dialogs.handed);
+            saidOnceGone = window.read(TheEndingPanelTest::said);
+            Files.createDirectories(logs);
+            window.dialogs.handOffThrows = new IllegalStateException(A_HAND_OFF_REFUSAL);
+            window.act(TheEndingPanelTest::openTheLogsFolder);
+            saidOnARefusal = window.read(TheEndingPanelTest::said);
+            window.dialogs.handOffThrows = new UnsupportedOperationException();
+            window.act(TheEndingPanelTest::openTheLogsFolder);
+            saidOnARefusalWithNoMessage = window.read(TheEndingPanelTest::said);
+            handedInTheEnd = List.copyOf(window.dialogs.handed);
+        }
+
+        claim("as the window opens on a working directory holding a logs folder, the panel offers Open the logs folder,"
+                        + " in those words, with a caption saying what it opens",
+                () -> assertThat(List.<Object>of(asOpened.openLogs(), words, String.valueOf(caption)))
+                        .containsExactly(true, OPEN_THE_LOGS_FOLDER, ITS_CAPTION));
+        claim("and the button that copied the panel's texts to the clipboard is drawn nowhere in the window",
+                () -> assertThat(copyDetailsAnywhere).as("whether the copying button is drawn").isFalse());
+        claim("a press hands the working directory's logs folder to the system, its address and nothing else, and"
+                        + " leaves the window's line as it was",
+                () -> {
+                    assertThat(handedOnAPress).as("the addresses handed to the system").containsExactly(theLogsFolder);
+                    assertThat(saidOnAPress).as("the window's line after the press").isEqualTo(saidBefore);
+                });
+        claim("choosing a working directory with no logs folder, and then one holding a file named logs and no such"
+                        + " folder, shows each one's ending with no Open the logs folder",
+                () -> assertThat(List.<Object>of(withNoLogs.kind(), withNoLogs.openLogs(), withAFileOfThatName.kind(),
+                        withAFileOfThatName.openLogs())).containsExactly(ENDED, false, UNFINISHED, false));
+        claim("choosing the first again offers Open the logs folder again",
+                () -> assertThat(withLogsAgain.openLogs()).as("whether Open the logs folder is offered").isTrue());
+        claim("its logs folder removed while the panel shows, a press hands nothing more to the system and says on the"
+                        + " window's line that the folder could not be opened, naming it, as it is not there",
+                () -> {
+                    assertThat(handedOnceGone).as("the addresses handed to the system").containsExactly(theLogsFolder);
+                    assertThat(saidOnceGone).isEqualTo(COULD_NOT_BE_OPENED + logs + IS_NOT_THERE);
+                });
+        claim("the folder there again but the hand-off to the system refused, a press says that the folder could not be"
+                        + " opened, and the refusal's message",
+                () -> assertThat(saidOnARefusal).isEqualTo(COULD_NOT_BE_OPENED + A_HAND_OFF_REFUSAL));
+        claim("and, where the refusal carries no message, the name of its kind, neither refused press having handed"
+                        + " anything to the system",
+                () -> {
+                    assertThat(saidOnARefusalWithNoMessage)
+                            .isEqualTo(COULD_NOT_BE_OPENED + UnsupportedOperationException.class.getSimpleName());
+                    assertThat(handedInTheEnd).as("the addresses handed to the system").containsExactly(theLogsFolder);
+                });
     }
 
     @Test
@@ -1021,7 +1147,7 @@ class TheEndingPanelTest {
 
     /** What the panel shows: whether it shows at all, each text part's words, and whether each button is offered. */
     record Shown(boolean shown, String when, String kind, String line, String faults, String facts,
-            boolean openProfile, boolean openReport, boolean copy) {
+            boolean openProfile, boolean openReport, boolean openLogs) {
     }
 
     private static Shown seen(Parent root) {
@@ -1030,7 +1156,17 @@ class TheEndingPanelTest {
             return new Shown(false, "", "", "", "", "", false, false, false);
         }
         return new Shown(true, textOf(root, WHEN), textOf(root, KIND), textOf(root, LINE), textOf(root, FAULTS),
-                textOf(root, FACTS), offered(root, OPEN_PROFILE), offered(root, OPEN_REPORT), offered(root, COPY));
+                textOf(root, FACTS), offered(root, OPEN_PROFILE), offered(root, OPEN_REPORT), offered(root, OPEN_LOGS));
+    }
+
+    /** Presses Open the logs folder, as the operator does; the test fails where the window draws no such button. */
+    private static void openTheLogsFolder(Parent root) {
+        WindowForTests.node(root, OPEN_LOGS, Button.class).fire();
+    }
+
+    /** What the window's line, the one the last action said, says. */
+    private static String said(Parent root) {
+        return WindowForTests.node(root, OUTCOME, TextInputControl.class).getText();
     }
 
     /** The words of the part {@code id}; empty where it is not there or not shown. */
@@ -1080,13 +1216,37 @@ class TheEndingPanelTest {
         }
         List<Tab> tabs = pane.getTabs();
         return new Placed(aboveTheLegs, tabs.stream().map(tab -> tab.getId() + " " + tab.getText()).toList(),
-                !tabs.isEmpty() && tabs.getFirst().getContent() == WindowForTests.node(root, "output", TextArea.class),
+                !tabs.isEmpty() && holdsTheButtonAboveTheOutput(tabs.getFirst().getContent(),
+                        WindowForTests.node(root, "output", TextArea.class)),
                 tabs.size() > 1 && tabs.get(1).getContent() != null
                         && HeadlessToolkit.everyNodeUnder(tabs.get(1).getContent()).stream()
                                 .anyMatch(node -> ENDING_PANEL.equals(node.getId())),
                 tabs.stream().anyMatch(tab -> tab.isClosable() && pane.getTabClosingPolicy()
                         != TabPane.TabClosingPolicy.UNAVAILABLE),
                 Optional.ofNullable(pane.getSelectionModel().getSelectedItem()).map(Tab::getId).orElse(""));
+    }
+
+    /**
+     * Whether the Output tab's {@code content} is {@code output-pane} holding, in order, {@code output-actions}, which
+     * holds the button {@code open-output-file} named <i>Open the output file</i>, and {@code output} itself (ADR-456
+     * section 5). The caption stands on the button's wrapper, {@code open-output-file-captioned}, which takes the mouse
+     * while the button is disabled and so is never disabled with it (ADR-430 section 8): the window here shows no
+     * output file, so the button is disabled and its wrapper is not.
+     */
+    private static boolean holdsTheButtonAboveTheOutput(Node content, TextArea output) {
+        if (content == null || !OUTPUT_PANE.equals(content.getId()) || !(content instanceof Parent pane)) {
+            return false;
+        }
+        List<Node> children = pane.getChildrenUnmodifiable();
+        return children.size() == 2 && OUTPUT_ACTIONS.equals(children.getFirst().getId())
+                && children.get(1) == output
+                && HeadlessToolkit.everyNodeUnder(children.getFirst()).stream()
+                        .anyMatch(node -> node instanceof Button button && OPEN_OUTPUT_FILE.equals(button.getId())
+                                && OPEN_OUTPUT_FILE_TEXT.equals(button.getText())
+                                && button.getParent() != null
+                                && OPEN_OUTPUT_FILE_WRAPPER.equals(button.getParent().getId())
+                                && OPEN_OUTPUT_FILE_CAPTION.equals(WindowForTests.caption(button.getParent()))
+                                && button.isDisabled() && !button.getParent().isDisabled());
     }
 
     /**
@@ -1229,6 +1389,16 @@ class TheEndingPanelTest {
     private static void anEarlierRefusal(Path working) throws IOException {
         ReportFixtures.write(working, AN_EARLIER_PID, endedJob(FAILS, "refused", THE_REFUSALS_END, "[]",
                 List.of(A_REFUSAL), "[]", A_REFUSAL), THE_REFUSALS_END.minusSeconds(2), THE_REFUSALS_END, 1);
+    }
+
+    /**
+     * Writes an earlier invocation whose report never ended, last written at {@link #THE_UNFINISHEDS_LAST_WRITE}, its
+     * extraction running.
+     */
+    private static void anEarlierUnfinished(Path working) throws IOException {
+        ReportFixtures.write(working, AN_EARLIER_PID, "{\"ended\":false,\"steps\":"
+                + steps("census", "finished", "byte-level-reduction", "finished", "extraction", "running") + "}",
+                THE_UNFINISHEDS_LAST_WRITE.minusSeconds(600), THE_UNFINISHEDS_LAST_WRITE, 1);
     }
 
     /** Writes an earlier invocation that ended at a gate, exit code 0, after an hour, two minutes and three seconds. */

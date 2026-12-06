@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-454](0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md).** Of §1: `output-and-ending` is a pane of two tabs, *Output* and *Last invocation*, the second there only while the ending panel shows, and not ADR-417's split. Of §8 and its Consequences: the cockpit holds one tabs pane, `output-and-ending`, and no other; the Report tab and the Inclusions tab stay gone. The rest of this record stands.
 
+> **Partly amended — see [ADR-457](0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md).** Of §8: Copy details goes with what it copied, and Open profile stays; the ending panel's *Open the logs folder* stands in its place. The rest of this record stands.
+
 > **Partly amended — see [ADR-458](0458-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md).** Of §8's *"Nothing of the three shows while an invocation runs"*: the gates, the next value and the files of the ending the panel showed as the invocation started stay with it while it runs, under the panel's heading. The rest of this record stands.
 
 - **Date**: 2026-11-20

@@ -6,6 +6,8 @@
 
 > **Partly amended — see [ADR-454](0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md).** Of §1: the panel no longer stands beneath the output behind a divider: `output-and-ending` is a pane of two tabs, `output-tab` *Output* holding `output` and `ending-tab` *Last invocation* holding the panel, the second there only while the panel shows and selected whenever it shows an ending anew. The rest of this record stands.
 
+> **Partly amended — see [ADR-457](0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md).** Of §1, §4 and §7: `ending-copy` is not drawn and nothing of the panel puts anything on the clipboard; in its place `ending-open-logs`, *Open the logs folder*, shown only where the working directory chosen holds a `logs` folder, hands that folder to the system through `Dialogs.handToTheSystem`, a failed open said in `outcome`. The rest of this record stands.
+
 > **Partly amended — see [ADR-458](0458-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md).** Of §2's *"Nothing shows while an invocation runs"*: from the moment the window starts a child, and while it or another process's hold of the working directory chosen lasts, the panel keeps the ending it showed, reading nothing again, under a heading, `ending-previous`, *Previous invocation, not the one running now*, its tab titled *Previous invocation*; it is cleared only where it showed none. The rest of this record stands.
 
 - **Date**: 2026-11-18
