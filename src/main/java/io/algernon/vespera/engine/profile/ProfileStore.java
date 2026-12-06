@@ -113,7 +113,8 @@ public class ProfileStore {
 
     /**
      * Writes one line at WARN, the first time this process loads the file, naming the retired keys that hold a value:
-     * a {@code value} neither null nor blank (ADR-392 section 4). A retired key unset passes silently.
+     * a {@code value} neither null nor blank (ADR-392 section 4), where a sequence or a mapping holds a value when it
+     * has at least one entry and is unset when empty (ADR-453). A retired key unset passes silently.
      */
     private void warnOfRetiredKeysHoldingAValue(String yaml) {
         List<String> holding = new ArrayList<>();
@@ -122,7 +123,7 @@ public class ProfileStore {
             for (String key : RETIRED_KEYS) {
                 JsonNode block = root.isObject() ? root.get(key) : null;
                 JsonNode value = block != null && block.isObject() ? block.get("value") : null;
-                if (value != null && !value.isNull() && !value.isMissingNode() && !value.asString().isBlank()) {
+                if (holdsAValue(value)) {
                     holding.add(key);
                 }
             }
@@ -136,6 +137,20 @@ public class ProfileStore {
         LOG.warn("{} holds {}, which Vespera no longer reads, since every copy of a document in another language is"
                         + " now kept: {} ignored, and left out the next time Vespera writes the profile",
                 file, String.join(" and ", holding), both ? "they are" : "it is");
+    }
+
+    /**
+     * Whether one retired key's {@code value} holds a value (ADR-453 section 1): a container, with at least one entry;
+     * a scalar, neither null nor blank. Judged on the node's shape alone, so no shape fails.
+     */
+    private static boolean holdsAValue(JsonNode value) {
+        if (value == null || value.isNull() || value.isMissingNode()) {
+            return false;
+        }
+        if (value.isContainer()) {
+            return !value.isEmpty();
+        }
+        return !value.asString().isBlank();
     }
 
     /** Writes the profile out whole, creating the working directory if it is not there yet. */
