@@ -141,7 +141,15 @@ public final class Child {
             return Optional.empty();
         }
         reader.join(Math.max(1, Duration.ofNanos(deadline - System.nanoTime()).toMillis()));
-        if (reader.isAlive()) {
+        return endingNow();
+    }
+
+    /**
+     * The ending without any wait (ADR-456 §6): empty while the process is alive or its reading thread has not read
+     * the output to the end, otherwise the ending as {@link #waitForEnding} gives it.
+     */
+    public Optional<Ending> endingNow() {
+        if (process.isAlive() || reader.isAlive()) {
             return Optional.empty();
         }
         int exitCode = process.exitValue();
