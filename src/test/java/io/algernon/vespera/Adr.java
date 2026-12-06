@@ -3399,6 +3399,13 @@ public final class Adr {
             + "0450-a-steps-bar-follows-its-main-counter-and-a-chart-with-no-point-shows-its-words-alone.md";
 
     /**
+     * ADR-451: a part of the Architecture window lit at a gate pulses on the timeline a running part's does, half as
+     * deep (amends ADR-442 section 6).
+     */
+    public static final String A_PART_STOPPED_AT_A_GATE_PULSES = FILE
+            + "0451-a-part-stopped-at-a-gate-pulses-as-it-waits-for-the-operator.md";
+
+    /**
      * ADR-452 -- Shut down Docker is disabled while its own shut-down runs and while the last check found the Docker
      * daemon KO (amends ADR-390 section 5 and ADR-430 section 5).
      */

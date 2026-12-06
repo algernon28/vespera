@@ -122,7 +122,7 @@ public class ProfileStore {
             for (String key : RETIRED_KEYS) {
                 JsonNode block = root.isObject() ? root.get(key) : null;
                 JsonNode value = block != null && block.isObject() ? block.get("value") : null;
-                if (value != null && !value.isNull() && !value.isMissingNode() && !value.asText().isBlank()) {
+                if (value != null && !value.isNull() && !value.isMissingNode() && !value.asString().isBlank()) {
                     holding.add(key);
                 }
             }
