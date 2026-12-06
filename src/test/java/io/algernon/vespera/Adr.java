@@ -3446,12 +3446,12 @@ public final class Adr {
             + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
 
     /**
-     * ADR-458 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
+     * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
      * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
      * ADR-432 section 8).
      */
     public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
-            + "0458-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
+            + "0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
 
     private Adr() {
     }

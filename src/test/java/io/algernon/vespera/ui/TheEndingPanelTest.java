@@ -65,7 +65,7 @@ import org.junit.jupiter.api.io.TempDir;
  * it ends and an earlier one dated, read as the window opens and as another working directory is chosen, and nothing
  * where the working directory never had an invocation or where its report is not that JSON (§2); while an invocation
  * runs, the window's own or another process's, the ending it showed before, kept as drawn and read nowhere again, under
- * a heading, its tab titled Previous invocation and the output's selected (ADR-458); what it says of each ending, from the
+ * a heading, its tab titled Previous invocation and the output's selected (ADR-460); what it says of each ending, from the
  * invocation report, the exit code and, where the child wrote no report of its own, its last line of output (§3), and,
  * since ADR-432 §8, the gates, the next value and the files of the ending's report, with no Open report (§4); its
  * colours, at AA in both themes, and its texts, every one selectable (§5); the grip that sizes the sidebar, the
@@ -141,7 +141,7 @@ class TheEndingPanelTest {
     private static final String PREVIOUS = "ending-previous";
     private static final String REPORT_STATUS = "report-status";
 
-    // ---- the tabs' titles, and the heading above an ending kept while an invocation runs (ADR-458 §4)
+    // ---- the tabs' titles, and the heading above an ending kept while an invocation runs (ADR-460 §4)
 
     private static final String OUTPUT = "Output";
     private static final String LAST_INVOCATION = "Last invocation";
@@ -415,7 +415,7 @@ class TheEndingPanelTest {
     @Test
     @Story("The window says why the last invocation ended")
     @DisplayName("While the window's child runs, the panel keeps the earlier ending as it was under a heading saying it is the previous invocation's, and the operator's Stop is shown as stopped by you at the step it ran, in the accent colour")
-    @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void theOperatorsStopIsShownAsStoppedByYouAtItsStepAndThePreviousEndingShowsWhileTheChildRuns(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -492,7 +492,7 @@ class TheEndingPanelTest {
     @Story("The window says why the last invocation ended")
     @DisplayName("As the window's child starts the output's tab is selected and the ending's stays beside it titled Previous invocation, the operator may select either while it runs, and the ending's is selected again, titled Last invocation, as it ends")
     @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
-    @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void theOutputsTabIsSelectedAsAnInvocationStartsAndTheEndingsAgainAsItEnds(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -547,7 +547,7 @@ class TheEndingPanelTest {
     @Test
     @Story("The window says why the last invocation ended")
     @DisplayName("While another process holds the working directory chosen, the panel keeps the earlier ending under its heading with the output's tab selected; another working directory chosen shows its own; and as the hold ends the panel shows how that invocation ended")
-    @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void aHoldOfAnotherProcessKeepsThePreviousEndingUnderItsHeadingAndAnotherFolderChosenDropsIt(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -642,7 +642,7 @@ class TheEndingPanelTest {
     @Test
     @Story("The window says why the last invocation ended")
     @DisplayName("Where the panel showed nothing as the window's child started, only the output's tab stands while it runs, and as it ends its own ending shows, selected, with no heading")
-    @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void anInvocationStartedWhereNothingWasShownHasNoEndingsTabUntilItEndsAndThenItsOwn(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -831,7 +831,7 @@ class TheEndingPanelTest {
     @DisplayName("Once an invocation has ended, the panel also shows its report's gates with the value each wants, its next value and the files it wrote, and they stay with that ending while a child runs")
     @Issue("914")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
-    @Link(name = "ADR-458", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
+    @Link(name = "ADR-460", url = Adr.THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS, type = "adr")
     void onceItEndedThePanelShowsTheReportsGatesNextValueAndFilesAndTheyStayWhileAChildRuns(@TempDir Path folder)
             throws Exception {
         Path atAGate = Files.createDirectories(folder.resolve("at-a-gate"));

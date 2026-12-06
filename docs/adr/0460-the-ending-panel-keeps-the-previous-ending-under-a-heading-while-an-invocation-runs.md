@@ -1,4 +1,4 @@
-# ADR-458 — The ending panel keeps the previous ending under a heading while an invocation runs
+# ADR-460 — The ending panel keeps the previous ending under a heading while an invocation runs
 
 - **Date**: 2026-12-06
 - **Status**: accepted on 2026-12-06.
@@ -14,7 +14,7 @@
 
 **What the window holds of that ending.** The panel draws an ending from one reading: the window's own child's `Ending` with the report it wrote, or the `report.json` at the top of the working directory chosen (ADR-417 §2). Once an invocation holding the working-directory lock starts, it rewrites `report.json` as it goes (ADR-362 §3): the earlier invocation's ending is no longer in the file. Nothing else in the working directory holds it in a form the panel reads, the copies under `logs/` being named by an invocation id the window does not keep.
 
-**Who can start or hold one.** The window starts one child at a time, on the row chosen, and the list cannot be changed while it runs (ADR-393 §4). Another process's hold of the working directory chosen is seen from its holder line (ADR-362 §8, ADR-404 §5); while it lasts Run, Record my answers and Publish are off, and the list can still be changed. With no row chosen, nothing starts and no holder line is read (ADR-436 §3, §4).
+**Who can start or hold one.** The window starts one child at a time, on the row chosen, and the list cannot be changed while it runs (ADR-393 §4). Another process's hold of the working directory chosen is seen from its holder line (ADR-362 §8, ADR-404 §5); while it lasts Run, Save my labels, Auto Label and Publish are off, and the list can still be changed. With no row chosen, nothing starts and no holder line is read (ADR-436 §3, §4).
 
 ## Decision
 
@@ -96,7 +96,7 @@ The panel saying no working directory is chosen (ADR-436 §4) is never kept: wit
 | `ui.TheEndingPanelTest.aHoldOfAnotherProcessKeepsThePreviousEndingUnderItsHeadingAndAnotherFolderChosenDropsIt` | §2, §5, §7: another process seen holding the working directory chosen, its running report written, the panel keeps the earlier ending under the heading, its tab titled *Previous invocation*, the output's selected; another working directory chosen, held by nobody, shows its own ending, selected, with no heading; the held one chosen back shows no ending's tab; the hold ended, its report having ended, the panel shows that ending, dated, with no heading, its tab titled *Last invocation* and selected |
 | `ui.TheEndingPanelTest.anInvocationStartedWhereNothingWasShownHasNoEndingsTabUntilItEndsAndThenItsOwn` | §3: a working directory never used, the window's child started, *Output* stands alone, selected; stopped, its own ending shows, its tab titled *Last invocation* and selected, with no heading |
 
-`ui.TheEndingPanelTest.theOperatorsStopIsShownAsStoppedByYouAtItsStepAndNothingShowsWhileTheChildRuns` and `ui.TheEndingPanelTest.onceItEndedThePanelShowsTheReportsGatesNextValueAndFilesAndAChildStartingTakesThemAway` are renamed as above, ADR-417's and ADR-432's Tests sections saying so in place.
+`ui.TheEndingPanelTest.theOperatorsStopIsShownAsStoppedByYouAtItsStepAndNothingShowsWhileTheChildRuns` and `ui.TheEndingPanelTest.onceItEndedThePanelShowsTheReportsGatesNextValueAndFilesAndAChildStartingTakesThemAway` are renamed as above, ADR-417's, ADR-432's and ADR-457's Tests sections saying so in place.
 
 ## What the implementation owes
 
