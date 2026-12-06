@@ -52,6 +52,9 @@ class StartDockerAndShutDownDockerShowWhatTheyDoInTheOutputPanelTest {
     /** Everything on this machine down, so that Start Docker is on. */
     private static final DockerCheck NOTHING_ANSWERS = RecordingDockerControl.everyRow(KO, KO, KO, NOT_ASKED, NOT_ASKED);
 
+    /** The daemon answering and neither container: Start Docker on, and Shut down Docker on too (ADR-452 §1). */
+    private static final DockerCheck CONTAINERS_DOWN = RecordingDockerControl.everyRow(OK, KO, KO, NOT_ASKED, NOT_ASKED);
+
     /** What a start tells while it starts the engine on Linux, as the starter logs it. */
     private static final List<String> THE_STARTS_LINES = List.of(
             "Starting the Docker engine: systemctl --no-ask-password start docker",
@@ -184,7 +187,7 @@ class StartDockerAndShutDownDockerShowWhatTheyDoInTheOutputPanelTest {
         CountDownLatch released = new CountDownLatch(1);
         RecordingDockerControl docker = new RecordingDockerControl(
                 new DockerControl.Said(true, ""), new DockerControl.Said(true, SHUT_DOWN_DONE))
-                .checkAnswering(NOTHING_ANSWERS).holdingShutDownsUntil(released)
+                .checkAnswering(CONTAINERS_DOWN).holdingShutDownsUntil(released)
                 .tellingOnEachShutDown(THE_SHUT_DOWNS_LINES);
         ControlPanelState state = aState(docker);
         String before;
@@ -237,7 +240,7 @@ class StartDockerAndShutDownDockerShowWhatTheyDoInTheOutputPanelTest {
         CountDownLatch startReleased = new CountDownLatch(1);
         RecordingDockerControl docker = new RecordingDockerControl(
                 new DockerControl.Said(false, START_REFUSED), new DockerControl.Said(true, SHUT_DOWN_DONE))
-                .checkAnswering(NOTHING_ANSWERS).holdingStartsUntil(startReleased)
+                .checkAnswering(CONTAINERS_DOWN).holdingStartsUntil(startReleased)
                 .tellingOnEachStart(THE_STARTS_LINES).tellingOnEachShutDown(THE_SHUT_DOWNS_LINES);
         ControlPanelState state = aState(docker);
         String whileTheStartRuns;

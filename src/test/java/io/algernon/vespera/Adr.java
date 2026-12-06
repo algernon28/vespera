@@ -3405,6 +3405,13 @@ public final class Adr {
     public static final String A_PART_STOPPED_AT_A_GATE_PULSES = FILE
             + "0451-a-part-stopped-at-a-gate-pulses-as-it-waits-for-the-operator.md";
 
+    /**
+     * ADR-452 -- Shut down Docker is disabled while its own shut-down runs and while the last check found the Docker
+     * daemon KO (amends ADR-390 section 5 and ADR-430 section 5).
+     */
+    public static final String SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN = FILE
+            + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
+
     private Adr() {
     }
 }
