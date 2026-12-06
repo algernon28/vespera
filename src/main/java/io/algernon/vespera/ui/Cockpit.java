@@ -122,10 +122,9 @@ final class Cockpit {
     private final TextArea output = new TextArea();
     private final OutputPanel outputPanel = new OutputPanel(output);
     /** The output's side of the column: the output above, the ending panel beneath it where it has one (ADR-417 §1, ADR-432 §1). */
-    private final SplitPane outputAndEnding = new SplitPane(output);
+    // PROTOTYPE: the layout of the output and the ending panel, switched live (OutputLayoutPrototype)
+    private final OutputLayoutPrototype outputAndEnding;
     private final EndingPanel endingPanel;
-    /** Where the divider above the ending panel stood when the panel was last taken away, as a fraction of the split. */
-    private double endingDivider = 0.7;
     /** The working directory this window's own child was last started on, and whether its ending is still the last of it. */
     private Path childFolder;
     private boolean childIsStillTheLast;
@@ -223,6 +222,7 @@ final class Cockpit {
         this.analysisReportsWindow = new AnalysisReportsWindow(root, dialogs, folders, this::say);
         this.endingPanel = new EndingPanel(this::openTheProfileWindow, dialogs::handToTheSystem,
                 this::browseForTheWorkingDirectory);
+        this.outputAndEnding = new OutputLayoutPrototype(output, endingPanel.node());
         this.preflight = new PreflightPane(state, folders, property -> fields.get(property).text(), () -> cardKept);
         this.codeSets = new CodeSetsPane(state, dialogs, folders, this::foldersToKeepApart, this::loadFiles);
         this.topics = new TopicsPane(state, folders, this::loadFiles);
@@ -243,7 +243,7 @@ final class Cockpit {
                 () -> ArchitectureWindow.gpuInUse(lastCheck, fieldValues().doclingImage(), state.sources()));
         root.setLeft(sidebarPane());
         // the download panel floats over the content at its top right and moves nothing beneath it (ADR-430 §7)
-        StackPane over = new StackPane(mainPane(), downloads.node());
+        StackPane over = new StackPane(mainPane(), downloads.node(), outputAndEnding.switcher());
         over.setPickOnBounds(false);
         root.setCenter(over);
         readNext();
@@ -310,16 +310,13 @@ final class Cockpit {
 
         output.setId("output");
         output.getStyleClass().add("output");
-        outputAndEnding.setId("output-and-ending");
-        outputAndEnding.setOrientation(Orientation.VERTICAL);
-        outputAndEnding.getStyleClass().add("output-and-ending");
         // the output and its ending panel above, the legs below, behind one divider the operator drags (ADR-432 §1)
         ScrollPane legsArea = new ScrollPane(steps);
         legsArea.setId("legs-area");
         legsArea.setFitToWidth(true);
         legsArea.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         legsArea.getStyleClass().add("legs-area");
-        SplitPane split = new SplitPane(outputAndEnding, legsArea);
+        SplitPane split = new SplitPane(outputAndEnding.area(), legsArea);
         split.setId("output-and-legs");
         split.setOrientation(Orientation.VERTICAL);
         split.getStyleClass().add("output-and-legs");
@@ -2078,10 +2075,7 @@ final class Cockpit {
                 endingReadOf = null;
                 endingReadFor = NONE_IS_CHOSEN_READ;
                 endingPanel.showsThatNoneIsChosen();
-                if (!outputAndEnding.getItems().contains(endingPanel.node())) {
-                    outputAndEnding.getItems().add(endingPanel.node());
-                    outputAndEnding.setDividerPositions(endingDivider);
-                }
+                outputAndEnding.showEnding();
             }
             return;
         }
@@ -2124,10 +2118,7 @@ final class Cockpit {
             return;
         }
         endingPanel.shows(said.get());
-        if (!outputAndEnding.getItems().contains(endingPanel.node())) {
-            outputAndEnding.getItems().add(endingPanel.node());
-            outputAndEnding.setDividerPositions(endingDivider);
-        }
+        outputAndEnding.showEnding();
     }
 
     private void openTheProfileWindow() {
@@ -2135,10 +2126,7 @@ final class Cockpit {
     }
 
     private void takeTheEndingPanelAway() {
-        if (outputAndEnding.getItems().contains(endingPanel.node())) {
-            endingDivider = outputAndEnding.getDividerPositions()[0];
-            outputAndEnding.getItems().remove(endingPanel.node());
-        }
+        outputAndEnding.hideEnding();
     }
 
     /** The working directory's {@code report.json}, empty where it is not there, cannot be read, is not that JSON or is of a format not read. */
