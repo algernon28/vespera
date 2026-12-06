@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-395](0395-one-vespera-runs-on-a-machine-at-a-time-and-the-control-panels-own-child-is-let-through.md).** Of §2: a child left running by a forced end of the control panel holds `machine-child.lock`, so a control panel started again does not open while it runs, its line quoting that child's holder line, and no other invocation starts either. The rest of this record stands.
 
+> **Partly amended — see [ADR-456](0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md).** Of §3: `endWithTheControlPanel` marks the state ending and takes its child inside the state's monitor, and kills it and waits up to `END_BOUND` outside it; §1, no child started once the hook has run, stands. The rest of this record stands.
+
 - **Date**: 2026-10-21
 - **Status**: accepted on 2026-10-21.
 - **Settles**: the operator's ruling on [#629](https://github.com/algernon28/vespera/issues/629), the build of ADR-302's screens: the invocation the control panel started ends with the control panel, on every system.
