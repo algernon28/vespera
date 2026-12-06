@@ -227,7 +227,7 @@ final class Cockpit {
         this.reports = new ReportsPane(folders, this::openReport);
         this.analysisReportsWindow = new AnalysisReportsWindow(root, dialogs, folders, this::say);
         this.endingPanel = new EndingPanel(this::openTheProfileWindow, dialogs::handToTheSystem,
-                this::browseForTheWorkingDirectory);
+                this::browseForTheWorkingDirectory, this::say);
         this.endingTab = new Tab("Last invocation", endingPanel.node());
         this.preflight = new PreflightPane(state, folders, property -> fields.get(property).text(), () -> cardKept);
         this.codeSets = new CodeSetsPane(state, dialogs, folders, this::foldersToKeepApart, this::loadFiles);
@@ -2130,7 +2130,7 @@ final class Cockpit {
             takeTheEndingPanelAway();
             return;
         }
-        endingPanel.shows(said.get());
+        endingPanel.shows(said.get(), folder.get());
         showTheEndingsTab();
     }
 

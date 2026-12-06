@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * The window's {@link Dialogs} as a test answers them (ADR-342 §6): no native dialog opens and nothing is handed to the
  * system. Each question the window asks is kept with its two answers' words and answered with {@link #answer}; each
- * address handed to the system is kept; no file is ever chosen, and a folder only where the test sets
+ * address handed to the system is kept, or the hand-off throws where the test sets {@link #handOffThrows}; no file is ever chosen, and a folder only where the test sets
  * {@link #folderChosen}.
  */
 final class AnsweringDialogs implements Dialogs {
@@ -112,8 +112,18 @@ final class AnsweringDialogs implements Dialogs {
         return Optional.empty();
     }
 
+    /**
+     * What the next hand-off to the system throws, as {@code HostServices} does where the hand-off itself cannot be made
+     * (ADR-457 §3); null, the default, for a hand-off that is kept in {@link #handed}.
+     */
+    volatile RuntimeException handOffThrows;
+
     @Override
     public void handToTheSystem(URI address) {
+        RuntimeException refusal = handOffThrows;
+        if (refusal != null) {
+            throw refusal;
+        }
         handed.add(address);
     }
 

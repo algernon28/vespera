@@ -3419,6 +3419,14 @@ public final class Adr {
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
+    /**
+     * ADR-457 -- the ending panel's Copy details goes, and Open the logs folder, shown only where the working directory
+     * chosen holds a logs folder, hands that folder to the system (amends ADR-417 sections 1, 4 and 7, ADR-432 section 8
+     * and ADR-436 section 4).
+     */
+    public static final String THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER = FILE
+            + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
+
     private Adr() {
     }
 }
