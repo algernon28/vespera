@@ -141,6 +141,26 @@ class TheRetiredKeysTest {
               provenance: the languages to keep
             """;
 
+    /** The floor holding infinity, a number to YAML that Jackson cannot read as one, and the languages one scalar (ADR-453 section 1). */
+    private static final String THE_FLOOR_INFINITY = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: .inf
+              provenance: no floor at all
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /** The floor holding a sequence of not-a-number, and the languages one scalar (ADR-453 sections 1 and 2). */
+    private static final String THE_FLOOR_A_SEQUENCE_OF_NOT_A_NUMBER = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: [.nan]
+              provenance: no floor yet
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
     /** A name one letter short of a retired key's, which is no key the profile has or had. */
     private static final String A_NAME_NO_PROFILE_HAS = THE_OTHER_ANSWER + """
             preferredLanguage:
@@ -291,6 +311,39 @@ class TheRetiredKeysTest {
 
         claim("the one line names the languages preferred alone, the floor's {} holding nothing to be ignored",
                 () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is .inf, a number to YAML that Jackson cannot read as one, holds a value, and the line names it beside the other")
+    void aNumberJacksonCannotReadIsNamedBesideTheOtherKey(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_INFINITY);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor holding .inf and the languages holding it, en are both named in the one line, in the"
+                        + " profile's order, the floor's value not keeping either from being named",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("949")
+    @DisplayName("A key an earlier version read whose value is the sequence [.nan] holds a value, and the line names it beside the other")
+    void aSequenceOfANumberJacksonCannotReadIsNamedBesideTheOtherKey(@TempDir Path workingDirectory)
+            throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_A_SEQUENCE_OF_NOT_A_NUMBER);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor holding [.nan] and the languages holding it, en are both named in the one line, in the"
+                        + " profile's order, the floor's entry not keeping either from being named",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
     }
 
     @Test

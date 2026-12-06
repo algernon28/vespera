@@ -29,6 +29,7 @@ A retired key holds a value, or is unset, by its `value` alone, whatever its pro
 | --- | --- |
 | absent, `null`, or a string that is empty or blank | unset, as ADR-392 §4 has it |
 | one scalar neither null nor blank: a string, a number, `true` or `false` | holds a value, as ADR-392 §4 has it |
+| a scalar YAML calls a number and Jackson cannot read as one, `.nan`, `.inf` or `-.inf`, alone or as an entry | a scalar neither null nor blank, so holds a value |
 | a sequence or a mapping with at least one entry, whatever the entries hold, `null` and blank ones included | holds a value |
 | an empty sequence, `[]`, or an empty mapping, `{}` | unset |
 
@@ -62,3 +63,5 @@ The two retired keys are judged one at a time, and **no shape of one key's `valu
 | `engine.profile.TheRetiredKeysTest.aKeyHoldingASequenceIsNamedBesideTheOtherHoldingAScalar` | §1, §2: the floor holding `"0.93"` and the languages a sequence written as a block: the one line names both, in ADR-392 §4's order |
 | `engine.profile.TheRetiredKeysTest.anEmptySequenceIsUnsetAndTheOtherKeyIsStillNamed` | §1, §2: the floor's `value` `[]` beside the languages holding `it, en`: the line names the languages preferred alone |
 | `engine.profile.TheRetiredKeysTest.anEmptyMappingIsUnsetAndTheOtherKeyIsStillNamed` | §1, §2: the floor's `value` `{}` beside the languages holding `it, en`: the line names the languages preferred alone |
+| `engine.profile.TheRetiredKeysTest.aNumberJacksonCannotReadIsNamedBesideTheOtherKey` | §1, §2: the floor's `value` `.inf` beside the languages holding `it, en`: the one line names both, in ADR-392 §4's order |
+| `engine.profile.TheRetiredKeysTest.aSequenceOfANumberJacksonCannotReadIsNamedBesideTheOtherKey` | §1, §2: the floor's `value` `[.nan]` beside the languages holding `it, en`: the one line names both, in ADR-392 §4's order |
