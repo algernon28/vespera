@@ -112,8 +112,9 @@ class TheFoldersSectionHoldsTheInclusionsTreeTest {
             outcome = window.awaiting(root -> WindowForTests.node(root, "inclusions-outcome", TextInputControl.class)
                     .getText(), text -> !text.isEmpty());
             inOrder = window.read(TheFoldersSectionHoldsTheInclusionsTreeTest::partsInTheOrderTheyStand);
+            // the output's own pane of two tabs is the one tabs pane the cockpit holds (ADR-454 §3)
             aPaneOfTabs = window.read(root -> HeadlessToolkit.everyNodeUnder(root).stream()
-                    .anyMatch(TabPane.class::isInstance));
+                    .anyMatch(node -> node instanceof TabPane && !"output-and-ending".equals(node.getId())));
         }
         String profile = Files.readString(working.resolve(ProfileEdit.FILE_NAME), UTF_8);
 

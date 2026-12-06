@@ -162,7 +162,7 @@ class TheProfileWindowTest {
 
     @Test
     @Story("The profile is edited in a window of its own")
-    @DisplayName("Profile is the first of the sidebar's twelve sections, the window holds no tab, and Open profile opens one window apart from the control panel's, brought back rather than opened again")
+    @DisplayName("Profile is the first of the sidebar's twelve sections, the window holds no tab but the output's and the ending's, and Open profile opens one window apart from the control panel's, brought back rather than opened again")
     @Link(name = "ADR-413", url = Adr.THE_LABEL_COMMANDS_ARE_A_LABELS_SECTION_OF_THE_SIDEBAR, type = "adr")
     @Link(name = "ADR-435", url = Adr.THE_PROFILE_MAY_LIST_THE_TOPICS_BY_NAME, type = "adr")
     @Link(name = "ADR-434", url = Adr.THE_PROFILES_OUTPUTS_CHOOSE_WHAT_IS_DRAWN_AND_RETRIEVAL_RECORDS_ARE_ONE_JSONL_FILE, type = "adr")
@@ -189,7 +189,7 @@ class TheProfileWindowTest {
                     .stream().filter(Button.class::isInstance).map(Button.class::cast)
                     .anyMatch(button -> "open-profile".equals(button.getId())
                             && "Open profile".equals(button.getText())));
-            tabs = window.read(WindowForTests::tabIds);
+            tabs = window.read(WindowForTests::tabIdsButTheOutputs);
             formInTheCockpit = window.read(root -> HeadlessToolkit.nodeWithId(root, "profile-form").isPresent());
             before = window.profileWindows().size();
             window.openProfile();
@@ -215,7 +215,8 @@ class TheProfileWindowTest {
                     assertThat(title).isEqualTo(PROFILE);
                     assertThat(holdsTheButton).isTrue();
                 });
-        claim("the control panel's window holds no tab and no part of the profile's form",
+        claim("the control panel's window holds no tab but the output's and the ending's, and no part of the profile's"
+                        + " form",
                 () -> {
                     assertThat(tabs).containsExactlyElementsOf(THE_TABS);
                     assertThat(formInTheCockpit).isFalse();

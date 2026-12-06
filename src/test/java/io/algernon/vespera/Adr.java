@@ -3420,6 +3420,13 @@ public final class Adr {
     public static final String A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY = FILE
             + "0453-a-retired-keys-sequence-or-mapping-holds-a-value-where-it-has-an-entry.md";
 
+    /**
+     * ADR-454 -- the output and the ending panel are two tabs of one pane, the ending's selected whenever it shows an
+     * ending anew (amends ADR-417 section 1 and ADR-432 sections 1 and 8).
+     */
+    public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
+            + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
+
     private Adr() {
     }
 }

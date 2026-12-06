@@ -40,6 +40,8 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
@@ -55,7 +57,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The ending panel (ADR-417): beneath the output panel, in its column and behind a divider of its own, it says how the
+ * The ending panel (ADR-417): the second tab of the output's pane since ADR-454, selected whenever it shows an ending
+ * anew, it says how the
  * last invocation of the working directory chosen ended and why (§1). It shows every ending, the window's own child's as
  * it ends and an earlier one dated, read as the window opens and as another working directory is chosen, and nothing
  * where the working directory never had an invocation, where its report is not that JSON, or while one runs (§2); what it says of each ending, from the
@@ -95,6 +98,8 @@ class TheEndingPanelTest {
     private static final String NEXT = "ending-next";
     private static final String FILES = "ending-files";
     private static final String OUTPUT_AND_ENDING = "output-and-ending";
+    private static final String OUTPUT_TAB = "output-tab";
+    private static final String ENDING_TAB = "ending-tab";
     private static final String OUTPUT_AND_LEGS = "output-and-legs";
     private static final String SIDEBAR_GRIP = "sidebar-grip";
 
@@ -397,6 +402,46 @@ class TheEndingPanelTest {
 
     @Test
     @Story("The window says why the last invocation ended")
+    @DisplayName("The output's tab is selected and the ending's taken away as the window's child starts, and the ending's comes back selected as it ends")
+    @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
+    void theOutputsTabIsSelectedAsAnInvocationStartsAndTheEndingsAgainAsItEnds(@TempDir Path folder)
+            throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        anEarlierRefusal(working);
+        ControlPanelState state = aStateOver(folder, SleepingJar.runtime());
+        state.hold(launchValues(folder, working));
+
+        Placed asOpened;
+        Placed outputChosen;
+        Placed whileItRuns;
+        Placed onceStopped;
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            window.awaiting(TheEndingPanelTest::seen, Shown::shown);
+            asOpened = window.read(TheEndingPanelTest::placed);
+            window.act(root -> selectTab(root, OUTPUT_TAB));
+            outputChosen = window.read(TheEndingPanelTest::placed);
+            assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
+            whileItRuns = window.awaiting(TheEndingPanelTest::placed, placed -> placed.tabs().size() == 1);
+            ReportFixtures.write(working, state.watchedChild().orElseThrow().pid(), "{\"ended\":false,\"steps\":"
+                    + steps("census", "finished", "extraction", "running") + "}");
+            state.stop();
+            onceStopped = window.awaiting(TheEndingPanelTest::placed, placed -> placed.tabs().size() == 2);
+        }
+
+        List<String> both = List.of(OUTPUT_TAB + " Output", ENDING_TAB + " Last invocation");
+        claim("as the window opens on an earlier ending, both tabs stand and the ending's is selected",
+                () -> assertThat(List.of(asOpened.tabs(), asOpened.selected())).containsExactly(both, ENDING_TAB));
+        claim("the operator selects the output's tab, and it is selected",
+                () -> assertThat(outputChosen.selected()).isEqualTo(OUTPUT_TAB));
+        claim("once the window's child is started, the ending's tab is gone and the output's alone stands, selected",
+                () -> assertThat(List.of(whileItRuns.tabs(), whileItRuns.selected()))
+                        .containsExactly(List.of(OUTPUT_TAB + " Output"), OUTPUT_TAB));
+        claim("once the operator stops it, the ending's tab is back, second, and selected",
+                () -> assertThat(List.of(onceStopped.tabs(), onceStopped.selected())).containsExactly(both, ENDING_TAB));
+    }
+
+    @Test
+    @Story("The window says why the last invocation ended")
     @DisplayName("A child that ended is shown with its closing line, the time it ended and how long it took, and Open profile where the line names the Profile window")
     void anEndedChildIsShownWithItsClosingLineWhenItEndedAndHowLongItTook(@TempDir Path folder) throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -429,8 +474,9 @@ class TheEndingPanelTest {
 
     @Test
     @Story("The window says why the last invocation ended")
-    @DisplayName("The panel lies beneath the output, behind a divider of its own, the two above the parts of the job, and the sidebar's width is dragged to size, down to a least")
+    @DisplayName("The output and the panel are two tabs of one pane above the parts of the job, the panel's selected as the window opens on an ending, and the sidebar's width is dragged to size, down to a least")
     @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
+    @Link(name = "ADR-454", url = Adr.THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE, type = "adr")
     void theEndingPanelLiesBeneathTheOutputAboveTheLegsAndTheSidebarIsDraggedToSize(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -450,9 +496,11 @@ class TheEndingPanelTest {
             widths.add(window.read(TheEndingPanelTest::sidebarWidth));
         }
 
-        claim("the output and its panel are the first item of the split above the legs, and a split of their own, up and"
-                        + " down, the output above and the panel beneath it",
-                () -> assertThat(placed).isEqualTo(new Placed(true, true, true, true)));
+        claim("the output and its panel are the first item of the split above the legs, a pane of two tabs that cannot be"
+                        + " closed, Output holding the output first and Last invocation holding the panel second, the"
+                        + " panel's selected",
+                () -> assertThat(placed).isEqualTo(new Placed(true, List.of(OUTPUT_TAB + " Output",
+                        ENDING_TAB + " Last invocation"), true, true, false, ENDING_TAB)));
         claim("dragging the sidebar's grip 80 px to the right widens the sidebar by 80 px",
                 () -> assertThat(widths.get(1)).as("the sidebar's width after the drag")
                         .isCloseTo(widths.get(0) + EIGHTY_PIXELS, within(ONE_PIXEL)));
@@ -793,11 +841,12 @@ class TheEndingPanelTest {
     // ---- where it lies
 
     /**
-     * Where the panel lies: whether {@code output-and-ending} is the first item of {@code output-and-legs}, above the
-     * legs; whether it is a split up and down; whether its first item is the output; and whether the panel lies in its
-     * second.
+     * Where the panel lies (ADR-454 §1): whether {@code output-and-ending} is the first item of {@code output-and-legs},
+     * above the legs; its tabs as {@code <id> <name>}, in order, where it is a tabs pane, none where it is not; whether
+     * the output lies in the first and the panel in the second; whether any tab can be closed; and the tab selected.
      */
-    record Placed(boolean aboveTheLegs, boolean outputSideSplitUpAndDown, boolean outputAbove, boolean endingPanelBeneath) {
+    record Placed(boolean aboveTheLegs, List<String> tabs, boolean outputInTheFirst, boolean panelInTheSecond,
+            boolean anyClosable, String selected) {
     }
 
     private static Placed placed(Parent root) {
@@ -806,13 +855,25 @@ class TheEndingPanelTest {
                 && legsSplit.getOrientation() == Orientation.VERTICAL && legsSplit.getItems().size() == 2
                 && OUTPUT_AND_ENDING.equals(legsSplit.getItems().getFirst().getId());
         Optional<Node> outputSide = HeadlessToolkit.nodeWithId(root, OUTPUT_AND_ENDING);
-        if (outputSide.isEmpty() || !(outputSide.get() instanceof SplitPane split) || split.getItems().size() != 2) {
-            return new Placed(aboveTheLegs, false, false, false);
+        if (outputSide.isEmpty() || !(outputSide.get() instanceof TabPane pane)) {
+            return new Placed(aboveTheLegs, List.of(), false, false, false, "");
         }
-        return new Placed(aboveTheLegs, split.getOrientation() == Orientation.VERTICAL,
-                split.getItems().getFirst() == WindowForTests.node(root, "output", TextArea.class),
-                HeadlessToolkit.everyNodeUnder(split.getItems().get(1)).stream()
-                        .anyMatch(node -> ENDING_PANEL.equals(node.getId())));
+        List<Tab> tabs = pane.getTabs();
+        return new Placed(aboveTheLegs, tabs.stream().map(tab -> tab.getId() + " " + tab.getText()).toList(),
+                !tabs.isEmpty() && tabs.getFirst().getContent() == WindowForTests.node(root, "output", TextArea.class),
+                tabs.size() > 1 && tabs.get(1).getContent() != null
+                        && HeadlessToolkit.everyNodeUnder(tabs.get(1).getContent()).stream()
+                                .anyMatch(node -> ENDING_PANEL.equals(node.getId())),
+                tabs.stream().anyMatch(tab -> tab.isClosable() && pane.getTabClosingPolicy()
+                        != TabPane.TabClosingPolicy.UNAVAILABLE),
+                Optional.ofNullable(pane.getSelectionModel().getSelectedItem()).map(Tab::getId).orElse(""));
+    }
+
+    /** The tab {@code id} of {@code output-and-ending} selected, as the operator selects one by its header. */
+    private static void selectTab(Parent root, String id) {
+        TabPane pane = WindowForTests.node(root, OUTPUT_AND_ENDING, TabPane.class);
+        pane.getSelectionModel().select(pane.getTabs().stream().filter(tab -> id.equals(tab.getId())).findFirst()
+                .orElseThrow(() -> new AssertionError("output-and-ending holds no tab " + id)));
     }
 
     /** The width of the sidebar's scroll, the one that holds its sections. */
