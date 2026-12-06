@@ -24,12 +24,13 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
- * The ending panel beneath the output (ADR-417): a small panel that scrolls, saying how the last invocation of the
+ * The ending panel of the Last invocation tab (ADR-417, ADR-454): a small panel that scrolls, saying how the last invocation of the
  * working directory chosen ended and why. It works out what it says from the window's own child's {@link Ending} and
  * the invocation report that child wrote, or from the report of an earlier invocation (§2, §3), and draws it as a
  * stripe, five selectable texts, the gates, the next value and the files of the ending's report where it holds them
- * (ADR-432 §8), and its buttons (§1, §4); the last opens the working directory's logs folder where it holds one, in
- * place of copying the texts (ADR-457). It words no advice: every line is the jar's, the output's, or one of the
+ * (ADR-432 §8), and its buttons (§1, §4): Open profile, Choose a folder… and Open the logs folder, which opens the
+ * working directory's logs folder where it holds one, in place of copying the texts (ADR-457). While an invocation
+ * runs it keeps the ending it showed under the heading {@code ending-previous} (ADR-460 §4). It words no advice: every line is the jar's, the output's, or one of the
  * fixed words here. Every colour is the stylesheet's; no node here sets one.
  */
 final class EndingPanel {
@@ -219,7 +220,7 @@ final class EndingPanel {
 
     // ---- what it draws (§1, §4, §5)
 
-    /** The heading of the panel while it keeps the previous ending (ADR-458 §4). */
+    /** The heading of the panel while it keeps the previous ending (ADR-460 §4). */
     static final String PREVIOUS_INVOCATION_HEADING = "Previous invocation, not the one running now";
 
     private final SelectableText.Wrapping previous = SelectableText.wrapping(PREVIOUS_INVOCATION_HEADING);
@@ -305,7 +306,7 @@ final class EndingPanel {
         offer(openLogs, Files.isDirectory(logs));
     }
 
-    /** Draws {@code said}, without the heading of ADR-458 §4: {@link #keepsThePrevious} puts it back. */
+    /** Draws {@code said}, without the heading of ADR-460 §4: {@link #keepsThePrevious} puts it back. */
     private void draw(Said said) {
         offer(previous, false);
         text(when, said.when());
@@ -338,7 +339,7 @@ final class EndingPanel {
         offer(openLogs, false);
     }
 
-    /** Puts the heading of ADR-458 §4 above what the panel shows: it keeps the previous ending while an invocation runs. */
+    /** Puts the heading of ADR-460 §4 above what the panel shows: it keeps the previous ending while an invocation runs. */
     void keepsThePrevious() {
         offer(previous, true);
     }

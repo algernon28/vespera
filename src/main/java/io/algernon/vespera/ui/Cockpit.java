@@ -143,9 +143,9 @@ final class Cockpit {
     private String endingReadFor;
     private Ending endingReadOf;
     private boolean endingCleared;
-    /** The working directory held or run in while the panel is not read again; null otherwise (ADR-458 §7). */
+    /** The working directory held or run in while the panel is not read again; null otherwise (ADR-460 §7). */
     private String endingClearedFor;
-    /** The working directory whose ending the panel shows, and so keeps while an invocation runs; null where none (ADR-458). */
+    /** The working directory whose ending the panel shows, and so keeps while an invocation runs; null where none (ADR-460). */
     private String keptEndingFor;
     private final Accordion sidebar = new Accordion();
     private final Map<String, TitledPane> sections = new LinkedHashMap<>();
@@ -2082,11 +2082,11 @@ final class Cockpit {
     }
 
     /**
-     * Shows the last ending of the working directory chosen beneath the output, and the report it is read from in the
-     * Report tab (ADR-417 §2): the window's own child's once it has ended, else the ending {@code report.json} records.
+     * Shows the last ending of the working directory chosen, in the Last invocation tab (ADR-417 §2, ADR-454): the
+     * window's own child's once it has ended, else the ending {@code report.json} records.
      * While an invocation runs, the window's own or another process's hold, the panel keeps the ending it showed under
      * a heading, its tab titled "Previous invocation" and the output's selected, and reads nothing again; where it
-     * showed none, or another working directory is chosen during a hold, its tab is not there (ADR-458 §1 to §7). It
+     * showed none, or where the working directory held is not the one whose ending it showed, its tab is not there (ADR-460 §1 to §7). It
      * reads again only where what it is read for changed: the window opening, another working directory chosen, a child
      * ended, or a hold gone.
      */
@@ -2133,7 +2133,7 @@ final class Cockpit {
             if (keptEndingFor != null && keptEndingFor.equals(clearedFor)) {
                 keepTheEndingPanel();
             } else {
-                // nothing shown for this working directory before it was held, or another was chosen (ADR-458 §3, §7)
+                // nothing shown for this working directory before it was held, or another was chosen (ADR-460 §3, §7)
                 keptEndingFor = null;
                 takeTheEndingPanelAway();
             }
@@ -2171,7 +2171,7 @@ final class Cockpit {
 
     /**
      * The panel keeps the ending it showed under its heading while an invocation runs or another process holds the
-     * working directory: the tab stays, titled "Previous invocation", and the output's is selected (ADR-458 §1, §2, §5).
+     * working directory: the tab stays, titled "Previous invocation", and the output's is selected (ADR-460 §1, §2, §5).
      */
     private void keepTheEndingPanel() {
         endingPanel.keepsThePrevious();
