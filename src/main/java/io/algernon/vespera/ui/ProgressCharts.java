@@ -486,7 +486,7 @@ final class ProgressCharts {
     private static StackPane sampleNode(double value, boolean whole) {
         StackPane node = new StackPane();
         node.setPickOnBounds(true);
-        Tooltip.install(node, new Tooltip(String.format(Locale.ROOT, whole ? "%,.0f" : "%,.2f", value)));
+        Tooltip.install(node, Captions.of(String.format(Locale.ROOT, whole ? "%,.0f" : "%,.2f", value)));
         return node;
     }
 }
