@@ -19,7 +19,7 @@ import javafx.scene.layout.VBox;
 /**
  * The sidebar's Code sets section: the folders of code outside the corpus root that {@code codeSetFolders} states, and
  * their Save into the working directory (ADR-344 §1, as ADR-377 §8 amends it). It opens with {@code codeSetFolders}'
- * title, whose tooltip holds the provenance the file states; it lists those folders alone, a folder under the corpus
+ * title, whose tooltip holds its short description and the provenance the file states (ADR-458 §4); it lists those folders alone, a folder under the corpus
  * root being refused, since stage 1 finds the sets under it by their build files and nothing names them (ADR-377 §8,
  * §9); and its Save writes {@code codeSetFolders} by ADR-377 §2 and nothing else, refused where the file changed the
  * value since the section was loaded (ADR-330 §5).
@@ -72,7 +72,7 @@ final class CodeSetsPane {
         });
         codeSetTitle.setId("code-set-title");
         codeSetTitle.getStyleClass().add("key-name");
-        codeSetTitle.setTooltip(Captions.of(ProfileKey.CODE_SET_FOLDERS.tooltip()));
+        codeSetTitle.setTooltip(Captions.of(ProfileKey.CODE_SET_FOLDERS.shortDescription()));
         Button save = new Button("Save");
         save.setId("code-sets-save");
         save.setOnAction(event -> saveCodeSets());
@@ -91,7 +91,7 @@ final class CodeSetsPane {
             outsideFolders.addAll(CodeSetFolderChecks.statedIn(codeFolders.value()));
         }
         loaded = Optional.ofNullable(codeFolders);
-        codeSetTitle.getTooltip().setText(ProfileRow.tooltipOf(ProfileKey.CODE_SET_FOLDERS, loaded));
+        codeSetTitle.getTooltip().setText(ProfileRow.captionOf(ProfileKey.CODE_SET_FOLDERS, loaded));
         draw();
     }
 
