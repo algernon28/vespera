@@ -1,5 +1,7 @@
 # ADR-450 — A step's bar follows its main counter, and a chart with no point shows its words alone
 
+> **Partly amended — see [ADR-455](0455-no-count-yet-is-said-only-by-a-chart-holding-no-point.md).** Of §2: a chart says *no count yet*, running, or *no count reported*, frozen, only where none of its lines holds a point; one whose kinds' lines hold points and whose `done` holds none says nothing over them. The rest of this record stands.
+
 - **Date**: 2026-12-03
 - **Status**: accepted on 2026-12-03.
 - **Release**: patch
