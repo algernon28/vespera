@@ -117,8 +117,9 @@ class TheInvocationsStatusLineTest {
                     each -> each.shown().contains("report-stale"));
             theTabsParts = window.read(root -> THE_REPORT_TABS_PARTS.stream()
                     .filter(id -> HeadlessToolkit.nodeWithId(root, id).isPresent()).toList());
+            // the output's own pane of two tabs is the one tabs pane the cockpit holds (ADR-454 §3)
             aPaneOfTabs = window.read(root -> HeadlessToolkit.everyNodeUnder(root).stream()
-                    .anyMatch(TabPane.class::isInstance));
+                    .anyMatch(node -> node instanceof TabPane && !"output-and-ending".equals(node.getId())));
             window.state.stop();
             onceItEnded = window.awaiting(TheInvocationsStatusLineTest::header,
                     each -> !each.shown().contains("report-status"));

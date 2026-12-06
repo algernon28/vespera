@@ -854,7 +854,9 @@ class EachStepHasAChartBeneathItsLegTest {
                         gone.add(id);
                     }
                 }
-                if (HeadlessToolkit.everyNodeUnder(root).stream().anyMatch(TabPane.class::isInstance)) {
+                // the output's own pane of two tabs is the one tabs pane the cockpit holds (ADR-454 §3)
+                if (HeadlessToolkit.everyNodeUnder(root).stream().anyMatch(node -> node instanceof TabPane
+                        && !"output-and-ending".equals(node.getId()))) {
                     gone.add("a pane of tabs");
                 }
                 if (!stepsInTheLegsArea) {

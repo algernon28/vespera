@@ -295,8 +295,9 @@ class EveryTextOfTheWindowCanBeCopiedTest {
             });
         }
 
-        claim("the window holds no tab, so no tab's title stands among its texts",
-                () -> assertThat(tabTitles).isEmpty());
+        claim("the window's tabs are the output's and the ending's alone (ADR-454 §1), whose titles are the tab pane's"
+                        + " own, a control's, and stand among no texts outside a control",
+                () -> assertThat(tabTitles).contains("output-tab").isSubsetOf("output-tab", "ending-tab"));
         claim("Run, Stop and Save my labels are buttons", () -> assertThat(buttons).containsOnly(Button.class));
         claim("the sidebar's section titles are the titled panes' own",
                 () -> assertThat(sections).containsExactly("Profile", "Preflight", "Folders", "Services",

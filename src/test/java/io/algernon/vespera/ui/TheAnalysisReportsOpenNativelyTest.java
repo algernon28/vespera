@@ -95,7 +95,7 @@ class TheAnalysisReportsOpenNativelyTest {
         try (WindowForTests window = WindowForTests.shown(aStateOver(folder, workingDirectory))) {
             window.act(root -> WindowForTests.pressReportLink(root, "reports-list", THE_REPORT));
             tabs = window.analysisReportTabIds();
-            theCockpitsTabs = window.read(WindowForTests::tabIds);
+            theCockpitsTabs = window.read(WindowForTests::tabIdsButTheOutputs);
             opened = window.readAnalysisReports(root -> WindowForTests.reportTab(root, THE_REPORT));
             tab = window.readAnalysisReports(root -> HeadlessToolkit.tabWithId(root, THE_TAB).orElseThrow().getText());
             tile = window.readAnalysisReports(root -> textOf(root, "headline-" + THE_REPORT + "-files"));
@@ -107,7 +107,7 @@ class TheAnalysisReportsOpenNativelyTest {
         }
 
         claim("the report's tab is the Reports window's one tab, by the new id, and the control panel's window holds no"
-                        + " tab",
+                        + " tab but the output's and the ending's",
                 () -> {
                     assertThat(tabs).containsExactly(THE_TAB);
                     assertThat(theCockpitsTabs).containsExactlyElementsOf(THE_FORM_TABS);
@@ -148,7 +148,7 @@ class TheAnalysisReportsOpenNativelyTest {
             cut = window.read(TheAnalysisReportsOpenNativelyTest::outcome);
             window.act(root -> WindowForTests.pressReportLink(root, "reports-list", WRITTEN));
             another = window.read(TheAnalysisReportsOpenNativelyTest::outcome);
-            tabs = window.read(WindowForTests::tabIds);
+            tabs = window.read(WindowForTests::tabIdsButTheOutputs);
             analysisReportsWindows = window.analysisReportsWindows().size();
         }
 
@@ -156,7 +156,7 @@ class TheAnalysisReportsOpenNativelyTest {
         claim("one of format " + NOT_ITS_FORMAT + ", the one after the format the window reads for it, is said to be"
                 + " of a format the window does not read", () -> assertThat(another)
                 .isEqualTo(WRITTEN + ".json is of format " + NOT_ITS_FORMAT + ", which this window does not read"));
-        claim("and neither opens a tab or a Reports window", () -> {
+        claim("and neither opens a tab, beside the output's and the ending's, or a Reports window", () -> {
             assertThat(tabs).containsExactlyElementsOf(THE_FORM_TABS);
             assertThat(analysisReportsWindows).isZero();
         });
