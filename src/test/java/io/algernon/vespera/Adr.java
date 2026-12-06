@@ -3419,6 +3419,13 @@ public final class Adr {
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
+    /**
+     * ADR-455 -- a chart says "no count yet" or "no count reported" only where none of its lines holds a point (amends
+     * ADR-450 section 2).
+     */
+    public static final String NO_COUNT_YET_IS_SAID_ONLY_BY_A_CHART_HOLDING_NO_POINT = FILE
+            + "0455-no-count-yet-is-said-only-by-a-chart-holding-no-point.md";
+
     private Adr() {
     }
 }
