@@ -388,6 +388,7 @@ class EachStepHasAChartBeneathItsLegTest {
     @Story("The window shows how each step has gone")
     @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
             type = "adr")
+    @Link(name = "ADR-455", url = Adr.NO_COUNT_YET_IS_SAID_ONLY_BY_A_CHART_HOLDING_NO_POINT, type = "adr")
     @DisplayName("A chart says its step has not started, finished in an earlier invocation or reported no count, and one holding no point shows its words and no axis")
     void aChartSaysNothingBeforeItsStepStartsAndSaysWhyItDrawsNoCount() throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -452,10 +453,10 @@ class EachStepHasAChartBeneathItsLegTest {
                     assertThat(noCount.lines()).allSatisfy(line -> assertThat(line.values()).isEmpty());
                     assertThat(noCount.plotShown()).as("whether its axes and grid show").isFalse();
                 });
-        claim("content redundancy's chart, run and reporting no count but a kind of verdict, says it reported no count"
-                        + " and draws its kind's line as its file holds it, with its axes",
+        claim("content redundancy's chart, run and reporting no count but a kind of verdict, says nothing over it (ADR-455"
+                        + " §2) and draws its kind's line as its file holds it, with its axes",
                 () -> {
-                    assertThat(noCountWithAKind.words()).isEqualTo(NO_COUNT);
+                    assertThat(noCountWithAKind.words()).isEmpty();
                     assertThat(noCountWithAKind.lines()).containsExactlyElementsOf(ONE_KIND_OF_ONE_SAMPLE);
                     assertThat(noCountWithAKind.plotShown()).as("whether its axes and grid show").isTrue();
                 });
@@ -604,32 +605,43 @@ class EachStepHasAChartBeneathItsLegTest {
     }
 
     /**
-     * ADR-450 §2: a step that runs and whose main counter has said no count yet says so, and says it reported none only
-     * once its chart is frozen.
+     * ADR-450 §2, as ADR-455 amends it: a step that runs and whose chart holds no point at all says it has no count yet;
+     * one whose main counter has not spoken but whose kinds' lines hold points says nothing over them.
      */
     @Test
     @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
             type = "adr")
+    @Link(name = "ADR-455", url = Adr.NO_COUNT_YET_IS_SAID_ONLY_BY_A_CHART_HOLDING_NO_POINT, type = "adr")
     @Story("The window shows how each step has gone")
-    @DisplayName("A running step's chart whose main counter has not spoken says it has no count yet, over its kinds' lines")
+    @DisplayName("A running step's chart holding no point says it has no count yet, and one whose kinds' lines hold points says nothing over them")
     void aRunningStepWithNoCountYetSaysSo() throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
         Files.writeString(working.resolve("chart-step-content-redundancy.json"),
                 aStepsFile("content-redundancy", null, ONE_KIND_OF_ONE_SAMPLE), UTF_8);
+        Files.writeString(working.resolve("chart-step-content-census.json"),
+                aStepsFile("content-census", null, NO_SAMPLE), UTF_8);
 
-        Drawn running;
+        Drawn withAKindsPoint;
+        Drawn withNoPoint;
         try (WindowForTests window = WindowForTests.shown(overThe(working))) {
             window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
             window.read(root -> null);
-            running = window.read(root -> drawn(root, "content-redundancy"));
+            withAKindsPoint = window.read(root -> drawn(root, "content-redundancy"));
+            withNoPoint = window.read(root -> drawn(root, "content-census"));
         }
 
-        claim("content redundancy's chart, not finished, its done holding no point and its kind one, says it has no count"
-                        + " yet and draws its kind's line with its axes",
+        claim("content redundancy's chart, not finished, its done holding no point and its kind one, says nothing and"
+                        + " draws its kind's line with its axes",
                 () -> {
-                    assertThat(running.words()).isEqualTo(NO_COUNT_YET);
-                    assertThat(running.lines()).containsExactlyElementsOf(ONE_KIND_OF_ONE_SAMPLE);
-                    assertThat(running.plotShown()).as("whether its axes and grid show").isTrue();
+                    assertThat(withAKindsPoint.words()).isEmpty();
+                    assertThat(withAKindsPoint.lines()).containsExactlyElementsOf(ONE_KIND_OF_ONE_SAMPLE);
+                    assertThat(withAKindsPoint.plotShown()).as("whether its axes and grid show").isTrue();
+                });
+        claim("the content census's chart, not finished, no line of it holding a point, says it has no count yet and shows"
+                        + " no axis",
+                () -> {
+                    assertThat(withNoPoint.words()).isEqualTo(NO_COUNT_YET);
+                    assertThat(withNoPoint.plotShown()).as("whether its axes and grid show").isFalse();
                 });
     }
 
