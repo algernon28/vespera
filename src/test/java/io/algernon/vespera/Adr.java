@@ -3437,6 +3437,14 @@ public final class Adr {
     public static final String THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD = FILE
             + "0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md";
 
+    /**
+     * ADR-457 -- the ending panel's Copy details goes, and Open the logs folder, shown only where the working directory
+     * chosen holds a logs folder, hands that folder to the system (amends ADR-417 sections 1, 4 and 7, ADR-432 section 8
+     * and ADR-436 section 4).
+     */
+    public static final String THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER = FILE
+            + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
+
     private Adr() {
     }
 }
