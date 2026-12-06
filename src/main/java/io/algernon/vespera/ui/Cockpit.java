@@ -1057,7 +1057,8 @@ final class Cockpit {
 
     /**
      * Enables Run, Auto Label and Start Docker from what the last check found and what runs (ADR-430 §5, §6), and words
-     * Run's caption with what holds it: the first in the order of ADR-430 §8's table.
+     * Run's caption with what holds it: the first in the order of ADR-430 §8's table. Shut down Docker is off while its
+     * shut-down runs and while the last check found the daemon KO (ADR-452 §1).
      */
     private void showEnablement() {
         boolean runs = runsNow;
@@ -1075,7 +1076,7 @@ final class Cockpit {
         label.setDisable(busy);
         publish.setDisable(busy);
         stop.setDisable(!runs);
-        shutDownDocker.setDisable(shuttingDown);
+        shutDownDocker.setDisable(shuttingDown || check != null && check.daemon() == DockerCheck.Mark.KO);
         startDocker.setDisable(dockerBusy || runs || startIsOff(check));
     }
 

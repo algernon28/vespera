@@ -149,8 +149,10 @@ class TheStartDockerButtonTest {
             WindowForTests.within(() -> !docker.downloads.isEmpty());
             enabled.put("while a download runs", window.awaiting(TheStartDockerButtonTest::startEnabled, on -> !on));
             window.act(root -> WindowForTests.node(root, "download-cancel", Button.class).fire());
-            docker.checkAnswering(RecordingDockerControl.everyRow(KO, OK, OK, OK, OK));
-            window.awaiting(TheStartDockerButtonTest::startEnabled, on -> on);
+            // the daemon OK and Docling KO: Start Docker on, and Shut down Docker too, which the daemon KO turns off (ADR-452 §1)
+            docker.checkAnswering(RecordingDockerControl.everyRow(OK, KO, OK, OK, OK));
+            window.awaiting(root -> startEnabled(root)
+                    && !WindowForTests.node(root, "shut-down-docker", Button.class).isDisabled(), on -> on);
 
             window.dialogs.answer = true;
             window.act(root -> WindowForTests.node(root, "shut-down-docker", Button.class).fire());

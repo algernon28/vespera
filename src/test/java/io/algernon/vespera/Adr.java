@@ -3406,6 +3406,13 @@ public final class Adr {
             + "0451-a-part-stopped-at-a-gate-pulses-as-it-waits-for-the-operator.md";
 
     /**
+     * ADR-452 -- Shut down Docker is disabled while its own shut-down runs and while the last check found the Docker
+     * daemon KO (amends ADR-390 section 5 and ADR-430 section 5).
+     */
+    public static final String SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN = FILE
+            + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
+
+    /**
      * ADR-453: a retired key's {@code value} that is a sequence or a mapping holds a value where it has an entry, an
      * empty one being unset, and no shape of one retired key's value keeps the other from being named (amends ADR-392
      * section 4).

@@ -13,8 +13,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -209,6 +212,74 @@ class TheShutDownDockerButtonTest {
     }
 
     @Test
+    @Link(name = "ADR-452", url = Adr.SHUT_DOWN_DOCKER_IS_OFF_WHILE_THE_CHECK_FINDS_THE_DOCKER_DAEMON_DOWN, type = "adr")
+    @Story("A button stops the containers and then the Docker engine")
+    @DisplayName("Shut down Docker is on before the first check, off while the check finds the daemon KO, on where the daemon is OK or not asked, and off while its shut-down runs")
+    void itIsOffWhileTheCheckFindsTheDaemonDownAndWhileItsShutDownRuns() throws Exception {
+        CountDownLatch firstCheck = new CountDownLatch(1);
+        CountDownLatch shutDownReleased = new CountDownLatch(1);
+        RecordingDockerControl docker = new RecordingDockerControl(STARTED, STARTED).checkAnswering(THE_DAEMON_DOWN)
+                .holdingChecksUntil(firstCheck).holdingShutDownsUntil(shutDownReleased);
+        ControlPanelState state = aState(SleepingJar.runtime(), docker);
+        Map<String, Boolean> enabled = new LinkedHashMap<>();
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            try {
+                WindowForTests.within(() -> !docker.checks.isEmpty());
+                enabled.put("before the first check has come back", window.read(TheShutDownDockerButtonTest::shutDownEnabled));
+            } finally {
+                firstCheck.countDown();
+            }
+            enabled.put("the daemon KO", onceTheDaemonReads(window, "KO"));
+            docker.checkAnswering(RecordingDockerControl.everyRow(DockerCheck.Mark.OK, DockerCheck.Mark.KO,
+                    DockerCheck.Mark.KO, DockerCheck.Mark.NOT_ASKED, DockerCheck.Mark.NOT_ASKED));
+            enabled.put("the daemon OK, Docling and Ollama KO", onceTheDaemonReads(window, "OK"));
+            docker.checkAnswering(RecordingDockerControl.bothElsewhere("http://gpu-box.lan:5001", DockerCheck.Mark.KO,
+                    "http://gpu-box.lan:11434", DockerCheck.Mark.KO, DockerCheck.Mark.NOT_ASKED,
+                    DockerCheck.Mark.NOT_ASKED));
+            enabled.put("the daemon not asked, both containers on another machine",
+                    onceTheDaemonReads(window, TheWindowChecksAndStartsNothingAsItOpensTest.DASH));
+            docker.checkAnswering(DOCKER_UP);
+            onceTheDaemonReads(window, "OK");
+            window.dialogs.answer = true;
+            try {
+                window.act(root -> WindowForTests.node(root, "shut-down-docker", Button.class).fire());
+                WindowForTests.within(() -> !docker.of("shut-down").isEmpty());
+                enabled.put("while its shut-down runs",
+                        window.awaiting(TheShutDownDockerButtonTest::shutDownEnabled, on -> !on));
+            } finally {
+                shutDownReleased.countDown();
+            }
+            enabled.put("once it has returned, the daemon OK",
+                    window.awaiting(TheShutDownDockerButtonTest::shutDownEnabled, on -> on));
+        }
+
+        claim("Shut down Docker is on before the first check has come back, off with the daemon KO, on with the daemon"
+                        + " OK though Docling and Ollama are KO, on with the daemon not asked, off while its shut-down"
+                        + " runs, and on again once it has returned with the daemon OK",
+                () -> assertThat(enabled).containsExactly(
+                        Map.entry("before the first check has come back", true),
+                        Map.entry("the daemon KO", false),
+                        Map.entry("the daemon OK, Docling and Ollama KO", true),
+                        Map.entry("the daemon not asked, both containers on another machine", true),
+                        Map.entry("while its shut-down runs", false),
+                        Map.entry("once it has returned, the daemon OK", true)));
+    }
+
+    /** Whether Shut down Docker is enabled, read once the daemon's row reads {@code mark}, so the check it follows is drawn. */
+    private static boolean onceTheDaemonReads(WindowForTests window, String mark) throws Exception {
+        Boolean read = window.awaiting(root -> mark.equals(WindowForTests.node(root, "check-docker-daemon-mark",
+                javafx.scene.control.Labeled.class).getText()) ? shutDownEnabled(root) : null, each -> each != null);
+        if (read == null) {
+            throw new AssertionError("the daemon's row never read " + mark);
+        }
+        return read;
+    }
+
+    private static boolean shutDownEnabled(Parent root) {
+        return !WindowForTests.node(root, "shut-down-docker", Button.class).isDisabled();
+    }
+
+    @Test
     @Link(name = "ADR-423", url = Adr.A_QUESTIONS_ANSWERS_ARE_COLOURED_AND_A_BUTTON_GROWS_UNDER_THE_POINTER,
             type = "adr")
     @Story("Closing the control panel stops the containers")
@@ -276,6 +347,10 @@ class TheShutDownDockerButtonTest {
 
     /** A check whose daemon is KO, the rest OK, so that Start Docker is enabled (ADR-430 §5). */
     private static final DockerCheck THE_DAEMON_DOWN = RecordingDockerControl.everyRow(DockerCheck.Mark.KO,
+            DockerCheck.Mark.OK, DockerCheck.Mark.OK, DockerCheck.Mark.OK, DockerCheck.Mark.OK);
+
+    /** A check whose every row is OK, so that Shut down Docker is enabled (ADR-452 §1). */
+    private static final DockerCheck DOCKER_UP = RecordingDockerControl.everyRow(DockerCheck.Mark.OK,
             DockerCheck.Mark.OK, DockerCheck.Mark.OK, DockerCheck.Mark.OK, DockerCheck.Mark.OK);
 
     /** Presses Start Docker once the first check has enabled it. */
