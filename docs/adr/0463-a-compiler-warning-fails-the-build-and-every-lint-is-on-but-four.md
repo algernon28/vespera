@@ -14,7 +14,7 @@
 
 **A warning failed nothing.** `maven-compiler-plugin` compiled with the parent's defaults (ADR-216 §2), so what the compiler warned of was printed among a build's lines, or summed up in a note, and the build went on. A warning was met only when someone happened to read those lines: four deprecated or unchecked calls in the test tree, and a deprecated call in `ProfileStore`, were each found that way, long after they were written, and changed on their own.
 
-**What was measured**, on the tree of commit 14d00f61, this record's branch with `main` at a4e4f8f4 merged into it: `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, once the `dangling-doc-comments` warnings in `pipeline` and the tests and the `restricted` warnings in `DisplayPresence` were answered, as *What `-Xlint:all` found besides* below has it. The counts are that tree's, and move with every test written since; the kinds are what §2 decides on.
+**What was measured**, on the tree of this record's change with `main` merged into it as of [ADR-462](0462-a-caption-opens-over-the-control-it-explains-enabled-or-disabled.md) ([#970](https://github.com/algernon28/vespera/issues/970)): `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, once the `dangling-doc-comments` warnings in `pipeline` and the tests and the `restricted` warnings in `DisplayPresence` were answered, as *What `-Xlint:all` found besides* below has it. The counts are that tree's, and move with every test written since; the kinds are what §2 decides on.
 
 | Lint | `src/main` | `src/test` | What it warns of |
 | --- | --- | --- | --- |
