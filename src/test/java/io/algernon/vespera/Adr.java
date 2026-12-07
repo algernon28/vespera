@@ -3500,6 +3500,16 @@ public final class Adr {
             + "0462-a-caption-opens-over-the-control-it-explains-enabled-or-disabled.md";
 
     /**
+     * ADR-463 -- a compiler warning in src/main or src/test fails the build: maven-compiler-plugin shows warnings,
+     * fails on any, and compiles with every lint on but serial, classfile, try and dangling-doc-comments, processing
+     * among those on, the last held off until the next change that already re-mints embedding removes
+     * RelevanceScoring's orphaned doc comment; a warning is answered at its site, and a single site is marked only
+     * where a recorded decision permits what it warns of (rests on ADR-046; read with ADR-216 sections 1, 2 and 7).
+     */
+    public static final String A_COMPILER_WARNING_FAILS_THE_BUILD = FILE
+            + "0463-a-compiler-warning-fails-the-build-and-every-lint-is-on-but-four.md";
+
+    /**
      * ADR-464 -- a retired key written flat, a scalar, a sequence or a mapping naming none of {@code value}, {@code
      * provenance} and {@code measurement} directly under its name, is judged as though it were its {@code value}, by
      * ADR-453 section 1's table, and named in ADR-392 section 4's line where it holds a value (amends ADR-392 section 4
