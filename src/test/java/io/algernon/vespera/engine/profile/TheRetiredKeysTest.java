@@ -29,7 +29,9 @@ import org.slf4j.LoggerFactory;
  * value, the first load of the file in this process says so in one line at WARN and no later load says it again; one
  * left unset says nothing; and the next save writes neither. Any other name the profile does not have still fails the
  * load (ADR-120). A value written by hand as a sequence or a mapping holds a value where it has an entry, an empty one
- * being unset, and no shape of one key's value keeps the other from being named (ADR-453).
+ * being unset, and no shape of one key's value keeps the other from being named (ADR-453). A retired key written flat,
+ * a scalar, a sequence or a mapping naming none of {@code value}, {@code provenance} and {@code measurement} directly
+ * under its name, is judged as though it were its {@code value} (ADR-464).
  *
  * <p>Each test writes its own file in its own folder, since the line is written once per file in a process. Every
  * claim but the last fails while the profile has a component for either key, or while a load refuses them.
@@ -39,6 +41,7 @@ import org.slf4j.LoggerFactory;
 @Issue("771")
 @Link(name = "ADR-392", url = Adr.VESPERA_FINDS_NO_TRANSLATION_SETS, type = "adr")
 @Link(name = "ADR-453", url = Adr.A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY, type = "adr")
+@Link(name = "ADR-464", url = Adr.A_RETIRED_KEY_WRITTEN_WITH_NO_VALUE_BENEATH_IT_IS_JUDGED_AS_ITS_VALUE, type = "adr")
 @Link(name = "ADR-120", url = Adr.A_PROFILE_VALUE_IS_TYPED_AND_UNREADABLE_IS_A_THIRD_STATE, type = "adr")
 class TheRetiredKeysTest {
 
@@ -156,6 +159,43 @@ class TheRetiredKeysTest {
             translationSimilarityFloor:
               value: [.nan]
               provenance: no floor yet
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /** The floor written flat as one number, nothing beneath it, and the languages held under a value (ADR-464 section 1). */
+    private static final String THE_FLOOR_WRITTEN_FLAT_AS_A_NUMBER = THE_OTHER_ANSWER + """
+            translationSimilarityFloor: 0.93
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /** The floor held under a value, and the languages written flat as a sequence of two (ADR-464 section 1). */
+    private static final String THE_LANGUAGES_WRITTEN_FLAT_AS_A_SEQUENCE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              value: "0.93"
+              provenance: read off the translations page
+            preferredLanguages: [it, en]
+            """;
+
+    /**
+     * The floor written flat as a mapping of one floor for each language, naming none of a key's three fields, and the
+     * languages held under a value (ADR-464 section 1).
+     */
+    private static final String THE_FLOOR_WRITTEN_FLAT_AS_A_MAPPING = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              it: "0.93"
+              en: "0.91"
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /** The floor written flat as an empty sequence, and the languages held under a value (ADR-464 section 1). */
+    private static final String THE_FLOOR_WRITTEN_FLAT_AS_AN_EMPTY_SEQUENCE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor: []
             preferredLanguages:
               value: it, en
               provenance: the languages to keep
@@ -344,6 +384,72 @@ class TheRetiredKeysTest {
                         + " profile's order, the floor's entry not keeping either from being named",
                 () -> assertThat(warned).containsExactly(theLineNaming(store,
                         SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read, written as one number with no value beneath it, holds a value, and the line names it beside the other")
+    void aRetiredKeyWrittenFlatAsAScalarIsNamedBesideTheOther(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_WRITTEN_FLAT_AS_A_NUMBER);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor written as 0.93 directly after its name and the languages holding it, en beneath a value are"
+                        + " both named in the one line, in the profile's order, the number not being dropped unsaid",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read, written as a sequence with no value beneath it, holds a value, and the line names it beside the other")
+    void aRetiredKeyWrittenFlatAsASequenceIsNamedBesideTheOther(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_LANGUAGES_WRITTEN_FLAT_AS_A_SEQUENCE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor holding 0.93 beneath a value and the languages written as [it, en] directly after their name"
+                        + " are both named in the one line, in the profile's order, the sequence not being dropped"
+                        + " unsaid",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read, written as a mapping with no value, provenance or measurement in it, holds a value, and the line names it beside the other")
+    void aRetiredKeyWrittenFlatAsAMappingIsNamedBesideTheOther(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_WRITTEN_FLAT_AS_A_MAPPING);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the floor written as a mapping of one floor for each language, naming no value beneath it, and the"
+                        + " languages holding it, en beneath a value are both named in the one line, in the profile's"
+                        + " order",
+                () -> assertThat(warned).containsExactly(theLineNaming(store,
+                        SIMILARITY_FLOOR + " and " + PREFERRED_LANGUAGES, "they are")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read, written as an empty sequence with no value beneath it, is unset, and the other holding a value is still named")
+    void aRetiredKeyWrittenFlatAsAnEmptySequenceIsUnsetAndTheOtherIsStillNamed(@TempDir Path workingDirectory)
+            throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_WRITTEN_FLAT_AS_AN_EMPTY_SEQUENCE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the one line names the languages preferred alone, the floor's [] written directly after its name"
+                        + " holding nothing to be ignored",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
     }
 
     @Test
