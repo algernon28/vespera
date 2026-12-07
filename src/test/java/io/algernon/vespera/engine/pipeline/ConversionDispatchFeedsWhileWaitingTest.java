@@ -30,6 +30,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -50,13 +51,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.batch.core.scope.StepScope;
 import org.springframework.batch.core.scope.context.ChunkContext;
+import org.springframework.batch.core.scope.context.StepSynchronizationManager;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.item.ItemStreamReader;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.test.context.ActiveProfiles;
@@ -83,6 +88,11 @@ import org.springframework.test.context.ActiveProfiles;
  * each end by {@link #UNTIL}, and it then lets every held call go, so that against a reader that reads nothing while
  * it waits a test fails instead of hanging; a held call answers by itself only after {@link #HELD_AT_MOST}, long
  * after, so that what the second thread notes is never what a call let go by itself brought about.
+ *
+ * <p>Every test hands the reader a {@link PendingConversions} of its own but one, which hands it the step-scoped proxy
+ * the step itself is built with, {@link ExtractionJobConfiguration}'s {@value #THE_SHIPPED_BEAN}, and binds a step to
+ * the test's thread as the step does to its own. A worker's thread has no step bound, which is what that test is
+ * about.
  */
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -175,6 +185,9 @@ class ConversionDispatchFeedsWhileWaitingTest {
 
     /** What it meets taking one nothing was dispatched for. */
     private static final String NOTHING_DISPATCHED = "nothing dispatched";
+
+    /** The step-scoped bean {@link ExtractionJobConfiguration} declares, which the step's reader and processor share. */
+    private static final String THE_SHIPPED_BEAN = "extractionPendingConversions";
 
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
 
@@ -548,6 +561,103 @@ class ConversionDispatchFeedsWhileWaitingTest {
                 () -> assertThat(readOnceItWasTaken.get()).isEqualTo(FOUR_CHUNKS));
     }
 
+    @Test
+    @Story("A slow conversion does not leave the other workers idle")
+    @DisplayName("Through the step-scoped pending conversions the step is built with, a held conversion let go while the step waits on it wakes the step with its answer, though the worker that converted it has no step bound to its thread")
+    @Link(name = "ADR-140", url = Adr.STAGE_2_CONVERTS_EIGHT_AT_A_TIME, type = "adr")
+    void anAnswerWakesTheStepThroughTheStepScopedPendingConversionsItIsBuiltWith(@TempDir Path root) throws Exception {
+        try (AnnotationConfigApplicationContext shipped = theShippedStepScope()) {
+            PendingConversions stepScoped = shipped.getBean(THE_SHIPPED_BEAN, PendingConversions.class);
+            Corpus corpus = corpusOf(root, THREE_CHUNKS, NONE, stepScoped);
+            converter.hold(corpus.file(FIRST));
+            Listing listing = new Listing(corpus.occurrences());
+            Thread step = Thread.currentThread();
+            AtomicBoolean seenWaiting = new AtomicBoolean();
+            AtomicBoolean settled = new AtomicBoolean();
+            AtomicBoolean answered = new AtomicBoolean();
+            Throwable stop;
+            boolean wokenInTime;
+            Beside beside = null;
+
+            StepSynchronizationManager.register(
+                    InvocationRecordFixture.aStepOfAFreshInvocation().getStepContext().getStepExecution());
+            try {
+                reader = readerOver(corpus, listing);
+                // Lets the held call go once the step waits on it, then ends a wait that no answer ended by UNTIL, so
+                // that a wake that never comes fails the test instead of hanging it.
+                beside = Beside.start(converter, () -> {
+                    seenWaiting.set(within(UNTIL, () -> listing.handedOut() >= THREE_CHUNKS && waitingOnAnAnswer(step)));
+                    converter.letGo(corpus.file(FIRST));
+                    if (!within(UNTIL, settled::get) && settled.compareAndSet(false, true)) {
+                        step.interrupt();
+                    }
+                });
+                aChunk(reader);
+                stop = catchThrowable(() -> answered.set(corpus.pending().take(corpus.occurrence(FIRST)).isPresent()));
+                wokenInTime = settled.compareAndSet(false, true);
+            } finally {
+                settled.set(true);
+                if (beside != null) {
+                    beside.joinThroughItsInterrupt();
+                }
+                if (reader != null) {
+                    reader.close();
+                    reader = null;
+                }
+                StepSynchronizationManager.close();
+            }
+            boolean taken = answered.get();
+            boolean beforeTheDeadline = wokenInTime;
+
+            claim(
+                    "the reader dispatched into, and the step took from, a step-scoped proxy of the pending conversions:"
+                            + " the shipped bean " + THE_SHIPPED_BEAN + ", as the step is built with it",
+                    () -> assertThat(AopUtils.isCglibProxy(stepScoped)).isTrue());
+            claim(
+                    "the step was waiting on the first occurrence's held answer, every one of the " + THREE_CHUNKS
+                            + " listed read, when that conversion was let go",
+                    () -> assertThat(seenWaiting.get()).isTrue());
+            claim(
+                    "once it was let go, taking it ended with its answer within " + UNTIL.toSeconds() + " s: the worker"
+                            + " that converted it woke the step through the instance behind the proxy, never through the"
+                            + " step scope, which has no step on a worker's thread",
+                    () -> {
+                        assertThat(stop).as("what taking the first occurrence threw").isNull();
+                        assertThat(beforeTheDeadline).as("woken before the second thread ended the wait").isTrue();
+                        assertThat(taken).as("the first occurrence's answer was taken").isTrue();
+                    });
+        }
+    }
+
+    /**
+     * {@link ExtractionJobConfiguration} as the application declares it, under Spring Batch's step scope, every bean
+     * left unbuilt until asked for, so that {@link #THE_SHIPPED_BEAN} is the one built and nothing the others need is.
+     */
+    private static AnnotationConfigApplicationContext theShippedStepScope() {
+        AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+        context.addBeanFactoryPostProcessor(factory -> Arrays.stream(factory.getBeanDefinitionNames())
+                .forEach(name -> factory.getBeanDefinition(name).setLazyInit(true)));
+        context.register(ExtractionJobConfiguration.class);
+        context.registerBean(StepScope.class);
+        context.refresh();
+        return context;
+    }
+
+    /**
+     * Whether {@code step} is inside {@link PendingConversions}' wait for an answer: its innermost frames are {@code
+     * Object}'s wait, and the first below them is {@link PendingConversions}', whose only such wait that is.
+     */
+    private static boolean waitingOnAnAnswer(Thread step) {
+        StackTraceElement[] frames = step.getStackTrace();
+        int below = 0;
+        while (below < frames.length && frames[below].getClassName().equals(Object.class.getName())) {
+            below++;
+        }
+        return below > 0
+                && below < frames.length
+                && frames[below].getClassName().equals(PendingConversions.class.getName());
+    }
+
     /** The reader as the step builds it, over the real ledger, the cued converter and {@code delegate}. */
     private ConversionDispatch readerOver(Corpus corpus, ItemStreamReader<OccurrenceId> delegate) {
         ConversionDispatch dispatch = new ConversionDispatch(
@@ -570,6 +680,11 @@ class ConversionDispatchFeedsWhileWaitingTest {
      * ConversionDispatchTest} builds one.
      */
     private Corpus corpusOf(Path root, int files, int ofItsOwnLength) throws Exception {
+        return corpusOf(root, files, ofItsOwnLength, new PendingConversions());
+    }
+
+    /** The same, its dispatched answers filed in {@code pending}. */
+    private Corpus corpusOf(Path root, int files, int ofItsOwnLength, PendingConversions pending) throws Exception {
         Files.createDirectories(root);
         List<OccurrencePath> paths = new ArrayList<>();
         List<Path> written = new ArrayList<>();
@@ -620,7 +735,7 @@ class ConversionDispatchFeedsWhileWaitingTest {
         List<OccurrenceId> occurrences = paths.stream()
                 .map(path -> ledger.occurrences().occurrenceId(walkId, path).orElseThrow())
                 .toList();
-        return new Corpus(ledger, stageRuns, new PendingConversions(), occurrences, written);
+        return new Corpus(ledger, stageRuns, pending, occurrences, written);
     }
 
     /**
@@ -784,6 +899,26 @@ class ConversionDispatchFeedsWhileWaitingTest {
         /** Waits for the work to end, and fails as it failed. */
         void join() throws InterruptedException {
             thread.join();
+            failIfTheWorkFailed();
+        }
+
+        /**
+         * Waits for the work to end, as {@link #join} does, through an interrupt the work itself sent this thread to end
+         * a wait no answer ended, and leaves no interrupt set once the work has ended.
+         */
+        void joinThroughItsInterrupt() {
+            while (thread.isAlive()) {
+                try {
+                    thread.join();
+                } catch (InterruptedException sentByTheWork) {
+                    // The work's own interrupt, which this join outlasts: the work ends soon after sending it.
+                }
+            }
+            Thread.interrupted();
+            failIfTheWorkFailed();
+        }
+
+        private void failIfTheWorkFailed() {
             Throwable thrown = failure.get();
             if (thrown != null) {
                 throw new AssertionError("the test's second thread failed", thrown);
