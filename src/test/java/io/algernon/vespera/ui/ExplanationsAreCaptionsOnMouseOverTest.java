@@ -49,25 +49,25 @@ class ExplanationsAreCaptionsOnMouseOverTest {
     private static final List<String> WRAPPED = List.of("run", "stop", "start-docker", "shut-down-docker", "label",
             "label-auto");
 
-    private static final String STOPS_CAPTION = "Stops the running invocation. Asks first.";
+    static final String STOPS_CAPTION = "Stops the running invocation. Asks first.";
 
-    private static final String START_DOCKERS_CAPTION = "Starts Docker and the containers on this machine and waits for"
+    static final String START_DOCKERS_CAPTION = "Starts Docker and the containers on this machine and waits for"
             + " them, then downloads a model Ollama lacks where vespera.models.pull is on. Off while they all show OK,"
             + " while Docker starts or shuts down or a model downloads, while an invocation runs, and where Docling"
             + " and Ollama are both on another machine.";
 
-    private static final String SHUT_DOWNS_CAPTION = "Stops the containers, then Docker and every other container it"
+    static final String SHUT_DOWNS_CAPTION = "Stops the containers, then Docker and every other container it"
             + " runs. Asks first.";
 
     /** Save my labels' words and Auto Label's, the label model's field blank, as ADR-413 §3 has them. */
-    private static final String SAVE_MY_LABELS_WORDS = "Reads relevance-labels.yaml in the working directory, where"
+    static final String SAVE_MY_LABELS_WORDS = "Reads relevance-labels.yaml in the working directory, where"
             + " each document's relevant is set to true or false, and saves those labels for the next Run. It reads no"
             + " document and sets no label itself.";
 
-    private static final String AUTO_LABEL_WORDS = "The local model reads the documents, sets their labels and the"
+    static final String AUTO_LABEL_WORDS = "The local model reads the documents, sets their labels and the"
             + " cut-off, and never replaces a label you set.";
 
-    private static final String THE_TREES_WORDS = "Untick a folder holding nothing you want. An unticked folder is never"
+    static final String THE_TREES_WORDS = "Untick a folder holding nothing you want. An unticked folder is never"
             + " read, and a change makes the next walk another, so every run after it is new.";
 
     private static final String THE_FOLDERS_NOT_RELEVANT_WORDS = "Folders not relevant are still read: the documents"

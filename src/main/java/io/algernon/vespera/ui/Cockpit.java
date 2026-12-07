@@ -923,7 +923,8 @@ final class Cockpit {
         wrapper.setAlignment(Pos.TOP_LEFT);
         wrapper.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         wrapper.setId(control.getId() + "-captioned");
-        Captions.on(wrapper, words);
+        // ADR-462 §1: the button carries the wrapper's tooltip itself, as it opens over an enabled control only there
+        Captions.onEveryControlUnder(wrapper, Captions.on(wrapper, words));
         return wrapper;
     }
 
@@ -1244,6 +1245,10 @@ final class Cockpit {
     }
 
     private Node fieldBox(LaunchField field, String name, boolean browse) {
+        return fieldBox(field, name, browse, new Node[0]);
+    }
+
+    private VBox fieldBox(LaunchField field, String name, boolean browse, Node... beneath) {
         SelectableText.Line heading = SelectableText.line(name);
         heading.getStyleClass().add("field-name");
         HBox line = row(field.input);
@@ -1256,9 +1261,10 @@ final class Cockpit {
             line.getChildren().add(button);
         }
         VBox box = tight(heading, line, field.status, field.startingLine);
+        box.getChildren().addAll(beneath);
         box.setId("field-" + field.property);
         // the field's one-line hint is its box's caption, no line beneath it (ADR-430 §8)
-        Captions.on(box, LaunchValues.hintOf(field.property));
+        Captions.onEveryControlUnder(box, Captions.on(box, LaunchValues.hintOf(field.property)));
         box.getStyleClass().add("field");
         return box;
     }
@@ -1359,7 +1365,7 @@ final class Cockpit {
         VBox box = tight(heading, working.input, workingDirectoryList, buttons, earlierDeliverablesBox(),
                 working.status, working.startingLine);
         box.setId("field-" + working.property);
-        Captions.on(box, LaunchValues.hintOf(working.property));
+        Captions.onEveryControlUnder(box, Captions.on(box, LaunchValues.hintOf(working.property)));
         box.getStyleClass().add("field");
         return box;
     }
@@ -1647,7 +1653,7 @@ final class Cockpit {
         follow.run();
         VBox images = tight(gpu, gpuName, cpu, cpuName, other);
         images.setId("docling-images");
-        Captions.on(images, LaunchValues.hintOf(image.property));
+        Captions.onEveryControlUnder(images, Captions.on(images, LaunchValues.hintOf(image.property)));
         VBox pane = new VBox(SelectableText.line("Converter's image"), images, image.input, image.startingLine,
                 fieldBox(converter, "Converter's address", false), fieldBox(ollama, "Ollama's address", false),
                 labelModelBox(model), namingModelPart());
@@ -1660,9 +1666,8 @@ final class Cockpit {
         labelModel.setId("in-use-vespera.label.model");
         showLabelModelLine(model.text());
         model.input.textProperty().addListener((observed, was, now) -> showLabelModelLine(now));
-        VBox box = (VBox) fieldBox(model, "Label model", false);
-        box.getChildren().add(labelModel);
-        return box;
+        // the line in use is added before the box's caption is set on the controls under it (ADR-462 §2, §4)
+        return fieldBox(model, "Label model", false, labelModel);
     }
 
     /**

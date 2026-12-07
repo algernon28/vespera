@@ -17,15 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Tooltip;
-import javafx.scene.robot.Robot;
-import javafx.stage.Window;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,7 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
  * title being held where the rest of that section is.
  *
  * <p>Each window is shown on the Headless platform, the Profile window opened. Where a test rests the pointer on a node it
- * moves the platform's own pointer through {@link Robot}, so that the window picks the node under it as it does for the
+ * moves the platform's own pointer through {@link RestingPointer}, so that the window picks the node under it as it does for the
  * operator's mouse, a disabled control included, and reads the caption that opens, not only the one installed.
  */
 @Epic("Operation")
@@ -81,9 +76,6 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
 
     /** What a read says of a node the window does not hold, so that a claim on it fails saying so. */
     private static final String NO_SUCH_NODE = "<no node>";
-
-    /** What a hover says where no caption opened, so that a claim on it fails saying so. */
-    private static final String NOTHING_OPENED = "<no caption opened>";
 
     /** The three captions of one row: its title's, its key's and its control's wrapper's. */
     private record Captioned(String title, String key, String control) {
@@ -145,7 +137,7 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
                     opened.put(id, captionOpenedOver(window, id));
                 }
             } finally {
-                window.actOnProfile(root -> pointerOffEveryWindow());
+                window.actOnProfile(root -> RestingPointer.offEveryWindow());
             }
         }
         Map<String, String> expected = new LinkedHashMap<>();
@@ -185,7 +177,7 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
                     opened.put(id, captionOpenedOver(window, id));
                 }
             } finally {
-                window.actOnProfile(root -> pointerOffEveryWindow());
+                window.actOnProfile(root -> RestingPointer.offEveryWindow());
             }
         }
         Map<String, String> expected = new LinkedHashMap<>();
@@ -212,7 +204,7 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
             try {
                 opened = captionOpenedOver(window, remove);
             } finally {
-                window.actOnProfile(root -> pointerOffEveryWindow());
+                window.actOnProfile(root -> RestingPointer.offEveryWindow());
             }
         }
 
@@ -343,55 +335,8 @@ class AProfileRowsCaptionIsItsShortDescriptionTest {
 
     // ---- the pointer
 
-    /**
-     * The caption that opens with the platform's pointer resting on the middle of the Profile window's node {@code id}:
-     * the pointer first taken off every window until no caption is open, the node then scrolled into the form's view.
-     */
+    /** The caption that opens with the platform's pointer resting on the middle of the Profile window's node {@code id}. */
     private static String captionOpenedOver(WindowForTests window, String id) throws Exception {
-        window.actOnProfile(root -> pointerOffEveryWindow());
-        window.awaiting(root -> captionOpen(), Optional::isEmpty);
-        window.actOnProfile(root -> intoView(root, WindowForTests.node(root, id, Node.class)));
-        window.actOnProfile(root -> {
-            Node node = WindowForTests.node(root, id, Node.class);
-            Bounds on = node.localToScreen(node.getBoundsInLocal());
-            new Robot().mouseMove(on.getCenterX(), on.getCenterY());
-        });
-        return window.awaiting(root -> captionOpen(), Optional::isPresent).orElse(NOTHING_OPENED);
-    }
-
-    /**
-     * The text of the tooltip open now, if one is; where more than one is open, their texts joined by
-     * {@value #AND_ALSO}, so that a claim on one caption fails where another opened beside it.
-     */
-    private static Optional<String> captionOpen() {
-        List<String> open = Window.getWindows().stream().filter(Tooltip.class::isInstance).map(Tooltip.class::cast)
-                .filter(Tooltip::isShowing).map(Tooltip::getText).toList();
-        return open.isEmpty() ? Optional.empty() : Optional.of(String.join(AND_ALSO, open));
-    }
-
-    /** What joins the texts of two tooltips open at once. */
-    private static final String AND_ALSO = " | and also | ";
-
-    /** Moves the platform's pointer past the right and bottom edges of every window, where it rests on nothing. */
-    private static void pointerOffEveryWindow() {
-        double right = 0;
-        double bottom = 0;
-        for (Window each : Window.getWindows()) {
-            right = Math.max(right, each.getX() + each.getWidth());
-            bottom = Math.max(bottom, each.getY() + each.getHeight());
-        }
-        new Robot().mouseMove(right + 50, bottom + 50);
-    }
-
-    /** Scrolls the Profile window's form so that {@code node} lies within its view. */
-    private static void intoView(Parent root, Node node) {
-        ScrollPane form = (ScrollPane) HeadlessToolkit.everyNodeUnder(root).stream().filter(ScrollPane.class::isInstance)
-                .findFirst().orElseThrow(() -> new AssertionError("the Profile window holds no scroll pane"));
-        Node content = form.getContent();
-        Bounds in = content.sceneToLocal(node.localToScene(node.getBoundsInLocal()));
-        double past = content.getLayoutBounds().getHeight() - form.getViewportBounds().getHeight();
-        if (past > 0) {
-            form.setVvalue(Math.clamp(in.getMinY() / past, 0.0, 1.0));
-        }
+        return RestingPointer.captionOpenedOver(window, window::actOnProfile, id);
     }
 }
