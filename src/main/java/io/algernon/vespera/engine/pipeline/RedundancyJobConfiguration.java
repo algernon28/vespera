@@ -4,6 +4,7 @@ import io.algernon.vespera.engine.ledger.Ledger;
 import io.algernon.vespera.engine.ledger.OccurrenceId;
 import io.algernon.vespera.engine.ledger.RunId;
 import io.algernon.vespera.engine.profile.NumericValue;
+import io.algernon.vespera.engine.similarity.DocumentFrequency;
 import io.algernon.vespera.engine.similarity.RedundancySignatures;
 import io.algernon.vespera.engine.similarity.ShingleHashIndex;
 import io.algernon.vespera.engine.similarity.SimilarityStatement;
@@ -108,12 +109,23 @@ public class RedundancyJobConfiguration {
             RedundancyGate redundancyGate,
             StageRuns stageRuns,
             RedundancySignatures redundancySignatures,
-            @Value("#{stepExecution.jobExecution.executionContext}") ExecutionContext jobContext) {
+            DocumentFrequency documentFrequency,
+            @Value("#{stepExecution.jobExecution.executionContext}") ExecutionContext jobContext,
+            @Value("#{jobParameters['" + ComputedValues.COMPUTED_EARLIER + "']}") String computedEarlier) {
+        // The floor is computed before the gate decides and before a run of stage 4 is minted, over the rows of the
+        // content census this invocation arrived at, where the profile's may be computed (ADR-461 section 2); not
+        // where an earlier job of this invocation computed it (section 3.5), nor where no content census was arrived at.
+        if (!ComputedValues.computedEarlier(computedEarlier).contains(ComputedValues.BOILERPLATE_FLOOR)) {
+            new InvocationRuns(jobContext).runOf(StageModules.CONTENT_CENSUS.stage()).ifPresent(contentCensus ->
+                    redundancyGate.computeWhereNotGiven(
+                            () -> documentFrequency.shares(contentCensus, stageRuns.shingleWindow()), jobContext));
+        }
         // One read of the profile, decided on and explained from the same value (ADR-120): asking the
         // gate twice would let it shut on one reading of the file and word its sentence from another.
         NumericValue floor = redundancyGate.value();
         if (RedundancyGate.floorOf(floor).isEmpty()) {
-            new ShutGates(jobContext).record(StepNames.REDUNDANCY_SIGNATURE, "boilerplateDocumentFrequencyFloor");
+            new ShutGates(jobContext).record(StepNames.REDUNDANCY_SIGNATURE, "boilerplateDocumentFrequencyFloor",
+                    NextAction.boilerplateFloorWanted(floor));
             logGateClosed(LoggerFactory.getLogger(RedundancyJobConfiguration.class), floor);
             return OccurrenceReader.yieldingNothing();
         }

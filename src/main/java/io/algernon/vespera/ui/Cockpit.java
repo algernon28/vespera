@@ -2067,6 +2067,7 @@ final class Cockpit {
             next = Optional.empty();
         }
         wanted.draw(next);
+        profile.ask(next.map(NextInvocation::wants).orElse(List.of()));
     }
 
     // ---- the ending panel (ADR-417)

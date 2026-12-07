@@ -42,14 +42,14 @@ class NextActionNamesTheNextInvocationTest {
 
     @Test
     @Story("The control panel learns which values the next run wants")
-    @DisplayName("With nothing set, the next command is a run wanting the seed folder and the boilerplate floor, in that order")
-    void withNothingSetTheNextRunWantsTheTwoRunValuesInOrder() {
+    @DisplayName("With nothing set, the next command is a run wanting the seed folder alone, the boilerplate floor being computed (ADR-461)")
+    void withNothingSetTheNextRunWantsTheSeedFolderAlone() {
         NextAction.Closing closing = NextAction.closing(ProfileFixture.profile().build(), NOTHING_ANSWERED,
                 NO_QUESTIONS_YET, NOTHING_ARRANGED, THE_GENERATION_MODEL, NO_APPROVAL_MATCHES_THIS_INVOCATION);
 
-        claim("the next command is a run wanting seedFolder and boilerplateDocumentFrequencyFloor, in that order,"
-                        + " with no questions to answer and no arrangement to approve",
-                () -> assertThat(closing.next()).isEqualTo(run("seedFolder", "boilerplateDocumentFrequencyFloor")));
+        claim("the next command is a run wanting seedFolder alone, the boilerplate floor being computed where unset"
+                        + " (ADR-461 section 2), with no questions to answer and no arrangement to approve",
+                () -> assertThat(closing.next()).isEqualTo(run("seedFolder")));
         namedByTheLineInItsOrder(closing);
     }
 

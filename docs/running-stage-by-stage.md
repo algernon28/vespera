@@ -1,6 +1,6 @@
 # Running Vespera, stage by stage, and resuming it
 
-[`README.md`](../README.md) tells you how to drive the tool: five invocations, and the value each one stops for. This page goes one level down. For each stage it says what you run, what has to be in place, what the stage leaves behind, where it stops, and what happens when you run the command again after a stop, a crash or a change of mind.
+[`README.md`](../README.md) tells you how to drive the tool: one invocation, the values it computes where you set none, and where it still stops. This page goes one level down. For each stage it says what you run, what has to be in place, what the stage leaves behind, where it stops, and what happens when you run the command again after a stop, a crash or a change of mind.
 
 Read the README first if you have not set the tool up. The containers, the models and the build are described there and not repeated here.
 
@@ -12,7 +12,7 @@ Read the README first if you have not set the tool up. The containers, the model
 vespera run <root>
 ```
 
-Every invocation starts at the first step and goes through all fifteen in order. A step whose work is already recorded does nothing and says so in one line. A step that was interrupted picks its work up or does it again, as its section below describes. A step whose input is missing says it is gated and does nothing. The invocation then ends with one line that names what to set next.
+Every invocation starts at the first step and goes through all fifteen in order. A step whose work is already recorded does nothing and says so in one line. A step that was interrupted picks its work up or does it again, as its section below describes. A value a step needs and you have not set is computed there where it can be (ADR-461), written into `profile.yaml` with a provenance beginning `computed by Vespera`. A step whose input is missing and cannot be computed says it is gated and does nothing. The invocation then ends with one line that says, in plain words, what is wanted.
 
 So you never choose where to resume. The ledger in `vespera.db` records what is done, and the command reads it.
 
@@ -41,7 +41,7 @@ One invocation runs these fifteen steps. The names are the ones the log prints.
 | 1 | `byte-level-reduction` | a finished census | `format-mix.html` |
 | 2 | `extraction` | the document converter running | extracted text, `extraction-failures.html` |
 | 3 | `content-census` | stage 2 finished | `document-frequency.html`, `confidence-distribution.html`, `word-count-distribution.html` |
-| 4a | `redundancy-signature` | `boilerplateDocumentFrequencyFloor` | a signature for each document |
+| 4a | `redundancy-signature` | `boilerplateDocumentFrequencyFloor`, yours or computed | a signature for each document |
 | 4b | `content-redundancy` | the same | near-duplicates removed |
 | 5a | `seed-extraction` | `seedFolder`, stage 4 done | your exemplars' text |
 | 5b | `seed-corpus-comparison` | exemplars that produced text | `seed-corpus-comparison.html` |
@@ -51,7 +51,7 @@ One invocation runs these fifteen steps. The names are the ones the log prints.
 | 5f | `clustering` | scores | the subtopics and the groups, `cluster-sizes.html` |
 | 5 | `relevance-report` | scores | `relevance-labelling.html`, `relevance-labels.yaml` |
 | 6a | `arrangement` | groups, the naming model served by Ollama | the topics' names, `topics.html`, `arrangement.html` |
-| 6b | `generation` | `arrangementApproved`, the generation model served by Ollama | `deliverable/<run>/`, or the folder `vespera.deliverable-root` names, its Confluence rendering under `confluence/`, its website rendering under `website/` and, where `outputs` names `retrieval`, `retrieval/records.jsonl`, and `cluster-page-sizes.html` |
+| 6b | `generation` | `arrangementApproved`, yours or computed as `auto`, the generation model served by Ollama | `deliverable/<run>/`, or the folder `vespera.deliverable-root` names, its Confluence rendering under `confluence/`, its website rendering under `website/` and, where `outputs` names `retrieval`, `retrieval/records.jsonl`, and `cluster-page-sizes.html` |
 
 `vespera label` is a second command, not a step. It runs between two invocations of `vespera run` and is described under [stage 5](#stage-5--relevance).
 
@@ -125,13 +125,13 @@ A walk that has not finished is never used by a later stage. Nothing downstream 
 
 ## Stage 4 — content redundancy
 
-**Set first:** `boilerplateDocumentFrequencyFloor` in `profile.yaml`, read off `document-frequency.html` as the README says under the table of values to decide. Make sure `seedFolder` is there in the same edit: both are settable now, and setting them together saves you an invocation. Set `embeddingModel` only to score under a model other than `hf.co/Qwen/Qwen3-Embedding-8B-GGUF:Q4_K_M`.
+**Set first:** `seedFolder`, if it is not there yet. `boilerplateDocumentFrequencyFloor` is yours to set, read off `document-frequency.html` as the README says under the table of values to decide; left unset, or Vespera's, it is computed at the start of `redundancy-signature` from the rows of that page: the share after the largest drop between two rows next to each other, where that drop is more than twice, held between 0.2 and 0.8, and 0.5 where no drop is clear. Set `embeddingModel` only to score under a model other than `hf.co/Qwen/Qwen3-Embedding-8B-GGUF:Q4_K_M`.
 
 **Run:** `vespera run <root>`
 
 **What it does.** Two steps. `redundancy-signature` computes a compact signature for each document, leaving out the passages the floor calls boilerplate. `content-redundancy` compares the signatures and removes near-duplicates.
 
-**Where it stops.** With the floor unset, or holding something that is not a number, both steps are gated, the log says `stage 4 (content redundancy) is gated`, and nothing after them can run. Set the value and run again.
+**Where it stops.** With a floor you wrote that is not a number, both steps are gated, the log says `stage 4 (content redundancy) is gated`, and nothing after them can run. Set the value and run again.
 
 **Resume.** Each of the two steps is recorded on its own. Interrupted, a step discards its own rows and does its work again; the other step's finished work stays. The signatures are recomputed from the stored text, with no call to Docling or Ollama.
 
@@ -163,7 +163,7 @@ Stage 5 is eight steps and spans three invocations, with `vespera label` between
 
 ### 5e — the floor
 
-**Needs:** nothing. With `relevanceScoreFloor` unset it removes nothing, and that is the normal state for the first pass.
+**Needs:** nothing. With `relevanceScoreFloor` unset it removes nothing, and that is the state of a first pass before the relevance report computes the floor.
 
 **What it does.** Once `relevanceScoreFloor` is set, removes the documents scoring below it. This is the first step that removes anything for being irrelevant.
 
@@ -178,6 +178,8 @@ Stage 5 is eight steps and spans three invocations, with `vespera label` between
 ### The documents to label
 
 **What it does.** `relevance-report` writes `relevance-labelling.html` and `relevance-labels.yaml`: sixty documents drawn across the score range, each waiting for your label.
+
+**Then, where `relevanceScoreFloor` is unset or Vespera's,** it labels the file and computes the floor, as `vespera label --auto` does: the label model (`qwen3:8b`, unless `vespera.label.model` names another) is pulled where Ollama does not serve it, each document no label is recorded for is put to it, its answers are recorded as the model's, and the floor is the rule that loses no documentation, the lowest score among the documents labelled relevant. Where that floor is not the one the documents were scored under, the steps after this one do nothing and the invocation goes on once more from embedding scoring, under the floor written, without walking the archive again. It stops, wanting `relevanceScoreFloor`, where Ollama does not answer, the labeller refuses, or no label says relevant; and, wanting `vespera label`, where the file holds labels typed and not recorded, which it does not overwrite. A floor you wrote is never computed over.
 
 **Resume.** Like the floor, this step is never recorded as finished, so both files are written anew on every invocation that reaches it, from the labels recorded so far. **Record your labels with `vespera label` before you run `vespera run` again**, so that the new file starts from them.
 
@@ -195,7 +197,7 @@ Stage 5 is eight steps and spans three invocations, with `vespera label` between
 
 ### Setting the floor
 
-Read a number off `relevance-labelling.html`, write it into `relevanceScoreFloor` with how you arrived at it, and run `vespera run <root>` again. A scoring under a different floor is a different scoring: the documents are scored again from the vectors already stored, the floor is applied, and the groups are formed again over what is left. Stages 0 to 4 are skipped.
+To set your own instead of the one computed, read a number off `relevance-labelling.html`, write it into `relevanceScoreFloor` with how you arrived at it, and run `vespera run <root>` again. A scoring under a different floor is a different scoring: the documents are scored again from the vectors already stored, the floor is applied, and the groups are formed again over what is left. Stages 0 to 4 are skipped.
 
 ## Stage 6a — arrangement
 
@@ -203,7 +205,7 @@ Read a number off `relevance-labelling.html`, write it into `relevanceScoreFloor
 
 **What it does.** Has the naming model (`qwen3:8b`, unless `vespera.naming.model` names another) name each topic and subtopic, pulling it into Ollama first where Ollama does not serve it, unless `VESPERA_MODELS_PULL=false`; a name, once given, is kept for this arrangement and never asked for again. Then it names each group after its highest-scoring document, puts the topics and the groups in order, and writes `topics.html`, what feeds each topic, the topics no document was placed under and the exemplars feeding none, and `arrangement.html`, the groups under their topics and subtopics, whose names are shown and not approved. It judges nothing and removes nothing. The last line of the output gives you a twelve-character name for this arrangement.
 
-**Where it stops.** The invocation ends here until you approve. Read `arrangement.html`. If it is the arrangement you want, write the name from the last line into `arrangementApproved`, with what you checked in `provenance`, and run again. To have every arrangement written over without stopping here, write `auto` instead of a name. It also stops, before any topic is named, when Ollama does not serve the naming model and the step could not pull it or was told not to, with a line naming it; and when the naming model gives no answer, the names already given kept, so the next invocation asks only for the rest.
+**Where it stops.** Where `arrangementApproved` is unset, or Vespera's, and `relevanceScoreFloor` is set, it writes `auto` into `arrangementApproved`, *computed by Vespera: no arrangement was approved, so every arrangement is written over unread*, and generation goes on. To read the arrangement first, write the name from the last line into `arrangementApproved` yourself, with what you checked in `provenance`: an approval you wrote that names another arrangement stops the invocation, offering this one's name or `auto`. It also stops, before any topic is named, when Ollama does not serve the naming model and the step could not pull it or was told not to, with a line naming it; and when the naming model gives no answer, the names already given kept, so the next invocation asks only for the rest.
 
 **Resume.** Interrupted, it discards its own rows and arranges again. Finished, it is not arranged again.
 
@@ -217,7 +219,7 @@ Read a number off `relevance-labelling.html`, write it into `relevanceScoreFloor
 
 **What it does.** Asks the model once for each group, checks every answer before believing it, then once for each topic, an overview over its groups' writing that cites them by number, asked once more where its citations fail, and writes the tree of HTML pages under `deliverable/<run>/`, with a folder for each topic holding its page, its overview above its groups, and, where the topic is divided, a folder for each subtopic holding its page, and with a folder for each group holding its page and a checked copy of each of its documents under the document's own file name, made safe to open on Windows and cut to 100 UTF-16 code units, an emoji or another character outside Unicode's Basic Multilingual Plane counting as two, and cut further where the name with `.part` after it, as a copy is called while it is being made, would pass 255 bytes in UTF-8. Where two documents of one group would share a name, case aside, and whichever way an accented letter is written, the one with the lowest `occurrence_id` keeps it and each of the others takes `~` and its `occurrence_id` before its extension; one named as the page, as one of its pictures or as another's copy with `.part` after it takes that suffix whatever its `occurrence_id`. A copy whose original changed or went since it was converted, that the drive had no room for, whose name this computer will not take, or whose name, with every suffix it took, would still pass 255 bytes with `.part`, is not copied, and its entry says why. Before the first copy a line counts every document listed and the bytes they hold, and a copy already standing moves the count of documents copied on. After the last copy, where any copy stands at an absolute path longer than 259 characters, which some programs on Windows cannot open, a warning line of its own says how many and names none: name a folder with a shorter path in `vespera.deliverable-root`. With none, there is no such line. Where `vespera.deliverable-root` (`VESPERA_DELIVERABLE_ROOT`) names a folder, the tree is drawn in that folder instead, `index.html` at its top, as README's "Where things live" describes. An answer that is turned down leaves its group in place with a note that nothing was written over it. Each time it draws the tree it writes `cluster-page-sizes.html` beside the other reports: how large each group's page is written whole, in bytes, in numbers only. Where `clusterPageByteCeiling` is set, a group whose page would be larger has it split at the end of a document's entry into `index.html` and `index-2.html` on, as the README's section on it says. The same drawing writes the Confluence rendering under `confluence/`, a storage-format body for the root page, each topic, each subtopic and each group, the pictures' files and `pages.json`, and `drawing.txt`, which says `drawing` while it is drawn, `drawn` once it is finished and `failed` where it could not be; it is sent nowhere until you run `vespera publish`, as the README's "Publishing to Confluence" says. A Confluence rendering that cannot be drawn stops alone: the HTML tree is drawn whole, the step and the invocation end as they would have, the last line names the rendering that could not be drawn and the kind of error, and `vespera publish` refuses it, sending nothing, until a later drawing finishes. The same drawing writes the website rendering under `website/` too: a page for each topic and each subtopic, a page for each group split where its HTML page is, `index.html`, `documents.csv`, the search's `search-index.js` of each group's title, label and writing, its topic's and subtopic's names and its documents' names, the script and theme shipped in the jar, `files.json`, which names each copy where it stands in the tree rather than copying it again, and its own `drawing.txt`; it carries no code set and no `code.csv`. It is read by `vespera publish --to website`, which copies it into the working directory's `website/`, as the README's "Publishing the website" says, and it stops alone where it cannot be drawn, as the Confluence rendering does. **What is drawn is the profile's `outputs`**: `tree` for the HTML pages and `confluence`, `website` and `retrieval` for the renderings, separated by commas, the tree, Confluence and the website where it is unset. Confluence and the website are drawn from the HTML pages, so `vespera run` stops at its start, nothing walked, where either is named without `tree`, or where a name is no output. Where `outputs` does not name `tree`, the drawing writes no page, no copy, no `documents.csv` and no `cluster-page-sizes.html`, only the marker and the folders of the renderings named. Where it names `retrieval`, the drawing writes `retrieval/records.jsonl`: a JSON line for each group's writing, each topic's overview and each passage of each group's documents, with its vector under the embedding model the scoring run used, each writing embedded once and kept, for a store of yours to import; `vespera publish --to retrieval` sends nothing and says where the file is. Changing `outputs` makes no run again: the next invocation that reaches this step draws what it then names.
 
-**Where it stops.** Gated when no arrangement is approved, or the approval names another arrangement. It also stops if the model keeps failing, and, with what it wrote kept, when the folder named for the tree holds another run's tree: name a new, empty folder and run again.
+**Where it stops.** Gated when the approval names another arrangement, or none is approved because the relevance floor could not be computed. It also stops if the model keeps failing, and, with what it wrote kept, when the folder named for the tree holds another run's tree: name a new, empty folder and run again.
 
 **Resume.** Generation is recorded group by group, because each group costs a model call.
 

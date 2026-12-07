@@ -30,6 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -37,6 +39,8 @@ import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -48,9 +52,10 @@ import org.springframework.stereotype.Component;
  * <p>Two files beside the database and the profile, never inside the corpus (ADR-054): a page
  * showing how the scores are spread and which documents to judge (sixty as shipped), and a label file with one
  * answer per document, blank unless an answer is already recorded for the seed set (ADR-169). The
- * profile's threshold key is pointed at the page, and left unset —
- * ADR-088 is explicit that nothing writes the value, because a threshold guessed by the engine is
- * exactly what the profile's "authored by a person" rule exists to prevent.
+ * profile's threshold key is pointed at the page. Where the key is unset, or Vespera's, the local labeller then
+ * labels the file's documents no label is recorded for and the floor is set by ADR-197's rule (ADR-461 section 3);
+ * where the floor written is not the one the scoring run was minted under, the invocation goes on once more from
+ * embedding scoring. Where it cannot be computed, the invocation stops here, in plain words (section 6).
  *
  * <p><b>It never declines to proceed.</b> Whatever shape the distribution turns out to have, this
  * step writes the page and finishes: the go/no-go ADR-028 asked for is a human reading of it, and a
@@ -90,6 +95,12 @@ class RelevanceReportTasklet implements Tasklet {
     private final ProfileStore profileStore;
     private final Path workingDirectory;
 
+    /** The labelling the floor is computed from, where the build wires a labeller (ADR-461 section 3). */
+    private ObjectProvider<AutoLabelling> autoLabelling;
+    private ModelPull modelPull;
+    private String labelModel;
+    private Set<String> computedEarlier = Set.of();
+
     RelevanceReportTasklet(
             SeedGate seedGate,
             UsableSeedGate usableSeedGate,
@@ -115,6 +126,23 @@ class RelevanceReportTasklet implements Tasklet {
         this.ledger = ledger;
         this.profileStore = profileStore;
         this.workingDirectory = workingDirectory;
+    }
+
+    /**
+     * What computing the relevance floor needs (ADR-461 section 3): the labelling {@code vespera label --auto} does,
+     * the pull of the label model, which {@code OllamaRelevanceLabeller} resolves as {@code labelModel} does here, and
+     * the keys an earlier job of this invocation computed, which are not computed again.
+     */
+    @Autowired
+    void computeTheFloorWith(
+            ObjectProvider<AutoLabelling> autoLabelling,
+            ObjectProvider<ModelPull> modelPull,
+            @Value("${vespera.label.model:${spring.ai.ollama.chat.options.model:qwen3:8b}}") String labelModel,
+            @Value("#{jobParameters['" + ComputedValues.COMPUTED_EARLIER + "']}") String computedEarlier) {
+        this.autoLabelling = autoLabelling;
+        this.modelPull = modelPull.getIfAvailable();
+        this.labelModel = labelModel;
+        this.computedEarlier = ComputedValues.computedEarlier(computedEarlier);
     }
 
     /**
@@ -145,7 +173,7 @@ class RelevanceReportTasklet implements Tasklet {
                 "stage 5's relevance-report step", stageRuns, seedGate, usableSeedGate);
         if (!preamble.isOpen()) {
             LOG.info(preamble.shutSentence().orElseThrow());
-            ShutGates.in(chunkContext).record(StepNames.RELEVANCE_REPORT, preamble.key().orElse(null));
+            ShutGates.in(chunkContext).record(StepNames.RELEVANCE_REPORT, preamble.key().orElse(null), preamble.stop().orElse(null));
             return RepeatStatus.FINISHED;
         }
 
@@ -205,16 +233,29 @@ class RelevanceReportTasklet implements Tasklet {
             throw new UncheckedIOException(
                     "could not write " + workingDirectory.resolve(RelevanceLabellingReport.FILE_NAME) + " and its JSON", e);
         }
+        // Labels typed into the file and not recorded are a person's: the file is not written over them, and the floor
+        // is not computed (ADR-461 sections 3.1 and 6).
+        boolean computing = floorMayBeComputed();
+        AutoLabelling labelling = computing && autoLabelling != null ? autoLabelling.getIfAvailable() : null;
+        int typed = labelling == null ? 0 : labelling.unrecordedInTheFile();
+        if (typed > 0) {
+            LOG.info("Stage 5 (relevance report) left {} as it is: it holds {} label(s) typed and not recorded",
+                    RelevanceLabelFile.FILE_NAME, typed);
+            ShutGates.in(chunkContext).record(StepNames.RELEVANCE_REPORT, ComputedValues.RELEVANCE_FLOOR,
+                    NextAction.labelsTypedNotRecorded(typed));
+            return RepeatStatus.FINISHED;
+        }
+        String scale = stageRuns.relevanceScale(TimedStatement.of(
+                        STAGE, "reading", "read", "the embedder identities", () -> relevanceDistribution.embedderIdentityFor(
+                                modelName, stageRuns.embeddingModelArtefact()))
+                .orElse(modelName));
         write(
                 RelevanceLabelFile.FILE_NAME,
                 RelevanceLabelFile.render(
                         scoring.value(),
                         // The scale the answers are recorded under: the embedder identity, and the number of
                         // similarities after it where that is not the shipped 3 (ADR-330 section 9).
-                        stageRuns.relevanceScale(TimedStatement.of(
-                                        STAGE, "reading", "read", "the embedder identities", () -> relevanceDistribution.embedderIdentityFor(
-                                                modelName, stageRuns.embeddingModelArtefact()))
-                                .orElse(modelName)),
+                        scale,
                         // The preamble's seed-walk gate is open, and SeedGate opens it only for a seed
                         // folder the profile names and that canonicalises, so this is always present
                         // (ADR-169 §4).
@@ -223,6 +264,9 @@ class RelevanceReportTasklet implements Tasklet {
                         answers,
                         modelAnswersInThisWalk(seedSet.orElseThrow(), scoring)));
         pointTheThresholdKeyAtThePage();
+        if (computing) {
+            computeTheFloor(chunkContext, labelling, seedSet.orElseThrow(), scale);
+        }
 
         LOG.info(
                 "Stage 5 (relevance report) finished under scoring run {}: {} scored document(s) spread"
@@ -232,6 +276,72 @@ class RelevanceReportTasklet implements Tasklet {
                 distribution.bands().size(),
                 distribution.sample().size());
         return RepeatStatus.FINISHED;
+    }
+
+    /** Whether this step computes the relevance floor: it is unset or Vespera's, and not computed earlier (§3.5). */
+    private boolean floorMayBeComputed() {
+        return !computedEarlier.contains(ComputedValues.RELEVANCE_FLOOR)
+                && ComputedValues.mayBeComputed(profileStore.load().relevanceScoreFloor());
+    }
+
+    /**
+     * ADR-461 section 3: the label file's documents no label is recorded for are put to the local labeller, the floor
+     * is set by ADR-197's rule over the labels {@code seedSet} holds under {@code scale} and written into the profile,
+     * and the invocation goes on once more where it is not the floor the scoring run was minted under; or the
+     * invocation stops here, saying why, the labels recorded before it stopped kept.
+     */
+    private void computeTheFloor(ChunkContext chunkContext, AutoLabelling labelling, String seedSet, String scale) {
+        if (labelling == null) {
+            // only a context built without the labelling, as a slice of the job is: the jar always wires it
+            LOG.info("Stage 5 (relevance report) computes no relevanceScoreFloor: no labelling is wired in");
+            return;
+        }
+        if (labelling.asksOllama() && modelPull != null) {
+            Optional<String> refusal = modelPull.refusalOf(STAGE, labelModel);
+            if (refusal.isPresent()) {
+                stop(chunkContext, NextAction.labellerRefused(refusal.get()));
+                return;
+            }
+        }
+        AutoLabelling.Labelling labelled = labelling.labelTheFile(false);
+        switch (labelled) {
+            case AutoLabelling.Refused refused -> stop(chunkContext, NextAction.labellerRefused(refused.reason()));
+            case AutoLabelling.Unrecorded unrecorded ->
+                    stop(chunkContext, NextAction.labelsTypedNotRecorded(unrecorded.count()));
+            case AutoLabelling.Unanswered unanswered ->
+                    stop(chunkContext, NextAction.ollamaDidNotAnswer(unanswered.labeller(), unanswered.message()));
+            case AutoLabelling.Labelled counts -> {
+                Optional<AutoLabelling.FloorByTheRule> floor = labelling.floorByTheRule(seedSet, scale);
+                if (floor.isEmpty()) {
+                    long labels = relevanceLabels.forSeedSet(seedSet).stream()
+                            .filter(label -> label.embedderIdentity().equals(scale))
+                            .count();
+                    stop(chunkContext, NextAction.noLabelRelevant((int) labels));
+                    return;
+                }
+                String value = Double.toString(floor.get().floor());
+                Profile profile = profileStore.load();
+                Profile written = ComputedValues.relevanceFloor(profile, value, floor.get().provenance());
+                if (written != profile) {
+                    profileStore.save(written);
+                }
+                org.springframework.batch.infrastructure.item.ExecutionContext job =
+                        chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext();
+                ComputedValues.record(job, ComputedValues.RELEVANCE_FLOOR, value, written != profile);
+                LOG.info("Stage 5 (relevance report) computed relevanceScoreFloor {}: {}", value,
+                        floor.get().provenance());
+                OptionalDouble scoredUnder = stageRuns.relevanceScoreFloor();
+                if (scoredUnder.isEmpty() || scoredUnder.getAsDouble() != floor.get().floor()) {
+                    ComputedValues.goOnOnceMore(job);
+                }
+            }
+        }
+    }
+
+    /** Records that the invocation stops at this step for want of the relevance floor (ADR-461 section 6). */
+    private static void stop(ChunkContext chunkContext, ShutGates.Stop stop) {
+        LOG.info("Stage 5 (relevance report) could not compute relevanceScoreFloor: {}", stop.line());
+        ShutGates.in(chunkContext).record(StepNames.RELEVANCE_REPORT, ComputedValues.RELEVANCE_FLOOR, stop);
     }
 
     /**

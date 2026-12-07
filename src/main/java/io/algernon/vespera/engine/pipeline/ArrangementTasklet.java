@@ -25,6 +25,7 @@ import io.algernon.vespera.engine.ledger.OccurrenceId;
 import io.algernon.vespera.engine.ledger.OccurrencePath;
 import io.algernon.vespera.engine.ledger.ReplacingMove;
 import io.algernon.vespera.engine.ledger.RunId;
+import io.algernon.vespera.engine.profile.ProfileStore;
 import io.algernon.vespera.engine.synthesis.ArrangedCluster;
 import io.algernon.vespera.engine.synthesis.Arrangement;
 import io.algernon.vespera.engine.synthesis.ClusterSlot;
@@ -199,13 +200,63 @@ class ArrangementTasklet implements Tasklet {
         this.workingDirectory = workingDirectory;
     }
 
+    /**
+     * ADR-461 section 4: where {@code arrangementApproved} is unset, or Vespera's, and the relevance floor holds a
+     * number, {@code auto} is written with its provenance once this step has arrived at an arrangement; nothing where
+     * the floor holds none, or an earlier job of this invocation computed it.
+     */
+    private void approveAutomaticallyWhereNotGiven(org.springframework.batch.infrastructure.item.ExecutionContext job) {
+        if (profileStore == null || computedEarlier.contains(ComputedValues.ARRANGEMENT_APPROVED)) {
+            return;
+        }
+        io.algernon.vespera.engine.profile.Profile profile = profileStore.load();
+        if (!ComputedValues.mayBeComputed(profile.arrangementApproved())
+                || !(profile.relevanceScoreFloor().reading()
+                        instanceof io.algernon.vespera.engine.profile.NumericValue.Answered)) {
+            return;
+        }
+        io.algernon.vespera.engine.profile.Profile written = ComputedValues.arrangementApproved(
+                profile, ArrangementGate.AUTOMATIC, ComputedValues.MARK + ": no arrangement was approved, so every"
+                        + " arrangement is written over unread");
+        if (written != profile) {
+            profileStore.save(written);
+        }
+        ComputedValues.record(job, ComputedValues.ARRANGEMENT_APPROVED, ArrangementGate.AUTOMATIC, written != profile);
+    }
+
+    /** The profile {@code arrangementApproved} is computed into, and the keys an earlier job computed (ADR-461 §4). */
+    private ProfileStore profileStore;
+    private java.util.Set<String> computedEarlier = java.util.Set.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void computeTheApprovalWith(
+            ProfileStore profileStore,
+            @Value("#{jobParameters['" + ComputedValues.COMPUTED_EARLIER + "']}") String computedEarlier) {
+        this.profileStore = profileStore;
+        this.computedEarlier = ComputedValues.computedEarlier(computedEarlier);
+    }
+
     @Override
     public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) throws Exception {
+        org.springframework.batch.infrastructure.item.ExecutionContext job =
+                chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext();
+        // The relevance report wrote a floor the scoring run was not minted under: this job does nothing more, and the
+        // invocation goes on once more from embedding scoring (ADR-461 section 3.5).
+        if (ComputedValues.goesOnOnceMore(job)) {
+            LOG.info("the arrangement step does nothing in this job: the invocation goes on once more from embedding"
+                    + " scoring under the relevance cut-off computed");
+            return RepeatStatus.FINISHED;
+        }
         StageFiveGates.Preamble preamble = StageFiveGates.modelSeedWalkUsable(
                 "the arrangement step", stageRuns, seedGate, usableSeedGate);
         if (!preamble.isOpen()) {
             LOG.info(preamble.shutSentence().orElseThrow());
-            ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT, preamble.key().orElse(null));
+            ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT, preamble.key().orElse(null), preamble.stop().orElse(null));
+            return RepeatStatus.FINISHED;
+        }
+        // An invocation that stopped where a value could not be computed arranges nothing after it (ADR-461 section 6).
+        if (new ShutGates(job).firstStop().isPresent()) {
+            ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT);
             return RepeatStatus.FINISHED;
         }
 
@@ -232,7 +283,7 @@ class ArrangementTasklet implements Tasklet {
                     "the arrangement step is gated: no survivor was grouped under {}, so there is nothing"
                             + " to arrange.",
                     scoring.value());
-            ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT);
+            ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT, null, NextAction.nothingGrouped());
             return RepeatStatus.FINISHED;
         }
         long members = memberCounts.values().stream().mapToLong(Integer::longValue).sum();
@@ -252,6 +303,7 @@ class ArrangementTasklet implements Tasklet {
         }
 
         RunId arrangement = stageRuns.arrangement();
+        approveAutomaticallyWhereNotGiven(job);
 
         // The page an approval copies its name off is written every time this invocation arrives at an
         // arrangement, from the rows recorded under it, including when they were recorded by an

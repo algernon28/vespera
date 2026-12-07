@@ -34,7 +34,39 @@ public final class Legs {
     private static final String GATE = "stopped at a gate";
     private static final String RUNNING = "running";
 
+    /** What a step, a leg or a stage the report gives as stopped at a gate is drawn as (ADR-461 section 9). */
+    public static final String WAITING_FOR_YOU = "waiting for you";
+
     private Legs() {
+    }
+
+    /**
+     * {@code state}, a step's or a leg's as the report writes it, as it is drawn: {@value #WAITING_FOR_YOU} for one
+     * stopped at a gate, which the report keeps (ADR-461 sections 9 and 9.4), and the report's word otherwise.
+     */
+    static String drawn(String state) {
+        return GATE.equals(state) ? WAITING_FOR_YOU : state;
+    }
+
+    /** Whether {@code state}, as the report writes it, is a step's or leg's stopped at a gate. */
+    static boolean waitsForYou(String state) {
+        return GATE.equals(state);
+    }
+
+    /**
+     * What a step waiting needs, after its words: {@code : it needs <title> (<key>)}, the key alone where it has no
+     * title, and nothing where the report recorded no key for the step (ADR-461 section 9.1).
+     */
+    static String needs(InvocationReportFile.Report report, String step) {
+        return report.gates().stream().filter(gate -> gate.step().equals(step)).findFirst()
+                .map(InvocationReportFile.Gate::key).filter(key -> key != null && !key.isBlank())
+                .map(key -> ": it needs " + named(key)).orElse("");
+    }
+
+    /** {@code key} named by its title and itself in brackets, as the Profile window's row of it carries the title. */
+    static String named(String key) {
+        return ProfileKey.named(key).map(ProfileKey::title).filter(title -> !title.isBlank())
+                .map(title -> title + " (" + key + ")").orElse(key);
     }
 
     /** Each leg's state in words, by leg name, in {@link #ALL}'s order (ADR-361 §4). */

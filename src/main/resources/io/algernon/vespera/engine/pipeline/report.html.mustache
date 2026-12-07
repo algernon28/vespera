@@ -82,9 +82,9 @@ g[data-state="not started"] text { fill: var(--muted); }
 <text class="axis-title x" text-anchor="middle" x="{{drawn.timeline.titleX}}" y="36">Elapsed (h:mm:ss)</text>
 </svg>
 {{#drawn.timeline.legs}}<details class="leg" data-leg="{{name}}"{{#open}} open{{/open}}>
-<summary><svg class="timeline-leg" role="img" viewBox="{{drawn.timeline.legViewBox}}"><title>{{title}}</title><g class="leg-span" data-state="{{state}}"><text x="4" y="16">{{name}}</text><text class="state" x="{{drawn.timeline.statesX}}" y="16">{{state}}</text>{{#hasBar}}<rect x="{{barX}}" y="5" width="{{barWidth}}" height="14"><title>{{barTitle}}</title></rect>{{/hasBar}}</g></svg></summary>
+<summary><svg class="timeline-leg" role="img" viewBox="{{drawn.timeline.legViewBox}}"><title>{{title}}</title><g class="leg-span" data-state="{{state}}"><text x="4" y="16">{{name}}</text><text class="state" x="{{drawn.timeline.statesX}}" y="16">{{words}}</text>{{#hasBar}}<rect x="{{barX}}" y="5" width="{{barWidth}}" height="14"><title>{{barTitle}}</title></rect>{{/hasBar}}</g></svg></summary>
 <svg class="timeline" role="img" viewBox="{{stepsViewBox}}"><title>{{stepsTitle}}</title>
-{{#steps}}<g class="step" data-step="{{name}}" data-state="{{state}}"><title>{{title}}</title><text x="4" y="{{textY}}">{{name}}</text><text class="state" x="{{drawn.timeline.statesX}}" y="{{textY}}">{{state}}</text>{{#hasBar}}<rect x="{{barX}}" y="{{barY}}" width="{{barWidth}}" height="14"><title>{{barTitle}}</title></rect>{{/hasBar}}</g>
+{{#steps}}<g class="step" data-step="{{name}}" data-state="{{state}}"><title>{{title}}</title><text x="4" y="{{textY}}">{{name}}</text><text class="state" x="{{drawn.timeline.statesX}}" y="{{textY}}">{{words}}</text>{{#hasBar}}<rect x="{{barX}}" y="{{barY}}" width="{{barWidth}}" height="14"><title>{{barTitle}}</title></rect>{{/hasBar}}</g>
 {{/steps}}</svg>
 </details>
 {{/drawn.timeline.legs}}</figure>
@@ -129,16 +129,16 @@ g[data-state="not started"] text { fill: var(--muted); }
 <details open><summary>Each step of the job with its state, the rows it read and wrote, and how long it took.</summary>
 <div class="table-card" title="Each step of the job with its state, the rows it read and wrote, and how long it took.">
 <table><tr><th>Step</th><th>State</th><th>Read</th><th>Written</th><th>Skipped</th><th>Duration</th><th>Progress</th></tr>
-{{#drawn.steps}}<tr><td>{{name}}</td><td>{{state}}</td><td class="count">{{read}}</td><td class="count">{{written}}</td><td class="count">{{skipped}}</td><td>{{duration}}</td><td>{{progress}}</td></tr>
+{{#drawn.steps}}<tr><td>{{name}}</td><td>{{words}}</td><td class="count">{{read}}</td><td class="count">{{written}}</td><td class="count">{{skipped}}</td><td>{{duration}}</td><td>{{progress}}</td></tr>
 {{/drawn.steps}}</table></div>
 </details>
 </section>
 {{/drawn.hasSteps}}{{#drawn.hasGates}}
 <section data-section="gates">
-<h2>Gates</h2>
-<p class="caption">Steps stopped at a gate, the profile value each waits for and the analysis reports to read it from.</p>
+<h2>Waiting for you</h2>
+<p class="caption">Steps waiting for you, the value each needs and the analysis reports to read it from.</p>
 <ul>
-{{#drawn.gates}}<li>{{step}}{{#hasKey}} wants <code>{{key}}</code>{{/hasKey}}{{#reports}} <a href="{{file}}.html">{{file}}</a>{{/reports}}</li>
+{{#drawn.gates}}<li>{{step}} is waiting for you{{#hasKey}}: it needs <code>{{key}}</code>{{/hasKey}}{{#reports}} <a href="{{file}}.html">{{file}}</a>{{/reports}}</li>
 {{/drawn.gates}}</ul>
 </section>
 {{/drawn.hasGates}}{{#drawn.hasNext}}
