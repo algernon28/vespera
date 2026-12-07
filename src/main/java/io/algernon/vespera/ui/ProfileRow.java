@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -248,6 +249,7 @@ final class ProfileRow {
         captioned.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(captioned, Priority.ALWAYS);
         Tooltip.install(captioned, caption);
+        captionControlsUnder(control);
         node.getChildren().add(spaced(more, titles, captioned));
 
         details.setId(id + ".details");
@@ -324,6 +326,26 @@ final class ProfileRow {
         setValue.accept(text);
     }
 
+    /**
+     * Gives the row's caption to {@code under} and every control beneath it that carries no tooltip of its own, a
+     * choice's and a number's editor included: the pointer's moves stop at the enabled control under it, so the
+     * wrapper's caption alone would never open over one (ADR-458 §2). A tag's remove button keeps its own.
+     */
+    private void captionControlsUnder(Node under) {
+        if (under instanceof Control control && control.getTooltip() == null) {
+            control.setTooltip(caption);
+        }
+        if (under instanceof ComboBox<?> box) {
+            captionControlsUnder(box.getEditor());
+        }
+        if (under instanceof Spinner<?> spinner) {
+            captionControlsUnder(spinner.getEditor());
+        }
+        if (under instanceof Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(this::captionControlsUnder);
+        }
+    }
+
     /** A row of nodes spaced by the stylesheet. */
     private static HBox spaced(Node... children) {
         HBox box = new HBox(children);
@@ -345,8 +367,9 @@ final class ProfileRow {
     }
 
     /**
-     * Fills the control from what the file states for the key now, puts the provenance it states in the title's
-     * tooltip, and opens or closes the row as its list holds its key.
+     * Fills the control from what the file states for the key now, sets the caption, the short description and the
+     * provenance it states, shared by the title, the key, the control's wrapper and the controls inside it
+     * (ADR-458 §1), and opens or closes the row as its list holds its key.
      */
     void load(Optional<ProfileEdit.Stated> inFile) {
         loaded = inFile;
@@ -586,6 +609,7 @@ final class ProfileRow {
             }
             children.add(box);
             tags.getChildren().setAll(children);
+            captionControlsUnder(tags);
         };
         box.setOnAction(event -> {
             for (String piece : ProfileEdit.piecesOf(box.getText())) {
