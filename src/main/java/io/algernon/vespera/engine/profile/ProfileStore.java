@@ -43,6 +43,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * {@link Profile}'s own constructor rather than needing logic here: load, and every key the code has
  * since learned about is present and unset; save, and every answer already in the file is still
  * exactly as it was.
+ *
+ * <p>A retired key a file still names is judged, for the line that warns of it, by what sits directly under its
+ * name, written with a {@code value} beneath it or flat (ADR-464, on ADR-453 section 1 and ADR-392 section 4).
  */
 @Component
 public class ProfileStore {
@@ -86,7 +89,7 @@ public class ProfileStore {
      * of unset keys that an empty file would.
      *
      * @throws MisshapenProfileException when the file is not in the shape a profile takes — a key
-     *     nobody knows, a key written flat, or text that is not YAML — carrying the one line the
+     *     nobody knows, a key other than a retired one written flat, or text that is not YAML — carrying the one line the
      *     operator is told (#321). Jackson's own message named a Java type and no file.
      */
     public Profile load() {
@@ -115,7 +118,8 @@ public class ProfileStore {
     /**
      * Writes one line at WARN, the first time this process loads the file, naming the retired keys that hold a value:
      * a {@code value} neither null nor blank (ADR-392 section 4), where a sequence or a mapping holds a value when it
-     * has at least one entry and is unset when empty (ADR-453). A retired key unset passes silently.
+     * has at least one entry and is unset when empty (ADR-453), or, for a key written flat, what sits directly under its
+     * name judged as that value (ADR-464). A retired key unset passes silently.
      *
      * <p>Each key is judged from the parser's tokens, never from a tree: a scalar is read as the text written, so a
      * number Jackson cannot read, {@code .nan} or {@code .inf}, holds a value and fails nothing.
@@ -127,8 +131,8 @@ public class ProfileStore {
                 while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
                     String key = parser.currentName();
                     JsonToken block = parser.nextToken();
-                    if (RETIRED_KEYS.contains(key) && block == JsonToken.START_OBJECT) {
-                        if (valueOfTheBlockHoldsAValue(parser)) {
+                    if (RETIRED_KEYS.contains(key)) {
+                        if (whatSitsUnderTheKeyHoldsAValue(parser, block)) {
                             holdingKeys.add(key);
                         } else {
                             holdingKeys.remove(key);
@@ -152,33 +156,51 @@ public class ProfileStore {
     }
 
     /**
-     * Whether the {@code value} of the block the parser stands at the start of holds a value (ADR-453 section 1): a
-     * sequence or mapping with at least one entry, a scalar neither null nor blank. Leaves the parser at the block's
-     * end, and never asks a scalar for its number.
+     * Whether what sits directly under a retired key's name holds a value (ADR-464). A scalar or a sequence is judged
+     * as if it were the {@code value}; a mapping is judged by its {@code value} when it has any of {@code value},
+     * {@code provenance} or {@code measurement}, and otherwise as a flat container, holding a value when it has any
+     * entry. The parser stands on {@code token}, the first token under the key, and is left at the end of it.
      */
-    private static boolean valueOfTheBlockHoldsAValue(JsonParser parser) {
+    private static boolean whatSitsUnderTheKeyHoldsAValue(JsonParser parser, JsonToken token) {
+        if (token != JsonToken.START_OBJECT) {
+            return theValueHoldsAValue(parser, token);
+        }
+        boolean named = false;
+        boolean anyEntry = false;
         boolean holds = false;
         while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+            anyEntry = true;
             String field = parser.currentName();
-            JsonToken token = parser.nextToken();
-            if (!"value".equals(field)) {
-                parser.skipChildren();
-                continue;
-            }
-            if (token == JsonToken.START_ARRAY || token == JsonToken.START_OBJECT) {
-                JsonToken end = token == JsonToken.START_ARRAY ? JsonToken.END_ARRAY : JsonToken.END_OBJECT;
-                holds = parser.nextToken() != end;
-                if (holds) {
-                    // the first entry is under the parser: step over it and its siblings to the container's end
-                    do {
-                        parser.skipChildren();
-                    } while (parser.nextToken() != end);
-                }
+            JsonToken entry = parser.nextToken();
+            if ("value".equals(field)) {
+                named = true;
+                holds = theValueHoldsAValue(parser, entry);
             } else {
-                holds = token != JsonToken.VALUE_NULL && !parser.getString().isBlank();
+                named |= "provenance".equals(field) || "measurement".equals(field);
+                parser.skipChildren();
             }
         }
-        return holds;
+        return named ? holds : anyEntry;
+    }
+
+    /**
+     * Whether the value the parser stands on holds a value (ADR-453 section 1): a sequence or mapping with at least
+     * one entry, a scalar neither null nor blank. Leaves the parser at the value's end, and never asks a scalar for
+     * its number.
+     */
+    private static boolean theValueHoldsAValue(JsonParser parser, JsonToken token) {
+        if (token == JsonToken.START_ARRAY || token == JsonToken.START_OBJECT) {
+            JsonToken end = token == JsonToken.START_ARRAY ? JsonToken.END_ARRAY : JsonToken.END_OBJECT;
+            boolean holds = parser.nextToken() != end;
+            if (holds) {
+                // the first entry is under the parser: step over it and its siblings to the container's end
+                do {
+                    parser.skipChildren();
+                } while (parser.nextToken() != end);
+            }
+            return holds;
+        }
+        return token != JsonToken.VALUE_NULL && !parser.getString().isBlank();
     }
 
     /** Writes the profile out whole, creating the working directory if it is not there yet. */

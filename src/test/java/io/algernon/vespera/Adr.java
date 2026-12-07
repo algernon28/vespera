@@ -3510,6 +3510,15 @@ public final class Adr {
             + "0463-a-compiler-warning-fails-the-build-and-every-lint-is-on-but-four.md";
 
     /**
+     * ADR-464 -- a retired key written flat, a scalar, a sequence or a mapping naming none of {@code value}, {@code
+     * provenance} and {@code measurement} directly under its name, is judged as though it were its {@code value}, by
+     * ADR-453 section 1's table, and named in ADR-392 section 4's line where it holds a value (amends ADR-392 section 4
+     * and ADR-453 section 1).
+     */
+    public static final String A_RETIRED_KEY_WRITTEN_WITH_NO_VALUE_BENEATH_IT_IS_JUDGED_AS_ITS_VALUE = FILE
+            + "0464-a-retired-key-written-with-no-value-beneath-it-is-judged-as-its-value.md";
+
+    /**
      * ADR-465 -- a test of a caption that claims it opens rests the pointer on the control, through RestingPointer, and
      * does not only read the installed text; a build check holds it, with an allow list of the classes whose claim is the
      * caption's words alone (rests on ADR-462; read with ADR-458 section 2).
