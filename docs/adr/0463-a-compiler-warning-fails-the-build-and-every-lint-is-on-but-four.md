@@ -14,23 +14,23 @@
 
 **A warning failed nothing.** `maven-compiler-plugin` compiled with the parent's defaults (ADR-216 §2), so what the compiler warned of was printed among a build's lines, or summed up in a note, and the build went on. A warning was met only when someone happened to read those lines: four deprecated or unchecked calls in the test tree, and a deprecated call in `ProfileStore`, were each found that way, long after they were written, and changed on their own.
 
-**What was measured.** `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, once the `dangling-doc-comments` warnings in `pipeline` and the tests and the `restricted` warnings in `DisplayPresence` were answered, as *What `-Xlint:all` found besides* below has it:
+**What was measured**, on the tree of commit 14d00f61, this record's branch with `main` at a4e4f8f4 merged into it: `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, once the `dangling-doc-comments` warnings in `pipeline` and the tests and the `restricted` warnings in `DisplayPresence` were answered, as *What `-Xlint:all` found besides* below has it. The counts are that tree's, and move with every test written since; the kinds are what §2 decides on.
 
 | Lint | `src/main` | `src/test` | What it warns of |
 | --- | --- | --- | --- |
 | `processing` | 0 | 0 | Nothing: no warning, in either tree, and none with `-proc:full` either |
-| `serial` | 40 | 1 | 38 serializable classes, exceptions, with no `serialVersionUID`, and 3 exceptions each with a non-transient instance field declared with a type that is not serializable |
+| `serial` | 40 | 1 | 38 serializable classes, throwables, with no `serialVersionUID`, and 3 exceptions each with a non-transient instance field declared with a type that is not serializable |
 | `classfile` | 19 | 0 | A dependency's class files naming Kotlin's annotations, which are not on the class path |
-| `try` | 8 | 247 | Three kinds, below |
+| `try` | 8 | 251 | 259 in all, of the three kinds below: 242 fixtures' `close()` that may throw `InterruptedException`, `WindowForTests` 238 of them, `OpenWindow` 3 and `ClosesThenAnswers` 1; 16 resources never named in their block; 1 early `close()` |
 | `dangling-doc-comments` | 1 | 0 | The doc comment of a deleted method in `embedding`, `RelevanceScoring`, standing above `scoresFor`'s own |
 
-**The 255 `try` warnings are of three kinds**:
+**The `try` warnings are of three kinds**:
 
-- **238, a resource whose `close()` may throw `InterruptedException`**: each a test fixture whose `AutoCloseable.close()` is declared to throw `Exception`, `WindowForTests` 234 of them, `EveryBarOfTheStepsCarriesItsPercentTest`'s `OpenWindow` 3 and `StageTwoWaitsForAConverterStillStartingTest`'s `ClosesThenAnswers` 1;
-- **16, a resource never named in the body of its `try`**, each held for the block's span:
-  - 11 locks: 5 `ContainerLock`s in `ContainerStarter`, and 6 `FileLock`s in tests, 2 in `AnEarlierVersionsLockRefusesAStartTest` and 1 each in `ContainerStartTest`, `DockerShutDownTest`, `MachineLockTest` and `TheNvidiaToolkitIsInstalledAsRootTest`;
-  - 5 others: a directory listing in `CorpusRootCheck`, a stream in `ExtractionItemProcessor`, a server in `ServeCommand`, a stream in `ShippedConfigurationTest` and a socket in `ConfigurationFilesTaskletTest`;
-- **1, an explicit call to `close()` on a resource of a `try`**: in `ConfigurationFilesTaskletTest`.
+- **A resource whose `close()` may throw `InterruptedException`**, most of them: each a use of a test fixture whose `AutoCloseable.close()` is declared to throw `Exception`, `WindowForTests`, `EveryBarOfTheStepsCarriesItsPercentTest`'s `OpenWindow` and `StageTwoWaitsForAConverterStillStartingTest`'s `ClosesThenAnswers`; each test that opens a window adds one;
+- **A resource never named in the body of its `try`**, held for the block's span:
+  - locks: `ContainerLock`s in `ContainerStarter`, and `FileLock`s in `AnEarlierVersionsLockRefusesAStartTest`, `ContainerStartTest`, `DockerShutDownTest`, `MachineLockTest` and `TheNvidiaToolkitIsInstalledAsRootTest`;
+  - and others: a directory listing in `CorpusRootCheck`, a stream in `ExtractionItemProcessor`, a server in `ServeCommand`, a stream in `ShippedConfigurationTest` and a socket in `ConfigurationFilesTaskletTest`;
+- **An explicit call to `close()` on a resource of a `try`**: in `ConfigurationFilesTaskletTest`.
 
 **What `-Xlint:all` found besides**, and this record's change answers:
 
@@ -55,7 +55,7 @@
 | --- | --- |
 | `serial` | No exception of the tree is serialized; a `serialVersionUID` on each of 38 classes, and `transient` or a serializable type on 3 exceptions' fields, would be written for a use that does not exist. |
 | `classfile` | No code here can change a dependency's class files, and putting Kotlin's annotations on the class path to quiet it is a dependency no decision requires (ADR-046). |
-| `try` | Of its three kinds: the 238 are the fixtures' `close()` signatures, which this record does not change; the 16, 11 locks and 5 listings, streams, a server and a socket, are resources held for the block's span on purpose, the block being the hold; the 1 is a test closing a resource early, which the test means to do. |
+| `try` | Of its three kinds: most are the fixtures' `close()` signatures, which this record does not change; the resources never named, locks, a listing, streams, a server and a socket, are held for the block's span on purpose, the block being the hold; the early `close()` is a test closing a resource before its block ends, which the test means to do. |
 | `dangling-doc-comments` | Off until §3's change, and on from it. |
 
 **Every other lint is on**: `deprecation`, `removal`, `unchecked`, `rawtypes`, `restricted` and the rest, and **`processing`**: it warns of nothing here, and this section turns off only lints that warn. **So is any lint a later JDK adds to `all`**: a JDK that brings one fails the build where the tree trips it, until the warning is answered as §4 has it or a later record turns the lint off.
@@ -91,8 +91,8 @@ Every misplaced doc comment the lint found in `pipeline` and in the tests is mov
 - **Turning `processing` off.** It warns of nothing here, so turning it off would silence no warning, and §2 turns off only lints that warn.
 - **Removing `RelevanceScoring`'s orphaned comment now**, so the lint is on from the first. Four runs re-minted, an arrangement approved again and every cluster's generation call made again, for a comment (ADR-216 §1).
 - **Keeping `dangling-doc-comments` on and marking `RelevanceScoring` `@SuppressWarnings`.** The mark is an edit to `embedding` too, and costs the same re-mint.
-- **`@SuppressWarnings("try")` at each of the 255 sites.** 255 marks, 238 of them on the uses of three fixtures, for a lint that warns here of nothing the tree gets wrong.
-- **Narrowing the three fixtures' `close()` to throw no `InterruptedException`**, which would take the 238 away and leave 17. A change to `WindowForTests` and two other fixtures, and to every test that closes one, outside what this record decides; it may be made on its own, and the lint still stays off for the 17 (§2).
+- **`@SuppressWarnings("try")` at each site.** A mark on every use of three fixtures, one more with each test that opens a window, and on each held resource, for a lint that warns here of nothing the tree gets wrong.
+- **Narrowing the three fixtures' `close()` to throw no `InterruptedException`**, which would take the most numerous kind away. A change to `WindowForTests` and two other fixtures, and to every test that closes one, outside what this record decides; it may be made on its own, and the lint still stays off for the resources never named and the early `close()` (§2).
 - **Adding Kotlin's annotations to the class path to quiet `classfile`.** A dependency no decision requires, to silence a warning about another's class files.
 - **A `serialVersionUID` on every exception.** Nothing serializes one.
 - **The rule in CI alone.** A build that passed on the operator's machine would fail in CI, and a warning would be met after it was pushed, not when it was written.
