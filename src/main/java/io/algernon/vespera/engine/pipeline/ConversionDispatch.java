@@ -79,7 +79,8 @@ import org.springframework.batch.infrastructure.item.ItemStreamReader;
  *
  * <p>A file this reader cannot hash is no longer a failure of the step (ADR-210 section 5, which amends
  * ADR-206 section 7): the reader asks whether the corpus root can still be listed, which stops the step
- * from {@link #read} if it cannot, and otherwise files the occurrence in {@link PendingConversions} as one
+ * from {@link #read} if it cannot, or from {@link PendingConversions#take} while it waits and reads
+ * (ADR-466 section 7), and otherwise files the occurrence in {@link PendingConversions} as one
  * that could not be read, with the cause, and dispatches no call. The processor finds it there before it
  * hashes anything and gives it its verdict on its turn.
  *
@@ -228,8 +229,8 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
             try {
                 contentHash = extractor.contentHashFor(file);
             } catch (UncheckedIOException cannotHash) {
-                // ADR-210: ask whether the archive has gone, which stops the step from read(); if it has
-                // not, file the occurrence as one that could not be read and dispatch no call. The
+                // ADR-210: ask whether the archive has gone, which stops the step, from read() or, while
+                // PendingConversions#take waits, from there (ADR-466 section 7); if it has not, file the occurrence as one that could not be read and dispatch no call. The
                 // processor gives it the verdict on its turn, so the drain's order is unchanged.
                 new CorpusRootCheck(stageRuns.canonicalRoot()).requireListable();
                 pending.dispatchCouldNotBeRead(occurrenceId, CorpusRootCheck.reported(cannotHash.getCause()));
@@ -295,7 +296,6 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
     @Override
     public void close() {
         closed = true;
-        pending.readWhileWaitingWith(null);
         try {
             if (opened) {
                 delegate.close();
@@ -304,6 +304,7 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
             workers.shutdownNow();
             readAhead.forEach(pending::abandon);
             readAhead.clear();
+            pending.readWhileWaitingWith(null);
         }
     }
 }

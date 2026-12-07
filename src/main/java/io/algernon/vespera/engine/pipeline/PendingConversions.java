@@ -93,17 +93,9 @@ class PendingConversions {
     boolean holdsALostConnection() {
         for (Entry entry : pending.values()) {
             Future<DoclingResponse> future = entry.future();
-            if (future.isDone() && !future.isCancelled()) {
-                try {
-                    future.get();
-                } catch (ExecutionException e) {
-                    if (e.getCause() instanceof DoclingConnectionLostException) {
-                        return true;
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
+            if (future.state() == Future.State.FAILED
+                    && future.exceptionNow() instanceof DoclingConnectionLostException) {
+                return true;
             }
         }
         return false;
@@ -116,6 +108,10 @@ class PendingConversions {
      * decided on its own thread (ADR-140 section 3), placed once the answer is in hand. {@code
      * contentHash} is the key the reader looked the cache up under, which {@link #keyOf} hands to the
      * processor so that it records that value and hashes no file a second time (ADR-206 section 2).
+     *
+     * <p>The caller's contract (ADR-216 section 7): once a read-while-waiting hook is registered, {@code
+     * future} must run {@link #answeredSignal()} when it completes, or a {@link #take} waiting on it is
+     * never woken.
      */
     void dispatch(
             OccurrenceId occurrenceId,

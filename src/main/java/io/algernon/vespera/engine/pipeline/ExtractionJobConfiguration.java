@@ -119,10 +119,9 @@ public class ExtractionJobConfiguration {
 
     /**
      * The most occurrences {@link ConversionDispatch} holds dispatched and not yet taken while the step
-     * waits on a slow conversion (ADR-466 section 4). A code default and not a profile value, for ADR-140
-     * section 1's reason: it says what the machine carries and nothing about the corpus. 512 covers the
-     * roughly 315 conversions the measured stall forwent with room to spare, and is 32 chunks. It bounds
-     * answers held on the heap, each carrying the converter's JSON, and counts answers, not bytes.
+     * waits on a slow conversion (ADR-466 section 4). It bounds the answers held on the heap, each carrying
+     * the converter's JSON, and counts answers, not bytes. A code default and not a profile value, for
+     * ADR-140 section 1's reason: it says what the machine carries and nothing about the corpus.
      */
     static final int MOST_DISPATCHED_AND_NOT_TAKEN = 512;
 

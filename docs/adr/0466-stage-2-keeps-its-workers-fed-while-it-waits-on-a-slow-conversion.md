@@ -123,9 +123,9 @@ The stop comes from `take`, inside the processor, where ADR-210 §3 has it come 
 | `engine.pipeline.ConversionDispatchFeedsWhileWaitingTest.nothingIsReadWhileAnAnswerThatLostItsConnectionWaitsToBeTaken` | §3: an answer that lost its connection, held and not taken, stops reading though a worker is free; once it is taken, the next wait reads to the end of the listing |
 | `engine.pipeline.ConversionDispatchFeedsWhileWaitingTest.anAnswerWakesTheStepThroughTheStepScopedPendingConversionsItIsBuiltWith` | §1, ADR-140 §3: through the step-scoped proxy `ExtractionJobConfiguration`'s `extractionPendingConversions` is, with a step bound to the test's thread alone, the held call let go while the step waits on it wakes the step with its answer |
 
-`anAnswerWakesTheStepThroughTheStepScopedPendingConversionsItIsBuiltWith` is the one test handed the shipped bean rather than a `PendingConversions` of its own. A worker's thread has no step bound, so a call that signals its answer through the proxy fails on the worker, and the step waits for a wake that never comes: the stage hung so before this test was written. Its second thread interrupts a wait no answer ended within 20 s, so that fault fails the test instead of hanging it.
+`anAnswerWakesTheStepThroughTheStepScopedPendingConversionsItIsBuiltWith` is the one test handed the shipped bean rather than a `PendingConversions` of its own. A worker's thread has no step bound, so a call that signals its answer through the proxy fails on the worker, and the step waits for a wake that never comes. Its second thread interrupts a wait no answer ended within 20 s, so that fault fails the test instead of hanging it.
 
-`waitingForEveryDispatchedConversionReadsNothingMore` holds a rule ADR-184 §2 already had, which reading while waiting must not undo: it fails against an `awaitAllDispatched` that reads as `take` now does.
+`waitingForEveryDispatchedConversionReadsNothingMore` holds a rule ADR-184 §2 already had, which reading while waiting must not undo: it fails against an `awaitAllDispatched` that reads as `take` does.
 
 No test holds §1's last bullet, that `take` reads nothing once the reader is closed: Spring Batch closes the reader only after the step's last item, and no `take` follows.
 

@@ -153,7 +153,7 @@ class ConversionDispatchTest {
     }
 
     @Test
-    @Story("A step that ends with documents asked ahead")
+    @Story("A step that ends with occurrences asked ahead")
     @DisplayName("When the step ends with documents asked ahead and not yet handed over, their conversions are dropped and nothing is kept for them")
     void closingDropsWhatWasAskedAheadAndKeepsNothingForIt(@TempDir Path root) throws Exception {
         Corpus corpus = corpusOf(root, DOCUMENTS);
