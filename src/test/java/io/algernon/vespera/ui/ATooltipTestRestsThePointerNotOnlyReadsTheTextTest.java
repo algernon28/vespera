@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 /**
  * A test of the control panel that reads a caption's installed text proves what the caption says and nothing of
  * whether it opens for the operator, which is how a caption that never opened over an enabled control shipped green
- * (ADR-462). So a test class under {@code src/test/java/io/algernon/vespera/ui} that reads one, by a control's
+ * (ADR-462), and ADR-464 holds the rule. So a test class under {@code src/test/java/io/algernon/vespera/ui} that reads one, by a control's
  * {@code getTooltip()}, by {@code WindowForTests.caption(}, or by the {@code javafx.scene.control.Tooltip} property
  * key, also uses {@link RestingPointer}, or is in {@link #READING_THE_WORDS_IS_ENOUGH_THERE}, each with the reason.
  *
@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 @Feature("The control panel")
 @Issue("976")
 @Link(name = "ADR-462", url = Adr.A_CAPTION_OPENS_OVER_THE_CONTROL_IT_EXPLAINS, type = "adr")
+@Link(name = "ADR-464", url = Adr.A_TEST_OF_A_CAPTION_RESTS_THE_POINTER_AND_DOES_NOT_ONLY_READ_ITS_TEXT, type = "adr")
 class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
 
     private static final Path THE_CONTROL_PANELS_TESTS = Path.of("src/test/java/io/algernon/vespera/ui");
@@ -46,14 +47,19 @@ class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
             "getTooltip\\(\\)|WindowForTests\\.caption\\(|\"javafx\\.scene\\.control\\.Tooltip\"");
 
     /** What shows the caption is opened: the shared pointer's name. */
-    static final Pattern RESTS_THE_POINTER = Pattern.compile("\\bRestingPointer\\b");
+    static final Pattern RESTS_THE_POINTER = Pattern.compile("\\bRestingPointer\\.");
+
+    /** A block comment or a line comment, which names a class without using it; the {@code //} of a URL is not one. */
+    private static final Pattern A_COMMENT = Pattern.compile("(?s:/\\*.*?\\*/)|(?<!:)//[^\\n]*");
 
     /** Classes that read the words only, each with why the words are all its claim is about. */
     static final Map<String, String> READING_THE_WORDS_IS_ENOUGH_THERE = Map.ofEntries(
             Map.entry("EachStepHasAChartBeneathItsLegTest",
-                    "reads a chart node's text to tell the charts apart; its claim is their layout, not a caption"),
+                    "claims the value words a marker's caption holds, not that it opens"),
             Map.entry("EveryTooltipWrapsAtAReadableWidthTest",
-                    "claims the width a tooltip wraps at, which is a property of the installed tooltip, not of its opening"),
+                    "measures the width a tooltip draws at, opening it by mouse events fired at the node itself, "
+                            + "which skip the picking RestingPointer's pointer does; moving it onto RestingPointer "
+                            + "wants that to hand over the open tooltip, not its text"),
             Map.entry("ExplanationsAreCaptionsOnMouseOverTest",
                     "claims which controls carry a caption and what it says; opening over a control is held by "
                             + "ACaptionOpensOverTheControlItExplainsTest"),
@@ -82,8 +88,9 @@ class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
         List<String> unproven = new ArrayList<>();
         List<String> staleEntries = new ArrayList<>();
         sources.forEach((name, text) -> {
-            boolean reads = READS_A_CAPTION.matcher(text).find();
-            boolean rests = RESTS_THE_POINTER.matcher(text).find();
+            String code = A_COMMENT.matcher(text).replaceAll("");
+            boolean reads = READS_A_CAPTION.matcher(code).find();
+            boolean rests = RESTS_THE_POINTER.matcher(code).find();
             boolean listed = READING_THE_WORDS_IS_ENOUGH_THERE.containsKey(name);
             if (reads && !rests && !listed) {
                 unproven.add(name);
@@ -111,12 +118,18 @@ class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
         String viaHelper = "String c = WindowForTests.caption(root, \"id\");";
         String viaKey = "node.getProperties().get(\"javafx.scene.control.Tooltip\");";
         String resting = wordsOnly + " RestingPointer.captionOpenedOver(window, on, \"id\");";
+        String namedInAComment = wordsOnly + " // RestingPointer.captionOpenedOver is not used here";
         claim("a class reading the text through a control, the helper or the key reads a caption",
                 () -> assertThat(List.of(wordsOnly, viaHelper, viaKey))
                         .allSatisfy(text -> assertThat(READS_A_CAPTION.matcher(text).find()).isTrue()));
         claim("a class naming RestingPointer rests the pointer, and one that does not, does not", () -> {
             assertThat(RESTS_THE_POINTER.matcher(resting).find()).isTrue();
             assertThat(RESTS_THE_POINTER.matcher(wordsOnly).find()).isFalse();
+        });
+        claim("a class naming RestingPointer only in a comment does not rest the pointer", () -> {
+            String code = A_COMMENT.matcher(namedInAComment).replaceAll("");
+            assertThat(RESTS_THE_POINTER.matcher(code).find()).isFalse();
+            assertThat(READS_A_CAPTION.matcher(code).find()).isTrue();
         });
     }
 
