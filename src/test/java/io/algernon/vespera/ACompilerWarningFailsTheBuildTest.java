@@ -18,10 +18,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * A compiler warning fails the build, in {@code src/main} and {@code src/test} alike, with every lint on but five
+ * A compiler warning fails the build, in {@code src/main} and {@code src/test} alike, with every lint on but four
  * (ADR-463 §1, §2): the compiler plugin's own configuration shows warnings, fails on any, and turns on
- * {@code -Xlint:all} less {@code processing}, {@code serial}, {@code classfile}, {@code try} and
- * {@code dangling-doc-comments}; it names no annotation processor, so ADR-216 §2's removal stands.
+ * {@code -Xlint:all} less {@code serial}, {@code classfile}, {@code try} and {@code dangling-doc-comments},
+ * {@code processing} among those on; it names no annotation processor, so ADR-216 §2's removal stands.
  *
  * <p>The pom is read as written, not as Maven resolves it. That the compiler then fails on a warning is the
  * compiler's, held by every compile of the tree.
@@ -40,14 +40,13 @@ class ACompilerWarningFailsTheBuildTest {
     /** The lint argument's head: every lint the compiler knows, a later JDK's included. */
     private static final String EVERY_LINT = "-Xlint:all";
 
-    /** The five lints ADR-463 §2 turns off, each for a reason of its own. */
-    private static final List<String> THE_FIVE_OFF =
-            List.of("processing", "serial", "classfile", "try", "dangling-doc-comments");
+    /** The four lints ADR-463 §2 turns off, each for a reason of its own. */
+    private static final List<String> THE_FOUR_OFF = List.of("serial", "classfile", "try", "dangling-doc-comments");
 
     @Test
     @Story("A compiler warning is met where it is written")
-    @DisplayName("The compiler fails the build on any warning, in the code and the tests alike, with every lint on but five")
-    void theCompilerFailsOnAnyWarningWithEveryLintOnButFive() throws Exception {
+    @DisplayName("The compiler fails the build on any warning, in the code and the tests alike, with every lint on but four")
+    void theCompilerFailsOnAnyWarningWithEveryLintOnButFour() throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         Element project = factory.newDocumentBuilder().parse(POM.toFile()).getDocumentElement();
@@ -77,8 +76,9 @@ class ACompilerWarningFailsTheBuildTest {
                         .isEqualTo("append"));
         claim("one argument sets the lints, and it turns every one of them on",
                 () -> assertThat(lintArguments).singleElement().asString().startsWith(EVERY_LINT + ","));
-        claim("the lints turned off are processing, serial, classfile, try and dangling-doc-comments, and no other",
-                () -> assertThat(lintsOff(lintArguments.getFirst())).containsExactlyInAnyOrderElementsOf(THE_FIVE_OFF));
+        claim("the lints turned off are serial, classfile, try and dangling-doc-comments, and no other, processing"
+                        + " staying on",
+                () -> assertThat(lintsOff(lintArguments.getFirst())).containsExactlyInAnyOrderElementsOf(THE_FOUR_OFF));
         claim("the compiler names no annotation processor, so the block ADR-216 took out of the pom stays out",
                 () -> assertThat(List.of(child(configuration, "annotationProcessorPaths") == null,
                                 child(configuration, "annotationProcessors") == null))

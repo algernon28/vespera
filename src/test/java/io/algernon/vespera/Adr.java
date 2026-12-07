@@ -3483,13 +3483,13 @@ public final class Adr {
 
     /**
      * ADR-463 -- a compiler warning in src/main or src/test fails the build: maven-compiler-plugin shows warnings,
-     * fails on any, and compiles with every lint on but processing, serial, classfile, try and dangling-doc-comments,
-     * the last held off until the next change that already re-mints embedding removes RelevanceScoring's orphaned doc
-     * comment; a warning is answered at its site, and a single site is marked only where a recorded decision permits
-     * what it warns of (rests on ADR-046; read with ADR-216 sections 1, 2 and 7).
+     * fails on any, and compiles with every lint on but serial, classfile, try and dangling-doc-comments, processing
+     * among those on, the last held off until the next change that already re-mints embedding removes
+     * RelevanceScoring's orphaned doc comment; a warning is answered at its site, and a single site is marked only
+     * where a recorded decision permits what it warns of (rests on ADR-046; read with ADR-216 sections 1, 2 and 7).
      */
     public static final String A_COMPILER_WARNING_FAILS_THE_BUILD = FILE
-            + "0463-a-compiler-warning-fails-the-build-and-every-lint-is-on-but-five.md";
+            + "0463-a-compiler-warning-fails-the-build-and-every-lint-is-on-but-four.md";
 
     private Adr() {
     }
