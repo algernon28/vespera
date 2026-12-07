@@ -338,6 +338,9 @@ final class ProgressCharts {
             }
             chart.say(wordsOf(drawn));
             setAxes(chart, drawn);
+            // ADR-467 §4: decided at each reading, as the chart's words are
+            ((NumberAxis) chart.getYAxis()).setLabel(
+                    drawn != null && drawn.doneInCharacters() ? "Done (characters)" : axisOf(entry.getKey()));
             showsThePlot(chart, holdsAPoint(drawn));
             if (drawn == null) {
                 chart.setLegendVisible(false);

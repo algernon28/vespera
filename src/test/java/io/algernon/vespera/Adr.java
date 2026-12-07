@@ -3526,6 +3526,15 @@ public final class Adr {
     public static final String A_TEST_OF_A_CAPTION_RESTS_THE_POINTER_AND_DOES_NOT_ONLY_READ_ITS_TEXT = FILE
             + "0465-a-test-of-a-caption-rests-the-pointer-and-does-not-only-read-its-text.md";
 
+    /**
+     * ADR-467 -- embedding scoring's chart {@code done}, and its {@code done} and {@code total} in the report, are the
+     * letters and digits it has embedded and embeds in all, moving with each chunk of the occurrence being embedded;
+     * its chart's file names them with {@code doneUnit}, the value axis says characters, and a step run again counts
+     * from 0 (amends ADR-446 section 1's row of embedding scoring, ADR-459 section 2 and ADR-432 sections 2 and 4).
+     */
+    public static final String EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED = FILE
+            + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
+
     private Adr() {
     }
 }

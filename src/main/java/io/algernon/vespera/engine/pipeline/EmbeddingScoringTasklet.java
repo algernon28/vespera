@@ -8,13 +8,16 @@ import io.algernon.vespera.engine.extraction.ChunkingRule;
 import io.algernon.vespera.engine.extraction.DoclingExtractor;
 import io.algernon.vespera.engine.extraction.DoclingResponse;
 import io.algernon.vespera.engine.extraction.ExtractionCacheKeys;
+import io.algernon.vespera.engine.extraction.ExtractionMetrics;
 import io.algernon.vespera.engine.extraction.ExtractorIdentity;
 import io.algernon.vespera.engine.extraction.HybridChunker;
 import io.algernon.vespera.engine.ledger.Ledger;
 import io.algernon.vespera.engine.ledger.OccurrenceId;
 import io.algernon.vespera.engine.ledger.RunId;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -82,6 +85,7 @@ class EmbeddingScoringTasklet implements Tasklet {
     private final ModelPull modelPull;
     private final ExtractionCacheKeys cacheKeys;
     private final RecordedClosingLines recordedClosingLines;
+    private final ExtractionMetrics extractionMetrics;
 
     EmbeddingScoringTasklet(
             SeedGate seedGate,
@@ -95,7 +99,9 @@ class EmbeddingScoringTasklet implements Tasklet {
             UnusableSeeds unusableSeeds,
             ModelPull modelPull,
             JdbcTemplate jdbcTemplate,
-            RecordedClosingLines recordedClosingLines) {
+            RecordedClosingLines recordedClosingLines,
+            ExtractionMetrics extractionMetrics) {
+        this.extractionMetrics = extractionMetrics;
         this.recordedClosingLines = recordedClosingLines;
         this.seedGate = seedGate;
         this.usableSeedGate = usableSeedGate;
@@ -162,19 +168,32 @@ class EmbeddingScoringTasklet implements Tasklet {
                             scoring.value(),
                             survivorCount,
                             usableSeeds.size());
+                    // ADR-467 section 2: summed before the first chunk is sent, a page of survivors at a time
+                    long totalCharacters = TimedStatement.of(
+                            STAGE,
+                            "summing",
+                            "summed",
+                            "the characters of the corpus survivors and usable seeds",
+                            () -> {
+                                long[] sum = {0L};
+                                ledger.verdicts().eachPageOfSurvivors(
+                                        measurementRun, page -> sum[0] += charactersOf(extractionRun, page));
+                                return sum[0] + charactersOf(measurementRun, usableSeeds);
+                            });
+                    CharactersEmbedded characters = CharactersEmbedded.over(totalCharacters);
                     StageProgress survivorsDone =
                             StageProgress.over("Stage 5c (embedding scoring, corpus survivors)", survivorCount);
                     StageProgress survivorChunks =
                             StageProgress.running("Stage 5c (embedding scoring, corpus survivor chunks)");
                     for (OccurrenceId occurrenceId : ledger.verdicts().survivors(measurementRun)) {
-                        rechunkAndEmbed(extractionRun, occurrenceId, modelName, survivorChunks);
+                        rechunkAndEmbed(extractionRun, occurrenceId, modelName, survivorChunks, characters);
                         survivorsDone.itemDone();
                     }
                     StageProgress seedsDone =
                             StageProgress.over("Stage 5c (embedding scoring, seeds)", usableSeeds.size());
                     StageProgress seedChunks = StageProgress.running("Stage 5c (embedding scoring, seed chunks)");
                     for (OccurrenceId occurrenceId : usableSeeds) {
-                        rechunkAndEmbed(measurementRun, occurrenceId, modelName, seedChunks);
+                        rechunkAndEmbed(measurementRun, occurrenceId, modelName, seedChunks, characters);
                         seedsDone.itemDone();
                     }
                     if (!stageRuns.embeddingModelArtefactStillReported()) {
@@ -252,13 +271,18 @@ class EmbeddingScoringTasklet implements Tasklet {
      * converted: a conversion missing under a recorded key stops the step.
      */
     private void rechunkAndEmbed(
-            RunId keyRun, OccurrenceId occurrenceId, String modelName, StageProgress chunksEmbedded) {
+            RunId keyRun,
+            OccurrenceId occurrenceId,
+            String modelName,
+            StageProgress chunksEmbedded,
+            CharactersEmbedded characters) {
         String contentHash = cacheKeys.requireForOccurrence(occurrenceId, keyRun);
         DoclingResponse response = extractor.cached(contentHash, extractorIdentity)
                 .orElseThrow(() -> new IllegalStateException("no conversion is cached under key " + contentHash
                         + ", recorded for occurrence " + occurrenceId.value() + " under run " + keyRun.value()
                         + ", for extractor identity " + extractorIdentity.value()));
         List<Chunk> chunks = hybridChunker.chunk(response.rawResponse(), contentHash, ChunkingRule.DEFAULT);
+        characters.occurrenceChunked(charactersOf(keyRun, List.of(occurrenceId)), chunks.size());
         for (Chunk chunk : chunks) {
             chunkEmbedder.embed(
                     contentHash,
@@ -267,7 +291,22 @@ class EmbeddingScoringTasklet implements Tasklet {
                     chunk.ordinal(),
                     chunk.text(),
                     modelName);
+            characters.chunkEmbedded();
             chunksEmbedded.itemDone();
         }
+        characters.occurrenceFinished();
+    }
+
+    /**
+     * The letters and digits recorded under {@code run} for {@code occurrences} (ADR-467 section 2), asked of {@link
+     * ExtractionMetrics#alphanumericCharCounts} as it is; an occurrence with no row weighs 0.
+     */
+    private long charactersOf(RunId run, java.util.Collection<OccurrenceId> occurrences) {
+        Map<OccurrenceId, Long> counts = extractionMetrics.alphanumericCharCounts(run, new ArrayList<>(occurrences));
+        long sum = 0;
+        for (Long count : counts.values()) {
+            sum += count;
+        }
+        return sum;
     }
 }
