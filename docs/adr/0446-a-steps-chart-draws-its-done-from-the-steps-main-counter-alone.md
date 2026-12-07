@@ -1,5 +1,7 @@
 # ADR-446 — A step's chart draws its `done` from the step's main counter alone
 
+> **Partly amended — see [ADR-459](0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md).** Of §2: `done` is the count the main counter has reached at the sample, once it has counted one item in the invocation, whether or not it has said a line; where it has counted none, the sample holds no `done`. §1, §2's other bullets and §3 stand.
+
 - **Date**: 2026-11-23
 - **Status**: accepted on 2026-11-23.
 - **Release**: patch

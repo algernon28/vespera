@@ -71,6 +71,11 @@ import org.springframework.batch.core.step.StepExecution;
  * {@code done}. The census keeps its entries walked, and the report's progress line and counts chart still follow the
  * last line.
  *
+ * <p>ADR-459 amends both: {@code done} is the main counter's own count at the reading, once it has counted one item
+ * in the invocation (read from {@code StageProgress} by the step execution, whether or not it has said a line), and
+ * the report's {@code done} and {@code total} are read the same way, from the same one reading of the counter, and where it
+ * has counted none off the main counter's latest line, else the step's last line.
+ *
  * <p>ADR-450 amends ADR-446 section 3: the report's {@code done} and {@code total} of a step, from which the control
  * panel draws its bar, are read off the main counter's latest line once it has said one, and off the last line before.
  *
@@ -169,6 +174,9 @@ final class JobSampler implements JobExecutionListener {
     private final java.util.Set<String> stillInside = ConcurrentHashMap.newKeySet();
 
     private final Object writing = new Object();
+
+    /** Guarded by {@link #writing}: what each step's main counter had reached as the current reading began (ADR-459). */
+    private final Map<String, StageProgress.Reached> mainReached = new HashMap<>();
 
     /**
      * One reading made at a write (ADR-267 section 2, ADR-268 section 4): {@code survivors} is -1 and
@@ -426,6 +434,17 @@ final class JobSampler implements JobExecutionListener {
             executions.put(execution.getStepName(), execution);
         }
         ShutGates shutGates = new ShutGates(job.getExecutionContext());
+        // ADR-459: each main counter is read once at this reading, count and total off one counter, and the charts and
+        // the report both take it from here, so that the bar and the chart agree
+        mainReached.clear();
+        for (Map.Entry<String, String> main : MAIN_COUNTER.entrySet()) {
+            StepExecution execution = executions.get(main.getKey());
+            StageProgress.Reached reached =
+                    execution == null ? null : StageProgress.reachedBy(execution, main.getValue());
+            if (reached != null) {
+                mainReached.put(main.getKey(), reached);
+            }
+        }
 
         Map<String, String> states = new LinkedHashMap<>();
         String running = null;
@@ -503,9 +522,16 @@ final class JobSampler implements JobExecutionListener {
             String state = states.get(step);
             // ADR-450: the bar's count and total are the main counter's latest line once it has said one, so that the
             // bar holds one fraction while the step says other counters, and the step's last line before then
+            // ADR-459: the main counter's count at the reading once it has counted one item, line or none
+            StageProgress.Reached reached = mainReached.get(step);
+            Long mainCount = reached == null ? null : reached.count();
             String mainLine = lastMainLine.get(step);
             Matcher counter = COUNTER.matcher(mainLine != null ? mainLine : lastLine.getOrDefault(step, ""));
-            boolean counted = counter.matches();
+            boolean counted = mainCount == null && counter.matches();
+            Long barDone = mainCount != null ? mainCount
+                    : counted ? Long.parseLong(counter.group(2).replace(",", "")) : null;
+            Long barTotal = mainCount != null ? reached.total()
+                    : counted && counter.group(3) != null ? Long.parseLong(counter.group(3).replace(",", "")) : null;
             Instant start = execution == null || execution.getStartTime() == null
                     ? null : execution.getStartTime().atZone(zone).toInstant();
             Instant end = execution == null || execution.getEndTime() == null
@@ -520,8 +546,8 @@ final class JobSampler implements JobExecutionListener {
                     end,
                     start == null ? null : Math.max(0, Duration.between(start, end == null ? now : end).getSeconds()),
                     lastLine.get(step),
-                    counted ? Long.parseLong(counter.group(2).replace(",", "")) : null,
-                    counted && counter.group(3) != null ? Long.parseLong(counter.group(3).replace(",", "")) : null));
+                    barDone,
+                    barTotal));
             if ("stopped at a gate".equals(state)) {
                 gateKeys.put(step, shutGates.keyOf(step));
             }
@@ -1146,11 +1172,9 @@ final class JobSampler implements JobExecutionListener {
             done = walk == null ? null : entriesWalked.get(walk);
         }
         if (done == null && stage.runStage() != null) {
-            // ADR-446 section 2: the step's main counter's latest line alone, none where it has said none
-            Matcher counter = COUNTER.matcher(lastMainLine.getOrDefault(stage.step(), ""));
-            if (counter.matches()) {
-                done = Long.parseLong(counter.group(2).replace(",", ""));
-            }
+            // ADR-459 section 1: the step's main counter's count at this sample, none before its first item
+            StageProgress.Reached reached = mainReached.get(stage.step());
+            done = reached == null ? null : reached.count();
         }
         chart.points.add(new Point(seconds, done, kindsOf(stage, runs, nowRecorded, nowDiscarded)));
         thin(chart);

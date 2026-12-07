@@ -67,7 +67,6 @@ class RelevanceLabellingReportTest {
         return new RelevanceDistribution.Sampled(new OccurrenceId(1), 0.83, new OccurrenceId(2), 1);
     }
 
-    /** The page still has to render when nothing could be previewed. */
     /** A page written before anybody has answered anything, which is every first run. */
     private static LabelledSpread.Spread noAnswers() {
         return new LabelledSpread.Spread(List.of(), List.of(), 0);
@@ -78,6 +77,7 @@ class RelevanceLabellingReportTest {
         return null;
     }
 
+    /** The page still has to render when nothing could be previewed. */
     private static List<RelevanceLabellingReport.Preview> noPreviews() {
         return List.of();
     }

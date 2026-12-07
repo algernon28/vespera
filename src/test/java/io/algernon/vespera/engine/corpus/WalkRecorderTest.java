@@ -306,7 +306,6 @@ class WalkRecorderTest {
                 () -> assertThat(looksAt(root)).isEqualTo(TWO_LOOKS));
     }
 
-    /** How many records of looking at {@code root} the database holds. */
     /**
      * What a walk recorded, read by a statement of this test's own, in the order it recorded it: since ADR-220
      * the ledger hands no caller a whole walk, and asks only whether two walks recorded the same.
@@ -333,6 +332,7 @@ class WalkRecorderTest {
                 walkId.value());
     }
 
+    /** How many records of looking at {@code root} the database holds. */
     private int looksAt(Path root) {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM walk WHERE root = ?",

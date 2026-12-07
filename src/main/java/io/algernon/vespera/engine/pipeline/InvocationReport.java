@@ -729,7 +729,8 @@ final class InvocationReport {
             each.put("ended", instant(step.ended()));
             each.put("seconds", step.seconds());
             Map<String, Object> progress = null;
-            if (step.progress() != null) {
+            // ADR-459 section 4: given where the step has a line or its main counter a count, the line null where none
+            if (step.progress() != null || step.done() != null) {
                 progress = object("line", step.progress(), "done", step.done(), "total", step.total());
             }
             each.put("progress", progress);

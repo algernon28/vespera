@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-455](0455-no-count-yet-is-said-only-by-a-chart-holding-no-point.md).** Of §2: a chart says *no count yet*, running, or *no count reported*, frozen, only where none of its lines holds a point; one whose kinds' lines hold points and whose `done` holds none says nothing over them. The rest of this record stands.
 
+> **Partly amended — see [ADR-459](0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md).** Of §1: a step's `done` and `total` in the report are its main counter's count and total at the reading, once it has counted one item, whether or not it has said a line, and the step's `progress` is given from then, its `line` null until the step says one. The rest of this record stands.
+
 - **Date**: 2026-12-03
 - **Status**: accepted on 2026-12-03.
 - **Release**: patch

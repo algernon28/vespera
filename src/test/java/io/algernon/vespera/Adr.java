@@ -3461,6 +3461,14 @@ public final class Adr {
             + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
 
     /**
+     * ADR-459 -- a step's chart's {@code done} and its {@code done} and {@code total} in the report are its main counter's
+     * count at each reading, once it has counted one item, and not only at its lines; a resumed extraction counts from 0
+     * over what it has left to read (amends ADR-446 section 2 and ADR-450 section 1).
+     */
+    public static final String A_STEPS_DONE_IS_ITS_MAIN_COUNTERS_COUNT_AT_EVERY_READING = FILE
+            + "0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md";
+
+    /**
      * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
      * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
      * ADR-432 section 8).
@@ -3490,6 +3498,16 @@ public final class Adr {
      */
     public static final String A_CAPTION_OPENS_OVER_THE_CONTROL_IT_EXPLAINS = FILE
             + "0462-a-caption-opens-over-the-control-it-explains-enabled-or-disabled.md";
+
+    /**
+     * ADR-463 -- a compiler warning in src/main or src/test fails the build: maven-compiler-plugin shows warnings,
+     * fails on any, and compiles with every lint on but serial, classfile, try and dangling-doc-comments, processing
+     * among those on, the last held off until the next change that already re-mints embedding removes
+     * RelevanceScoring's orphaned doc comment; a warning is answered at its site, and a single site is marked only
+     * where a recorded decision permits what it warns of (rests on ADR-046; read with ADR-216 sections 1, 2 and 7).
+     */
+    public static final String A_COMPILER_WARNING_FAILS_THE_BUILD = FILE
+            + "0463-a-compiler-warning-fails-the-build-and-every-lint-is-on-but-four.md";
 
     private Adr() {
     }

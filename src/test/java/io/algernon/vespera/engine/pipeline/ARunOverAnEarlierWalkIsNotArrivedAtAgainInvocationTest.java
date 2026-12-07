@@ -275,7 +275,6 @@ class ARunOverAnEarlierWalkIsNotArrivedAtAgainInvocationTest {
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
     }
 
-    /** The seed folder named, stage 4's gate open and the embedding gate open. */
     /**
      * Every value set by the operator but an approval of this arrangement: the relevance floor, so nothing is labelled,
      * and an approval naming no arrangement, so generation waits as it did before ADR-461 computed an unset one.
