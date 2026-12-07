@@ -97,7 +97,7 @@ final class Architecture {
         FINISHED("✓ finished"),
         FAILED("✕ failed"),
         STOPPED("■ stopped"),
-        GATE("⏸ " + Legs.WAITING_FOR_YOU),
+        GATE("⏸ needs you"),
         DOWN("○ down");
 
         private final String words;

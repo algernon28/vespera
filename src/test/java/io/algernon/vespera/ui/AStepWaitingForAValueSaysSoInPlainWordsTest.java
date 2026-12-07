@@ -48,10 +48,10 @@ class AStepWaitingForAValueSaysSoInPlainWordsTest {
                 new Architecture.Child(ControlPanelState.Start.RUN, false, Optional.of(HowItEnded.ENDED), List.of()),
                 null, false));
 
-        claim("the stage holding the step that waits is drawn as waiting, and its word is waiting for you",
+        claim("the stage holding the step that waits is drawn as waiting, and its word, short enough for a stage's box, is needs you",
                 () -> {
                     assertThat(lit.of(Architecture.Part.STAGE_5)).isEqualTo(Architecture.Lit.GATE);
-                    assertThat(Architecture.Lit.GATE.words()).isEqualTo("⏸ " + PLAIN);
+                    assertThat(Architecture.Lit.GATE.words()).isEqualTo("⏸ needs you");
                 });
         claim("the line above the drawing says vespera run is waiting for you at the step, and that it needs the seed"
                         + " folder, by its title and its key",
