@@ -89,7 +89,12 @@ public final class DisplayPresence {
         return value != null && !value.isBlank();
     }
 
-    /** Windows: {@code GetProcessWindowStation}'s {@code UOI_FLAGS} carry {@code WSF_VISIBLE}. */
+    /**
+     * Windows: {@code GetProcessWindowStation}'s {@code UOI_FLAGS} carry {@code WSF_VISIBLE}. Its native calls are
+     * restricted methods, which the jar's {@code Enable-Native-Access} and the tests' {@code --enable-native-access}
+     * permit.
+     */
+    @SuppressWarnings("restricted")
     private static boolean windowStationIsVisible() throws Throwable {
         final int uoiFlags = 1;
         final int wsfVisible = 1;
@@ -118,7 +123,11 @@ public final class DisplayPresence {
         }
     }
 
-    /** macOS: {@code CGSessionCopyCurrentDictionary} answers a dictionary, which is released, rather than none. */
+    /**
+     * macOS: {@code CGSessionCopyCurrentDictionary} answers a dictionary, which is released, rather than none. Its
+     * native calls are restricted methods, permitted as {@link #windowStationIsVisible()}'s are.
+     */
+    @SuppressWarnings("restricted")
     private static boolean windowServerAnswers() throws Throwable {
         try (Arena arena = Arena.ofConfined()) {
             Linker linker = Linker.nativeLinker();

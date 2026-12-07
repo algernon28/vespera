@@ -23,8 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-@CascadeSliceTest
-@Import(SeedScriptedExtractionBeans.class)
 /**
  * Ingesting a completed label file through the command an operator actually types (ADR-088, #105).
  *
@@ -32,6 +30,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * act: a person invokes it, having just finished labelling, and it writes rows under no run. The
  * claims here are about that act -- what it records, what it refuses, and that it mints nothing.
  */
+@CascadeSliceTest
+@Import(SeedScriptedExtractionBeans.class)
 @Epic("Relevance")
 @Feature("Labelling")
 @Issue("111")

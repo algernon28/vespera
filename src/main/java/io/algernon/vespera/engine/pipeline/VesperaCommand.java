@@ -663,13 +663,6 @@ public class VesperaCommand implements Callable<Integer> {
             databaseDirectory = new WorkingDirectoryOption();
         }
 
-        /**
-         * Records the answers, after refusing a {@code --db-dir} that is not the directory opened.
-         *
-         * <p>A named file is not checked against the directory it sits in. Where a file is kept says
-         * nothing about which database it belongs to; what does is the run it was generated under,
-         * which {@link LabelIngestion} compares with the sample the opened working directory holds.
-         */
         /** How the invocation in hand ended, what it counted and the closing line it printed, for the report. */
         private String endedAs;
         private Map<String, Integer> answered;
@@ -685,6 +678,13 @@ public class VesperaCommand implements Callable<Integer> {
             return exitCode;
         }
 
+        /**
+         * Records the answers, after refusing a {@code --db-dir} that is not the directory opened.
+         *
+         * <p>A named file is not checked against the directory it sits in. Where a file is kept says
+         * nothing about which database it belongs to; what does is the run it was generated under,
+         * which {@link LabelIngestion} compares with the sample the opened working directory holds.
+         */
         @Override
         public Integer call() {
             endedAs = "failed";

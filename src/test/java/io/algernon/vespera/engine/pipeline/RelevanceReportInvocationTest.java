@@ -34,8 +34,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-@CascadeSliceTest
-@Import(SeedScriptedExtractionBeans.class)
 /**
  * Stage 5's last step, driven through a whole invocation (ADR-088, #110): the page and the label
  * file have to exist where the operator will look for them, which is the one claim the rendering
@@ -44,6 +42,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * <p>A sibling of {@code RelevanceScoringInvocationTest}, on the same scripted extraction and
  * embedding beans, so the whole pipeline runs here without a Docker daemon.
  */
+@CascadeSliceTest
+@Import(SeedScriptedExtractionBeans.class)
 @Epic("Relevance")
 @Feature("Labelling")
 @Issue("110")
