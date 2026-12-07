@@ -82,7 +82,7 @@ final class ReportHtml {
 
     /** What each tile shows, as hover text: one for each tile key and each blocking kind (ADR-275 section 2). */
     private static final Map<String, String> TILE_HOVER = Map.ofEntries(
-            Map.entry("steps", "How many of the job's steps have finished or stopped at a gate."),
+            Map.entry("steps", "How many of the job's steps have finished or are waiting for you."),
             Map.entry("step", "The step running now, or the last one to run, with its state."),
             Map.entry("elapsed", "Time since this invocation started."),
             Map.entry("database", "Size of the working directory's database and, where shown, how fast it has grown per minute lately."),
@@ -421,7 +421,7 @@ final class ReportHtml {
         String shown = running != null ? running : latest;
         shownState = shown == null ? null : states.get(shown);
         tiles.add(tile("steps", "Steps finished", finished + " of " + steps.size(), null));
-        tiles.add(shown == null ? tile("step", "Step", "none yet", null) : tile("step", "Step", shown, shownState));
+        tiles.add(shown == null ? tile("step", "Step", "none yet", null) : tile("step", "Step", shown, words(shownState)));
         tiles.add(tile("elapsed", "Elapsed", clockTime(elapsed), null));
         tiles.add(tile("database", "Database size", size(bytes), growth(rate)));
         Map<String, Object> removing = asMap(report.get("removing"));
@@ -507,7 +507,7 @@ final class ReportHtml {
         return object(
                 "x", f1(TIMELINE_LABELS + (double) from / total * plot),
                 "width", f1(Math.max(2.0, (double) (to - from) / total * plot)),
-                "title", name + ": " + state + ", " + clockTime(Duration.between(start, end)));
+                "title", name + ": " + words(state) + ", " + clockTime(Duration.between(start, end)));
     }
 
     private static Map<String, Object> timeline(
@@ -551,7 +551,8 @@ final class ReportHtml {
                     to = to == null || end.isAfter(to) ? end : to;
                 }
                 rows.add(object(
-                        "name", stepName, "state", stepState, "title", StepNames.description(stepName),
+                        "name", stepName, "state", stepState, "words", words(stepState),
+                        "title", StepNames.description(stepName),
                         "textY", (long) (y + 16), "barY", (long) (y + 5),
                         "hasBar", bar != null,
                         "barX", bar == null ? "" : bar.get("x"), "barWidth", bar == null ? "" : bar.get("width"),
@@ -559,8 +560,8 @@ final class ReportHtml {
             }
             Map<String, Object> span = from == null ? null : bar(name, state, from, to, started, total, plot);
             legs.add(object(
-                    "name", name, "state", state, "open", Boolean.TRUE.equals(leg.get("open")),
-                    "title", name + ": " + state,
+                    "name", name, "state", state, "words", words(state), "open", Boolean.TRUE.equals(leg.get("open")),
+                    "title", name + ": " + words(state),
                     "hasBar", span != null,
                     "barX", span == null ? "" : span.get("x"), "barWidth", span == null ? "" : span.get("width"),
                     "barTitle", span == null ? "" : span.get("title"),
@@ -788,7 +789,7 @@ final class ReportHtml {
             Instant start = instantOf(step.get("started"));
             Map<String, Object> progress = asMap(step.get("progress"));
             rows.add(object(
-                    "name", str(step.get("name")), "state", str(step.get("state")),
+                    "name", str(step.get("name")), "state", str(step.get("state")), "words", words(str(step.get("state"))),
                     "read", count(num(step.get("read"))), "written", count(num(step.get("written"))),
                     "skipped", count(num(step.get("skipped"))),
                     "duration", step.get("seconds") == null ? "" : clockTime(Duration.ofSeconds(num(step.get("seconds")))),
@@ -796,6 +797,14 @@ final class ReportHtml {
                     "progress", str(progress.get("line"))));
         }
         return rows;
+    }
+
+    /**
+     * A step's or a leg's state as the page draws it: {@code waiting for you} for one the report gives as stopped at a
+     * gate, which its {@code data-state} keeps (ADR-455 section 9.4), and the report's word otherwise.
+     */
+    static String words(String state) {
+        return "stopped at a gate".equals(state) ? "waiting for you" : state;
     }
 
     private static List<Object> gates(List<Object> gates) {

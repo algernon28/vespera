@@ -143,6 +143,8 @@ class ClustersAreOfTheSurvivorsAsTheyStandInvocationTest {
                         + " this same scoring has removed",
                 () -> assertThat(removedAndClusteredUnder(scoring)).isZero());
 
+        // an arrangement nobody approved is written over as auto where it is arrived at (ADR-455 section 4)
+        List<String> writtenBefore = generationRunsOf(root);
         approve(arrangedBeforeTheRemovals);
         cli.run("run", root.toString());
 
@@ -151,7 +153,7 @@ class ClustersAreOfTheSurvivorsAsTheyStandInvocationTest {
                         + " that have since been removed, and with both removed nothing is left to arrange, so"
                         + " nothing is written. That an approval is of the one set of documents it was given"
                         + " for, where some are left, is the claim of the test over three documents",
-                () -> assertThat(generationRunsOf(root)).isEmpty());
+                () -> assertThat(generationRunsOf(root)).isEqualTo(writtenBefore));
         claim("and that invocation reports success, an approval that opens nothing being no failure", () -> assertThat(
                         cli.getExitCode())
                 .isZero());

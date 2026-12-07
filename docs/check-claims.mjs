@@ -295,8 +295,8 @@ const adrById = new Map(adrFiles.map((f) => [Number(f.slice(0, 4)), f]));
 // sequence where an operator would actually look.
 //
 // Every check below is derived from code, never restated here. The one exception is the
-// invocation count, which nothing in the tree can produce: four gates imply five
-// invocations only if you already know a gate implies a stop. So that one is checked for
+// invocation count, which nothing in the tree can produce: that the path is one
+// invocation holds only if you already know each value it needs is computed (ADR-455). So that one is checked for
 // internal consistency instead -- the headline against the table underneath it -- which
 // is exactly the drift #98 shipped, where its prose said five and its own table showed
 // four.
@@ -315,8 +315,8 @@ function readmeSection(heading, name) {
 
 {
   const NAME = "the invocation count";
-  const m = claim(/takes \*\*(\w+) invocations\*\*/, NAME, readme);
-  const section = readmeSection("## The path is five invocations", NAME);
+  const m = claim(/takes \*\*(\w+) invocations?\*\*/, NAME, readme);
+  const section = readmeSection("## The path is one invocation", NAME);
   if (m && section) {
     const said = wordNumber(m[1]);
     const rows = [...section.matchAll(/^\| \*\*(\d+)\*\* \|/gm)].map((r) => Number(r[1]));
@@ -1027,7 +1027,7 @@ const UNCHECKED = [
   "the ADR-052 test conventions, and whether the report a run produces actually reads that way",
   "the ADR index table's rows — a row's title and date, and whether every record has a row, are not checked; the range line above it, the boundary sentence and the order of the rows are",
   "docs/architecture.md, which this never opens — its own status line has rotted the same way",
-  "whether five invocations is still the right number — four gates imply it, and nothing counts gates",
+  "whether one invocation is still the right number — ADR-455 computes the four values a run once stopped for, and nothing counts what still stops it",
   "whether the reports README points at actually inform the value it points them at for",
   'whether following "Running it" gets an invocation past stage 2 — that needs Docker, and this starts nothing',
   "that Step 0's profile.yaml example parses — this compares its keys with the value types, and never runs ProfileStore",

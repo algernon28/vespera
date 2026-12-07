@@ -66,11 +66,11 @@ class EachWorkingDirectoryIsARowOfWhatItsReportSaysTest {
 
         WorkingDirectoryRow row = WorkingDirectoryRow.read(folder, ROME);
 
-        claim("the row is the folder's name; the root and the relevance part stopped at a gate from the run's copy,"
+        claim("the row is the folder's name; the root and the relevance part waiting for you from the run's copy,"
                         + " not the later label's, which names no root and reached no part; label on 14 November in"
                         + " Rome, though 13 November in UTC, recorded; and the two values the last report wants next",
                 () -> assertThat(row).isEqualTo(new WorkingDirectoryRow(NAME, CORPUS_ROOT,
-                        "label on 2026-11-14, recorded", "relevance, stopped at a gate",
+                        "label on 2026-11-14, recorded", "relevance, waiting for you",
                         "relevanceScoreFloor, clusterResolution")));
     }
 

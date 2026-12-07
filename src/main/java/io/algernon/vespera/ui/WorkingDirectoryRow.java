@@ -85,7 +85,7 @@ public record WorkingDirectoryRow(String name, String corpusRoot, String lastInv
         String reached = NONE;
         for (InvocationReportFile.LegState leg : report.legs()) {
             if (!NOT_STARTED.equals(leg.state())) {
-                reached = leg.name() + ", " + leg.state();
+                reached = leg.name() + ", " + Legs.drawn(leg.state());
             }
         }
         return reached;

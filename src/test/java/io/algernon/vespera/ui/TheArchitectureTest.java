@@ -272,7 +272,8 @@ class TheArchitectureTest {
         table.put("relevance-scoring", Set.of(Part.OLLAMA));
         table.put("relevance-floor", Set.of());
         table.put("clustering", Set.of(Part.REPORTS));
-        table.put("relevance-report", Set.of(Part.REPORTS));
+        // ADR-455 section 3: the relevance report labels the label file's documents with the local model
+        table.put("relevance-report", Set.of(Part.OLLAMA, Part.REPORTS));
         table.put("arrangement", Set.of(Part.OLLAMA, Part.REPORTS));
         table.put("generation", Set.of(Part.ARCHIVE, Part.OLLAMA, Part.DELIVERABLE, Part.REPORTS));
         return table;

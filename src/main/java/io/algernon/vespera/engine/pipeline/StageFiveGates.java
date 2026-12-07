@@ -59,10 +59,10 @@ final class StageFiveGates {
             return open;
         }
         if (!usable.anySeedUsable()) {
-            return shut(subject, Gate.USABLE_SEED, Optional.empty());
+            return shut(subject, Gate.USABLE_SEED, Optional.of("seedFolder"));
         }
         if (usable.seedFileCouldNotOpen()) {
-            return shut(subject, Gate.SEED_FILE_COULD_NOT_OPEN, Optional.empty());
+            return shut(subject, Gate.SEED_FILE_COULD_NOT_OPEN, Optional.of("seedFolder"));
         }
         return open;
     }
@@ -83,7 +83,7 @@ final class StageFiveGates {
         if (seedWalk.isEmpty()) {
             return shut(subject, Gate.SEED_WALK, seeds.valueWhoseAbsenceShuts());
         }
-        return new Preamble(modelName, seedWalk, Optional.empty(), Optional.empty());
+        return new Preamble(modelName, seedWalk, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /**
@@ -98,12 +98,12 @@ final class StageFiveGates {
             return shut(subject, Gate.SEED_WALK, seeds.valueWhoseAbsenceShuts());
         }
         if (!usable.anySeedUsable()) {
-            return shut(subject, Gate.USABLE_SEED, Optional.empty());
+            return shut(subject, Gate.USABLE_SEED, Optional.of("seedFolder"));
         }
         if (usable.seedFileCouldNotOpen()) {
-            return shut(subject, Gate.SEED_FILE_COULD_NOT_OPEN, Optional.empty());
+            return shut(subject, Gate.SEED_FILE_COULD_NOT_OPEN, Optional.of("seedFolder"));
         }
-        return new Preamble(Optional.empty(), seedWalk, Optional.empty(), Optional.empty());
+        return new Preamble(Optional.empty(), seedWalk, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /** One gate, and the clause its own line has always said it shuts with. */
@@ -133,19 +133,40 @@ final class StageFiveGates {
 
     private static Preamble shut(String subject, Gate gate, Optional<String> key) {
         return new Preamble(
-                Optional.empty(), Optional.empty(), Optional.of(subject + " is gated: " + gate.reason() + "."), key);
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(subject + " is gated: " + gate.reason() + "."),
+                key,
+                Optional.ofNullable(stopOf(gate, key)));
+    }
+
+    /**
+     * Where the invocation stops for {@code gate}, in plain words (ADR-455 section 6), or {@code null} where it stops
+     * at stage 4, whose own step says why.
+     */
+    private static ShutGates.Stop stopOf(Gate gate, Optional<String> key) {
+        return switch (gate) {
+            case EMBEDDING_MODEL -> NextAction.embeddingModelWanted();
+            case SEED_WALK -> key.filter("boilerplateDocumentFrequencyFloor"::equals).isPresent()
+                    ? null
+                    : NextAction.seedFolderWanted();
+            case USABLE_SEED -> NextAction.seedGaveNoText();
+            case SEED_FILE_COULD_NOT_OPEN -> NextAction.seedFileCouldNotOpen();
+        };
     }
 
     /**
      * What a step's preamble answered: the model name and finished seed walk it asked for where their
-     * gates are open, and — where one is shut — the sentence that explains it and the profile value whose
-     * absence shut it, where one did (ADR-362 section 3). It is open exactly when it carries no shut sentence.
+     * gates are open, and — where one is shut — the sentence that explains it, the profile value whose
+     * absence shut it, where one did (ADR-362 section 3), and where the invocation stops in plain words (ADR-455
+     * section 6). It is open exactly when it carries no shut sentence.
      */
     record Preamble(
             Optional<String> modelName,
             Optional<SeedGate.SeedWalk> seedWalk,
             Optional<String> shutSentence,
-            Optional<String> key) {
+            Optional<String> key,
+            Optional<ShutGates.Stop> stop) {
 
         /** Whether every gate the step named was open. */
         boolean isOpen() {

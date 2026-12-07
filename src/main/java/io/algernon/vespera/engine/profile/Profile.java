@@ -45,7 +45,9 @@ package io.algernon.vespera.engine.profile;
  *     boilerplate, and stage 4 strips those shingles before it computes signatures. Ships unset, per
  *     <b>observe before enforce</b> — stage 3 only measures document frequency (ADR-038) and judges
  *     nothing. It is read off {@code document-frequency.html}, the page stage 3 writes (ADR-262), and
- *     its {@link Measurement} points at that page. Stated as a proportion rather than an absolute count
+ *     its {@link Measurement} points at that page. Where unset, or Vespera's, a {@code vespera run} computes it at
+ *     stage 4's start from that page's rows and writes it here with its provenance (ADR-455 sections 2 and 5).
+ *     Stated as a proportion rather than an absolute count
  *     because a footer in 400 of 500 documents and one in 400 of 400,000 are different phenomena — the
  *     values {@code similarity} itself stores stay counts regardless (ADR-073's "counters, never
  *     ratios").
@@ -63,7 +65,9 @@ package io.algernon.vespera.engine.profile;
  *     it carries a {@link Measurement} pointer at the labelling report the way {@code
  *     degenerateOutputConfidenceFloor} points at the confidence distribution (ADR-075's shape).
  *     Nothing checks that a threshold was ever labelled: the floor is an ordinary profile value and
- *     what stands between a guessed one and the archive is the operator's own {@code provenance}.
+ *     what stands between a guessed one and the archive is the operator's own {@code provenance}. Where
+ *     unset, or Vespera's, the relevance report has the local model label the sample and computes it by
+ *     ADR-197's rule, writing it here with its provenance (ADR-455 sections 3 and 5).
  * @param arrangementApproved the arrangement gate's key (ADR-107, #175): the first twelve characters
  *     of the id of the arrangement the operator read and approved. Ships unset, and unset means the
  *     gate is shut — nothing is generated over an arrangement nobody has looked at. It names a
@@ -74,7 +78,8 @@ package io.algernon.vespera.engine.profile;
  *     Measurement} pointer: what informs this key is a page, not a pass, and the operator records
  *     what they actually checked in {@code provenance}.
  *     Or {@code auto} (ADR-317): the operator's standing approval of every arrangement an invocation
- *     arrives at, unread, written by the operator and never the default.
+ *     arrives at, unread. Where unset, or Vespera's, and the relevance floor is set, the arrangement step
+ *     writes {@code auto} here with its provenance (ADR-455 sections 4 and 5).
  * @param generationModel which model stage 6b writes the synthesis docs with (ADR-114, #179).
  * @param modelsRunOn where the models Vespera sends a document's text to run (ADR-384 §1): {@code local} or
  *     {@code cloud}, in any case, the blanks around it ignored. Unset or blank is local; {@code cloud}, or any other
@@ -412,10 +417,8 @@ public record Profile(
      * The same profile, with stage 5's pointer to the labelling report brought up to date (ADR-088) —
      * ADR-075's shape, and the third key to use it.
      *
-     * <p>Pointing at the report never answers the key. ADR-088 is explicit that nothing writes the
-     * threshold into the profile: doing so would break {@code CONTEXT.md}'s "authored by a person,
-     * never guessed at" and ADR-062's census that never touches an existing value, and any automatic
-     * rule would need a target proportion that is itself an unmeasured threshold.
+     * <p>Pointing at the report never answers the key: a value is written only by ADR-197 §4's rule, through
+     * {@link #withRelevanceScoreFloor} (ADR-455 section 3).
      */
     public Profile withRelevanceScoreFloorMeasurement(Measurement measurement) {
         return new Profile(
@@ -451,7 +454,8 @@ public record Profile(
 
     /**
      * The same profile with the relevance floor answered, keeping the pointer at the labelling page.
-     * Only the rule of ADR-197 §4 calls this, and only over a key it may write; the provenance says so.
+     * Only the rule of ADR-197 §4 calls this, from {@code vespera label --auto} or the relevance report (ADR-455 section
+     * 3), and only over a key it may write; the provenance says so.
      */
     public Profile withRelevanceScoreFloor(String value, String provenance) {
         return new Profile(
@@ -462,6 +466,79 @@ public record Profile(
                 embeddingModel,
                 new NumericValue(value, provenance, relevanceScoreFloor.measurement()),
                 arrangementApproved,
+                generationModel,
+                modelsRunOn,
+                generationContextWindow,
+                clusterPageByteCeiling,
+                logTimestampShareFloor,
+                extractionAttempt,
+                codeNameEndings,
+                outOfScopeNameEndings,
+                configurationSettingShareFloor,
+                deliverableLanguage,
+                clusterResolution,
+                codeSetFolders,
+                foldersNotWalked,
+                topics,
+                confluenceBaseUrl,
+                confluenceSpaceKey,
+                confluenceFolderId,
+                confluenceFolderTitle,
+                confluenceEmail,
+                confluenceRootTitle,
+                outputs);
+    }
+
+    /**
+     * The same profile with the boilerplate floor answered, keeping the pointer at the page it is read off. Only a
+     * value Vespera computed is written through this, and only over a key it may write (ADR-455 section 5); the
+     * provenance says so.
+     */
+    public Profile withBoilerplateDocumentFrequencyFloor(String value, String provenance) {
+        return new Profile(
+                seedFolder,
+                degenerateOutputConfidenceFloor,
+                degenerateOutputWordFloor,
+                new NumericValue(value, provenance, boilerplateDocumentFrequencyFloor.measurement()),
+                embeddingModel,
+                relevanceScoreFloor,
+                arrangementApproved,
+                generationModel,
+                modelsRunOn,
+                generationContextWindow,
+                clusterPageByteCeiling,
+                logTimestampShareFloor,
+                extractionAttempt,
+                codeNameEndings,
+                outOfScopeNameEndings,
+                configurationSettingShareFloor,
+                deliverableLanguage,
+                clusterResolution,
+                codeSetFolders,
+                foldersNotWalked,
+                topics,
+                confluenceBaseUrl,
+                confluenceSpaceKey,
+                confluenceFolderId,
+                confluenceFolderTitle,
+                confluenceEmail,
+                confluenceRootTitle,
+                outputs);
+    }
+
+    /**
+     * The same profile with the arrangement's approval answered, keeping its pointer. Only a value Vespera computed is
+     * written through this, and only over a key it may write (ADR-455 sections 4 and 5); the provenance says so.
+     */
+    public Profile withArrangementApproved(String value, String provenance) {
+        return new Profile(
+                seedFolder,
+                degenerateOutputConfidenceFloor,
+                degenerateOutputWordFloor,
+                boilerplateDocumentFrequencyFloor,
+                embeddingModel,
+                relevanceScoreFloor,
+                new TextValue(value, provenance, arrangementApproved.measurement()),
                 generationModel,
                 modelsRunOn,
                 generationContextWindow,

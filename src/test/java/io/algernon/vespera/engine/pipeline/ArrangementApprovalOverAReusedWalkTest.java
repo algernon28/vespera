@@ -76,7 +76,8 @@ class ArrangementApprovalOverAReusedWalkTest {
     private static final String THE_SECOND_FLOOR = "0.1";
 
     /** What every closing line that asks for something says before naming it. */
-    private static final String THE_ACTION = "Next:";
+    // a stop says in plain words what to do, and no longer "Next:" (ADR-455 section 6)
+    private static final String THE_ACTION = "run vespera run again";
 
     /** What the closing line says once nothing is left for the operator to do. */
     private static final String NOTHING_LEFT = "Nothing is left to set";
@@ -134,6 +135,8 @@ class ArrangementApprovalOverAReusedWalkTest {
         everyGateOpenAtTheRelevanceFloor(seeds, THE_FIRST_FLOOR);
         invoke(root);
         String approved = theOnlyArrangementOf(root);
+        // the first arrangement, approved by nobody, is written over as auto (ADR-455 section 4)
+        List<String> writtenBefore = generationRunsOf(root);
 
         approve(approved);
         setTheRelevanceFloorTo(THE_SECOND_FLOOR);
@@ -151,7 +154,7 @@ class ArrangementApprovalOverAReusedWalkTest {
                 "and nothing was written up: the approval names the earlier arrangement, which is not the"
                         + " one the documents are in now, so the write-up the approval would have opened"
                         + " never started",
-                () -> assertThat(generationRunsOf(root)).isEmpty());
+                () -> assertThat(generationRunsOf(root)).isEqualTo(writtenBefore));
         claim(
                 "the closing line asks for the new arrangement to be approved, by the name the operator"
                         + " would copy into " + THE_APPROVAL_KEY,

@@ -150,7 +150,7 @@ class LabelAutoNeedsNoRootInvocationTest {
     private void aScoredCorpus(Path root, Path seeds) throws IOException {
         Files.writeString(root.resolve("corpus.txt"), "a corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
-        EveryGateOpen.throughStageFive(profileStore, seeds);
+        EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);
         cli.run("run", root.toString());
     }
 

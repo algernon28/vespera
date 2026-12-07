@@ -42,11 +42,12 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 /**
  * {@code vespera label --auto} (ADR-197): a local labeller answers the sample's questions, its answers
  * are recorded as the model's, the label file is rewritten so the operator can read and correct them,
- * and the floor is set by the rule that loses no documentation.
+ * and the floor is set by the rule that loses no documentation. The relevance report shares its asking, recording
+ * and rewriting, and its rule, where it computes the floor (ADR-455 section 3), asking nothing a model answered.
  *
  * <p><b>A person's answer is never asked again and never replaced.</b> An entry is put to the labeller
  * only where nobody has answered it or a model has. <b>A floor a person wrote is never overwritten</b>:
- * the key is written only while it is unset or carries this rule's own provenance.
+ * the key is written only while it is unset or Vespera's (ADR-455 section 5).
  *
  * <p><b>Nothing is sent before the labeller says it may be used.</b> Its refusal ends the invocation
  * before the label file is read, let alone a document.
@@ -56,8 +57,32 @@ class AutoLabelling {
 
     private static final Logger LOG = LoggerFactory.getLogger(AutoLabelling.class);
 
-    /** What the floor's provenance opens with when this rule wrote it, and so what marks it as the rule's. */
+    /**
+     * What the floor's provenance opened with when this rule wrote it before ADR-455, and so what still marks a floor
+     * as Vespera's (ADR-455 section 5).
+     */
     static final String FLOOR_PROVENANCE_PREFIX = "set by the rule that loses no documentation";
+
+    /** What the floor's provenance opens with when this rule writes it now (ADR-455 sections 3 and 5). */
+    static final String THE_RULES_WORDS = ComputedValues.MARK + ": the rule that loses no documentation";
+
+    /** What labelling the file's documents came to (ADR-455 section 3), for {@code --auto} and the relevance report. */
+    sealed interface Labelling permits Refused, Unrecorded, Unanswered, Labelled {}
+
+    /** The labeller refused, or the file could not be used: nothing was asked. */
+    record Refused(String reason) implements Labelling {}
+
+    /** The file holds {@code count} labels typed and not recorded: nothing was asked (ADR-197 §3). */
+    record Unrecorded(int count) implements Labelling {}
+
+    /** The labeller's runtime did not answer; the labels recorded before it stopped are kept. */
+    record Unanswered(String labeller, String message) implements Labelling {}
+
+    /** Every document of the file that was to be asked was asked, and the file rewritten. */
+    record Labelled(int questions, int relevant, int notRelevant, int blank, int byAPerson) implements Labelling {}
+
+    /** The floor ADR-197 §4's rule gives over the labels, and what its provenance says of them. */
+    record FloorByTheRule(double floor, String provenance, int relevantLabels) {}
 
     private static final YAMLMapper YAML = YAMLMapper.builder().build();
 
@@ -102,61 +127,119 @@ class AutoLabelling {
     }
 
     Outcome run() {
+        Labelling labelling = labelTheFile(true);
+        return switch (labelling) {
+            case Refused refused -> Outcome.refused(refused.reason());
+            case Unrecorded unrecorded -> Outcome.refused("the label file holds " + unrecorded.count()
+                    + " label(s) not yet recorded; run vespera label first");
+            case Unanswered unanswered -> Outcome.refused(unanswered.labeller() + " did not answer: "
+                    + unanswered.message() + ". Labels recorded before it stopped are kept; run the same command again.");
+            case Labelled labelled -> {
+                StringBuilder message = new StringBuilder("labelled ")
+                        .append(labelled.relevant() + labelled.notRelevant())
+                        .append(" of ")
+                        .append(labelled.questions())
+                        .append(" document(s) with ")
+                        .append(labeller.identity())
+                        .append(": ")
+                        .append(labelled.relevant())
+                        .append(" relevant, ")
+                        .append(labelled.notRelevant())
+                        .append(" not relevant; ")
+                        .append(labelled.blank())
+                        .append(" left blank because no opening could be read or the model gave no answer; ")
+                        .append(labelled.byAPerson())
+                        .append(" already labelled by a person and left as they are");
+                Path file = workingDirectory.resolve(RelevanceLabelFile.FILE_NAME);
+                JsonNode document = YAML.readTree(read(file));
+                message.append('\n').append(setTheFloor(
+                        text(document, "generatedUnderSeedSet"), text(document, "generatedUnderEmbedder")));
+                LOG.info("{}", message);
+                Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+                counts.put("relevant", labelled.relevant());
+                counts.put("not relevant", labelled.notRelevant());
+                counts.put("left blank", labelled.blank());
+                counts.put("labelled by a person", labelled.byAPerson());
+                yield new Outcome(false, message.toString(), counts);
+            }
+        };
+    }
+
+    /** The labeller's identity, as its answers are recorded under. */
+    String labellerIdentity() {
+        return labeller.identity();
+    }
+
+    /** Whether the labeller is Ollama's, whose model is pulled where Ollama does not serve it (ADR-329). */
+    boolean asksOllama() {
+        return labeller instanceof io.algernon.vespera.engine.embedding.OllamaRelevanceLabeller;
+    }
+
+    /**
+     * How many labels the label file in the working directory holds that were typed and are not recorded for its seed
+     * set, 0 where there is no file or it cannot be read (ADR-197 §3).
+     */
+    int unrecordedInTheFile() {
+        Path file = workingDirectory.resolve(RelevanceLabelFile.FILE_NAME);
+        if (!Files.isRegularFile(file)) {
+            return 0;
+        }
+        try {
+            JsonNode document = YAML.readTree(read(file));
+            String seedSet = text(document, "generatedUnderSeedSet");
+            return seedSet == null ? 0 : unrecorded(document, seedSet);
+        } catch (RuntimeException unreadable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Puts each document of the label file in the working directory to the local labeller, records its answers as the
+     * model's and rewrites the file with every recorded label and who set it (ADR-197 §3). A label a person set is
+     * never asked again; one a model set is asked again only where {@code askAgainWhatAModelSet}, as {@code --auto}
+     * does and the relevance report does not (ADR-455 section 3).
+     */
+    Labelling labelTheFile(boolean askAgainWhatAModelSet) {
         Optional<String> refusal = labeller.refusal();
         if (refusal.isPresent()) {
-            return Outcome.refused(labeller.identity() + " must not be used: " + refusal.get());
+            return new Refused(labeller.identity() + " must not be used: " + refusal.get());
         }
         Path file = workingDirectory.resolve(RelevanceLabelFile.FILE_NAME);
         if (!Files.isRegularFile(file)) {
-            return Outcome.refused(LabelIngestion.NO_FILE + " at " + file + ". A sample is written there by a"
+            return new Refused(LabelIngestion.NO_FILE + " at " + file + ". A sample is written there by a"
                     + " scoring run; run vespera against the corpus first.");
         }
         JsonNode document;
         try {
-            document = YAML.readTree(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException("could not read " + file, e);
+            document = YAML.readTree(read(file));
         } catch (RuntimeException malformed) {
-            return Outcome.refused("the label file could not be read as YAML: " + malformed.getMessage());
+            return new Refused("the label file could not be read as YAML: " + malformed.getMessage());
         }
         String runName = text(document, "generatedUnderRun");
         String embedder = text(document, "generatedUnderEmbedder");
         String fileSeedSet = text(document, "generatedUnderSeedSet");
         if (runName == null || embedder == null || fileSeedSet == null) {
-            return Outcome.refused("the label file at " + file + " does not name its run, embedder and seed set."
+            return new Refused("the label file at " + file + " does not name its run, embedder and seed set."
                     + " Regenerate it by running vespera against the corpus.");
         }
         RunId run = new RunId(runName);
         if (ledger.runs().walkOf(run).isEmpty()) {
-            return Outcome.refused("the label file names run " + runName + ", which this database does not"
+            return new Refused("the label file names run " + runName + ", which this database does not"
                     + " hold. Nothing was recorded.");
         }
         Profile profile = profileStore.load();
         if (!profile.seedFolder().isSet()
                 || !Walk.canonicalRoot(Path.of(profile.seedFolder().value())).toString().equals(fileSeedSet)) {
-            return Outcome.refused("the label file was generated under the seed set at " + fileSeedSet
+            return new Refused("the label file was generated under the seed set at " + fileSeedSet
                     + ", which the profile does not name now. Nothing was recorded.");
         }
 
         // An answer typed into the file and not yet recorded is a person's, and asking the model about
         // its entry would overwrite it when the file is rewritten below (ADR-197 §3).
-        int unrecorded = 0;
-        for (JsonNode entry : document.path("documents")) {
-            JsonNode typed = entry.path("relevant");
-            if (typed.isMissingNode() || typed.isNull()) {
-                continue;
-            }
-            Optional<Boolean> recorded =
-                    relevanceLabels.answerFor(new OccurrencePath(entry.path("path").asString()), fileSeedSet);
-            if (recorded.isEmpty() || recorded.get() != typed.asBoolean()) {
-                unrecorded++;
-            }
-        }
+        int unrecorded = unrecorded(document, fileSeedSet);
         if (unrecorded > 0) {
-            return Outcome.refused("the label file holds " + unrecorded + " label(s) not yet recorded; run"
-                    + " vespera label first");
+            return new Unrecorded(unrecorded);
         }
-
         // This command runs no job, so it has no run of its own to read keys under: the stage-2 run is the one
         // the label file's scoring run was derived from, found by following the recorded upstream runs
         // (ADR-206 section 4), and the survivors are the occurrences of that run's walk. No file under the
@@ -170,7 +253,7 @@ class AutoLabelling {
         ExtractorIdentity composedNow = extractorIdentity.getObject();
         String convertedUnder = extractorIdentityOf(extractionRun);
         if (!composedNow.value().equals(convertedUnder)) {
-            return Outcome.refused("the label file's run was converted under the"
+            return new Refused("the label file's run was converted under the"
                     + " extractor identity " + convertedUnder + ", and this invocation composes " + composedNow.value()
                     + ", so none of the run's openings can be read under it. Nothing was asked. Name what the run was"
                     + " converted under,"
@@ -185,10 +268,14 @@ class AutoLabelling {
         for (JsonNode entry : document.path("documents")) {
             questions++;
             OccurrencePath path = new OccurrencePath(entry.path("path").asString());
-            if (relevanceLabels.answerFor(path, fileSeedSet).isPresent()
-                    && relevanceLabels.labelledBy(path, fileSeedSet).isEmpty()) {
-                byAPerson++;
-                continue;
+            if (relevanceLabels.answerFor(path, fileSeedSet).isPresent()) {
+                if (relevanceLabels.labelledBy(path, fileSeedSet).isEmpty()) {
+                    byAPerson++;
+                    continue;
+                }
+                if (!askAgainWhatAModelSet) {
+                    continue;
+                }
             }
             Optional<String> opening = ledger.occurrences().occurrenceId(walk, path)
                     .map(occurrence -> documentOpening
@@ -207,8 +294,7 @@ class AutoLabelling {
                 answer = labeller.answer(new LabelQuestion(path.value(), text(entry, "closestSeed"), opening));
             } catch (RuntimeException unreachable) {
                 LOG.error("the local labeller {} did not answer", labeller.identity(), unreachable);
-                return Outcome.refused(labeller.identity() + " did not answer: " + unreachable.getMessage()
-                        + ". Labels recorded before it stopped are kept; run the same command again.");
+                return new Unanswered(labeller.identity(), unreachable.getMessage());
             }
             if (answer.isEmpty()) {
                 blank++;
@@ -230,30 +316,32 @@ class AutoLabelling {
         }
 
         rewrite(file, document, fileSeedSet);
+        return new Labelled(questions, relevant, notRelevant, blank, byAPerson);
+    }
 
-        StringBuilder message = new StringBuilder("labelled ")
-                .append(relevant + notRelevant)
-                .append(" of ")
-                .append(questions)
-                .append(" document(s) with ")
-                .append(labeller.identity())
-                .append(": ")
-                .append(relevant)
-                .append(" relevant, ")
-                .append(notRelevant)
-                .append(" not relevant; ")
-                .append(blank)
-                .append(" left blank because no opening could be read or the model gave no answer; ")
-                .append(byAPerson)
-                .append(" already labelled by a person and left as they are");
-        message.append('\n').append(setTheFloor(fileSeedSet, embedder));
-        LOG.info("{}", message);
-        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
-        counts.put("relevant", relevant);
-        counts.put("not relevant", notRelevant);
-        counts.put("left blank", blank);
-        counts.put("labelled by a person", byAPerson);
-        return new Outcome(false, message.toString(), counts);
+    /** How many labels {@code document} holds that were typed and are not recorded for {@code seedSet}. */
+    private int unrecorded(JsonNode document, String seedSet) {
+        int unrecorded = 0;
+        for (JsonNode entry : document.path("documents")) {
+            JsonNode typed = entry.path("relevant");
+            if (typed.isMissingNode() || typed.isNull()) {
+                continue;
+            }
+            Optional<Boolean> recorded =
+                    relevanceLabels.answerFor(new OccurrencePath(entry.path("path").asString()), seedSet);
+            if (recorded.isEmpty() || recorded.get() != typed.asBoolean()) {
+                unrecorded++;
+            }
+        }
+        return unrecorded;
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not read " + file, e);
+        }
     }
 
     /**
@@ -308,21 +396,33 @@ class AutoLabelling {
         }
     }
 
-    /** The rule of ADR-197 §4, written only over a key a person has not written. */
+    /** The rule of ADR-197 §4, written only over a key that is unset or Vespera's (ADR-455 section 5). */
     private String setTheFloor(String seedSet, String embedder) {
         Profile profile = profileStore.load();
-        boolean ours = !profile.relevanceScoreFloor().isSet()
-                || (profile.relevanceScoreFloor().provenance() != null
-                        && profile.relevanceScoreFloor().provenance().startsWith(FLOOR_PROVENANCE_PREFIX));
-        if (!ours) {
+        if (!ComputedValues.mayBeComputed(profile.relevanceScoreFloor())) {
             return "relevanceScoreFloor left as it is: it was written by a person";
         }
-        List<RelevanceLabel> labels = relevanceLabels.forSeedSet(seedSet);
-        Optional<Double> floor = LoseNoDocumentationFloor.over(labels, embedder);
+        Optional<FloorByTheRule> floor = floorByTheRule(seedSet, embedder);
         if (floor.isEmpty()) {
             return profile.relevanceScoreFloor().isSet()
                     ? "relevanceScoreFloor left as it is: no label says relevant any more"
                     : "relevanceScoreFloor left unset: no label says relevant";
+        }
+        profileStore.save(profile.withRelevanceScoreFloor(
+                Double.toString(floor.get().floor()), floor.get().provenance() + ", by vespera label --auto"));
+        return "relevanceScoreFloor set to " + floor.get().floor() + " by the rule that loses no documentation, over "
+                + floor.get().relevantLabels() + " relevant label(s)";
+    }
+
+    /**
+     * ADR-197 §4's rule over the labels {@code seedSet} holds under {@code embedder}, with the provenance it is written
+     * with (ADR-455 section 3), or empty where no label says relevant.
+     */
+    Optional<FloorByTheRule> floorByTheRule(String seedSet, String embedder) {
+        List<RelevanceLabel> labels = relevanceLabels.forSeedSet(seedSet);
+        Optional<Double> floor = LoseNoDocumentationFloor.over(labels, embedder);
+        if (floor.isEmpty()) {
+            return Optional.empty();
         }
         Map<String, String> modelAnswers = relevanceLabels.modelAnswers(seedSet);
         List<RelevanceLabel> relevantLabels = labels.stream()
@@ -334,13 +434,15 @@ class AutoLabelling {
                 .toList();
         TreeSet<String> models = new TreeSet<>();
         bySomeModel.forEach(label -> models.add(modelAnswers.get(label.path().value())));
-        String basis = "over " + relevantLabels.size() + " relevant label(s) of which " + bySomeModel.size()
-                + " were set by " + (models.isEmpty() ? "a model" : String.join(", ", models));
-        profileStore.save(profile.withRelevanceScoreFloor(
-                Double.toString(floor.get()),
-                FLOOR_PROVENANCE_PREFIX + " (the lowest score among the relevant labels), " + basis
-                        + ", by vespera label --auto"));
-        return "relevanceScoreFloor set to " + floor.get() + " by the rule that loses no documentation, " + basis;
+        int relevant = relevantLabels.size();
+        String ofThem = bySomeModel.isEmpty()
+                ? "none of them set by a model"
+                : bySomeModel.size() + " of them set by " + String.join(", ", models);
+        return Optional.of(new FloorByTheRule(
+                floor.get(),
+                THE_RULES_WORDS + ", the lowest score among " + relevant + " relevant label" + (relevant == 1 ? "" : "s")
+                        + ", " + ofThem,
+                relevant));
     }
 
     private static String text(JsonNode node, String field) {

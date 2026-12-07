@@ -255,6 +255,15 @@ class GenerationTasklet implements Tasklet {
         this.workingDirectory = workingDirectory;
     }
 
+    /** The generation model's name for a closing line, or {@code null} where none is named (ADR-114). */
+    private String generationModelOrNone() {
+        try {
+            return generationModel.name();
+        } catch (NoGenerationModelNamedException nothingNamed) {
+            return null;
+        }
+    }
+
     @Override
     public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) throws Exception {
         Path canonicalRoot = Walk.canonicalRoot(root);
@@ -266,8 +275,15 @@ class GenerationTasklet implements Tasklet {
             return RepeatStatus.FINISHED;
         }
 
-        InvocationRuns invocationRuns = new InvocationRuns(
-                chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext());
+        org.springframework.batch.infrastructure.item.ExecutionContext job =
+                chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext();
+        // The invocation goes on once more from embedding scoring, so this job writes nothing (ADR-455 section 3.5).
+        if (ComputedValues.goesOnOnceMore(job)) {
+            LOG.info("the generation step does nothing in this job: the invocation goes on once more from embedding"
+                    + " scoring under the relevance cut-off computed");
+            return RepeatStatus.FINISHED;
+        }
+        InvocationRuns invocationRuns = new InvocationRuns(job);
         // Never stageRuns.arrangement() itself, which would mint an arrangement behind the arrangement
         // step's own gate (ADR-154, Context §3) -- only the arrangement this invocation already
         // arrived at, if it arrived at one, is asked about.
@@ -277,7 +293,15 @@ class GenerationTasklet implements Tasklet {
             LOG.info("the generation step is gated: no arrangement of this corpus has been approved --"
                     + " arrangementApproved is unset, or names an arrangement this invocation did not"
                     + " arrive at, or no arrangement was made to approve automatically. Nothing was generated.");
-            ShutGates.in(chunkContext).record(StepNames.GENERATION, "arrangementApproved");
+            // An approval the operator wrote naming another arrangement stops the invocation here, offering this one's
+            // name or auto (ADR-455 section 6); one not computed for want of a relevance floor stopped it earlier.
+            Optional<RunId> arrived = invocationRuns.runOf(StageModules.ARRANGEMENT.stage());
+            Optional<String> approval = arrangementGate.approval();
+            ShutGates.in(chunkContext).record(StepNames.GENERATION, "arrangementApproved",
+                    arrived.isPresent() && approval.isPresent()
+                            ? NextAction.approvalNamesAnother(approval.get(), ArrangementGate.shortNameOf(arrived.get()),
+                                    generationModelOrNone())
+                            : null);
             return RepeatStatus.FINISHED;
         }
         RunId arrangement = approved.get();

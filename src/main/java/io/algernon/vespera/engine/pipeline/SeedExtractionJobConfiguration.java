@@ -68,7 +68,13 @@ public class SeedExtractionJobConfiguration {
             @Value("#{stepExecution.jobExecution.executionContext}") ExecutionContext jobContext) {
         Optional<SeedGate.SeedWalk> seedWalk = seedGate.seedWalk();
         if (seedWalk.isEmpty()) {
-            new ShutGates(jobContext).record(StepNames.SEED_EXTRACTION, seedGate.valueWhoseAbsenceShuts().orElse(null));
+            Optional<String> wanted = seedGate.valueWhoseAbsenceShuts();
+            // A floor stage 4 could not use stops the invocation at stage 4, which says why; anything else here is a
+            // seed folder unset or naming no folder (ADR-455 section 6).
+            new ShutGates(jobContext).record(StepNames.SEED_EXTRACTION, wanted.orElse(null),
+                    wanted.filter("boilerplateDocumentFrequencyFloor"::equals).isPresent()
+                            ? null
+                            : NextAction.seedFolderWanted());
             return OccurrenceReader.yieldingNothing();
         }
         return new OccurrenceReader(ledger.occurrences().occurrencesOf(seedWalk.get().walkId()));

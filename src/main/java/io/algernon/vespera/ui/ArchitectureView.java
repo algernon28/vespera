@@ -519,7 +519,7 @@ final class ArchitectureView extends Pane {
             getChildren().addAll(swatch, words);
         }
         List<String> states = List.of("▶ thick: running", "✓ finished", "✕ dashed: failed", "■ dotted: stopped",
-                "⏸ double: at a gate", "○ down");
+                "⏸ double: waiting for you", "○ down");
         for (int i = 0; i < states.size(); i++) {
             SelectableText.Line words = SelectableText.line(states.get(i));
             words.getStyleClass().add("architecture-legend-text");

@@ -3419,6 +3419,19 @@ public final class Adr {
     public static final String THE_OUTPUT_AND_THE_ENDING_PANEL_ARE_TWO_TABS_OF_ONE_PANE = FILE
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
+    /**
+     * ADR-455 -- a run given none of the boilerplate floor, the relevance labels, the relevance floor and the
+     * arrangement's approval computes each, the floor at the largest drop between the rows of stage 3's measurement held
+     * between 0.2 and 0.8, the labels and the floor by the local model and ADR-197's rule, the approval {@code auto},
+     * writing each into the profile marked as computed and only over an unset value or its own; it stops only where a
+     * value cannot be computed, saying so in plain words, and the control panel outlines the row wanted; a step waiting
+     * for a value reads waiting for you wherever it is drawn, the report keeping its value (amends ADR-080, ADR-088,
+     * ADR-098, ADR-107, ADR-197 sections 4 to 6, ADR-317 section 2, ADR-294 section 2, ADR-442 sections 2, 3 and 5,
+     * ADR-361 sections 3 and 4, ADR-393 section 5, ADR-432 section 8, ADR-362 section 5 and ADR-324 section 3).
+     */
+    public static final String AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN = FILE
+            + "0455-an-invocation-computes-each-value-it-is-not-given-and-stops-only-where-one-cannot-be-computed.md";
+
     private Adr() {
     }
 }

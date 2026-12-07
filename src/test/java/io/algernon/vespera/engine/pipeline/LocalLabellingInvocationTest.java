@@ -138,7 +138,8 @@ class LocalLabellingInvocationTest {
     @Story("An operator can overrule any answer")
     @DisplayName("An answer a person gave is not asked again and not replaced")
     void aPersonsAnswerIsNotReplaced(@TempDir Path root, @TempDir Path seeds) throws IOException {
-        aScoredCorpus(root, seeds);
+        // the operator's floor, so the run leaves the label file unanswered for the person (ADR-455 section 5)
+        aScoredCorpus(root, seeds, "0.123");
         Path labels = workingDirectory.resolve(LABEL_FILE);
         Files.writeString(labels, Files.readString(labels).replace("relevant: null", "relevant: false"));
         cli.run("label");
@@ -157,10 +158,22 @@ class LocalLabellingInvocationTest {
     }
 
     private void aScoredCorpus(Path root, Path seeds) throws IOException {
+        aScoredCorpus(root, seeds, null);
+    }
+
+    /** A corpus run through stage 5, the relevance floor set by the operator first where {@code floor} is not null. */
+    private void aScoredCorpus(Path root, Path seeds, String floor) throws IOException {
         Files.writeString(root.resolve("corpus.txt"), "a corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
         EveryGateOpen.throughStageFive(profileStore, seeds);
+        if (floor != null) {
+            profileStore.save(ProfileFixture.profileFrom(profileStore.load())
+                    .relevanceScoreFloor(floor, "set by the operator, by hand")
+                    .build());
+        }
         cli.run("run", root.toString());
+        QUESTIONS.set(0);
+        OPENINGS_PUT.clear();
     }
 
     private String seedSetOf(Path seeds) {

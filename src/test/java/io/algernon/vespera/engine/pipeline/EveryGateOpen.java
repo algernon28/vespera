@@ -34,6 +34,20 @@ final class EveryGateOpen {
                 .build());
     }
 
+    /** A relevance floor of 0.0, which removes no document a scripted serving runtime scores. */
+    static final String A_FLOOR_THAT_REMOVES_NOTHING = "0.0";
+
+    /**
+     * As {@link #throughStageFive}, with the relevance floor set by the operator too, so that a run leaves the label
+     * file for a person and labels nothing itself (ADR-455 section 5).
+     */
+    static void throughStageFiveWithTheFloorSet(ProfileStore store, Path seeds) {
+        throughStageFive(store, seeds);
+        store.save(ProfileFixture.profileFrom(store.load())
+                .relevanceScoreFloor(A_FLOOR_THAT_REMOVES_NOTHING, "set by this test, so the run labels nothing")
+                .build());
+    }
+
     /** Adds to the profile held the approval of {@code arrangement} and the model to write under. */
     static void approve(ProfileStore store, String arrangement, String model) {
         store.save(ProfileFixture.profileFrom(store.load())

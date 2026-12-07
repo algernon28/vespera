@@ -170,16 +170,17 @@ class DeliverableInvocationTest {
 
     @Test
     @Story("The operator is handed a tree named after the work that produced it")
-    @DisplayName("With nothing approved, the invocation leaves every tree on disk exactly as it found it")
-    void writesNoTreeWhenNothingIsApproved(@TempDir Path root, @TempDir Path seeds) throws IOException {
+    @DisplayName("With another arrangement approved, the invocation leaves every tree on disk exactly as it found it")
+    void writesNoTreeWhenAnotherArrangementIsApproved(@TempDir Path root, @TempDir Path seeds) throws IOException {
         aCorpus(root, seeds);
-        approve(null);
+        // an approval left unset is computed as auto (ADR-455 section 4): the person's approves another arrangement
+        approve("000000000000");
         List<String> before = everyTreeOnDisk();
 
         cli.run("run", root.toString());
 
         claim(
-                "the invocation succeeded: a person who has not yet read the arrangement has done nothing"
+                "the invocation succeeded: a person whose approval names another arrangement has done nothing"
                         + " wrong",
                 () -> assertThat(cli.getExitCode()).isZero());
         claim(

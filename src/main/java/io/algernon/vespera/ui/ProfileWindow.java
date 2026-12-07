@@ -87,6 +87,8 @@ final class ProfileWindow {
         stage.show();
         stage.toFront();
         stage.requestFocus();
+        // the first row of a value the next invocation wants stands in view as the window opens (ADR-455 section 7)
+        form.showTheAsked();
     }
 
     /** The window's title, which follows the section's badge while it is open. */

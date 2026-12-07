@@ -116,6 +116,9 @@ final class WantedValues {
                     dialogs, null, openReport, written, open, titles);
             row.load(Optional.ofNullable(stated.get(key.get())));
             offerTo(row);
+            // each row of a value wanted is outlined, and the first scrolled into view where its column scrolls
+            // (ADR-455 section 7)
+            row.ask(true);
             wantedRows.add(row);
             wanted.getChildren().add(row.node());
         }
@@ -130,6 +133,9 @@ final class WantedValues {
         });
         wanted.getChildren().add(save);
         rowsDrawn.run();
+        if (!wantedRows.isEmpty()) {
+            ProfileRow.scrollIntoView(wantedRows.getFirst().node());
+        }
     }
 
     /** Offers {@code models} in each model's choice drawn, keeping what each reads (ADR-440 §7). */

@@ -3,6 +3,8 @@ package io.algernon.vespera.engine.pipeline;
 import io.algernon.vespera.engine.corpus.CheckpointMismatchException;
 import io.algernon.vespera.engine.corpus.ExcludesNothingViolationException;
 import io.algernon.vespera.engine.corpus.WalkRecorder;
+import io.algernon.vespera.engine.corpus.Walk;
+import io.algernon.vespera.engine.ledger.Ledger;
 import io.algernon.vespera.engine.ledger.WalkId;
 import io.algernon.vespera.engine.profile.CorpusFoldersValue;
 import io.algernon.vespera.engine.profile.FoldersValue;
@@ -20,6 +22,7 @@ import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -60,8 +63,37 @@ public class CensusTasklet implements Tasklet {
         this.root = root;
     }
 
+    /** The ledger the walk an earlier job of this invocation made is read from, where this job goes on once more. */
+    private Ledger ledger;
+
+    /** Whether this job is the invocation going on once more from embedding scoring (ADR-455 section 3.5). */
+    private boolean onceMore;
+
+    /**
+     * What a job that goes on once more needs (ADR-455 section 3.5): the census is not walked again, the walk the
+     * invocation's first job made being handed to the job as it was. A tasklet built without them, as some tests build
+     * it, walks.
+     */
+    @Autowired(required = false)
+    void goOnOnceMoreWith(Ledger ledger, @Value("#{jobParameters['" + VesperaCommand.Run.ONCE_MORE + "']}") String onceMore) {
+        this.ledger = ledger;
+        this.onceMore = Boolean.parseBoolean(onceMore);
+    }
+
     @Override
     public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) throws Exception {
+        if (onceMore && ledger != null) {
+            Optional<WalkId> walked = ledger.walks().finishedWalkFor(Walk.canonicalRoot(root));
+            if (walked.isPresent()) {
+                if (chunkContext != null) {
+                    new InvocationRuns(chunkContext.getStepContext().getStepExecution().getJobExecution()
+                            .getExecutionContext()).recordCorpusWalk(walked.get());
+                }
+                log.info("Stage 0 (census) is not walked again for root {}: this invocation goes on once more from"
+                        + " embedding scoring over the walk it made", root);
+                return RepeatStatus.FINISHED;
+            }
+        }
         log.info("Stage 0 (census) starting for root {}", root);
         Profile profile = profileStore.load();
 

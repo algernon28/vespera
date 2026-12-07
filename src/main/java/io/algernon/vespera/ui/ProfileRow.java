@@ -42,6 +42,10 @@ import javafx.scene.layout.VBox;
  */
 final class ProfileRow {
 
+    /** The style class of a row of a value the next invocation wants (ADR-455 section 7). */
+    static final String ASKED = "asked";
+
+
     /** What a save of some rows came to: the one line to show, and whether the file was written. */
     record Saved(String line, boolean written) {
     }
@@ -319,6 +323,63 @@ final class ProfileRow {
 
     Node node() {
         return node;
+    }
+
+    /** Whether the row is one the next invocation wants, outlined by the stylesheet's {@code asked} rule (ADR-455 §7). */
+    void ask(boolean asked) {
+        node.getStyleClass().remove(ASKED);
+        if (asked) {
+            node.getStyleClass().add(ASKED);
+        }
+    }
+
+    /** Whether the row is outlined as wanted. */
+    boolean asked() {
+        return node.getStyleClass().contains(ASKED);
+    }
+
+    /**
+     * Scrolls the nearest scroll pane above {@code row}, where there is one, so that the row stands inside its view
+     * (ADR-455 section 7), now and once the next layout has placed it.
+     */
+    static void scrollIntoView(Node row) {
+        scrollNow(row);
+        javafx.application.Platform.runLater(() -> scrollNow(row));
+    }
+
+    private static void scrollNow(Node row) {
+        javafx.scene.control.ScrollPane pane = null;
+        for (javafx.scene.Parent above = row.getParent(); above != null && pane == null; above = above.getParent()) {
+            if (above instanceof javafx.scene.control.ScrollPane scroll) {
+                pane = scroll;
+            }
+        }
+        if (pane == null || pane.getContent() == null || row.getScene() == null) {
+            return;
+        }
+        pane.applyCss();
+        pane.layout();
+        Node content = pane.getContent();
+        double contentHeight = content.getLayoutBounds().getHeight();
+        double viewHeight = pane.getViewportBounds().getHeight();
+        if (contentHeight <= viewHeight || viewHeight <= 0) {
+            return;
+        }
+        javafx.geometry.Bounds inContent = content.sceneToLocal(row.localToScene(row.getLayoutBounds()));
+        double scrolled = (pane.getVvalue() - pane.getVmin()) / (pane.getVmax() - pane.getVmin())
+                * (contentHeight - viewHeight);
+        double top = inContent.getMinY();
+        double bottom = inContent.getMaxY();
+        double to;
+        if (top < scrolled) {
+            to = top;
+        } else if (bottom > scrolled + viewHeight) {
+            to = Math.min(top, bottom - viewHeight);
+        } else {
+            return;
+        }
+        double share = Math.max(0, Math.min(1, to / (contentHeight - viewHeight)));
+        pane.setVvalue(pane.getVmin() + share * (pane.getVmax() - pane.getVmin()));
     }
 
     ProfileKey key() {

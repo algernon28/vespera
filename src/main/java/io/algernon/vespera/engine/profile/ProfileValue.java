@@ -12,7 +12,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  *
  * <ul>
  *   <li>{@code value} — what the profile says. Census writes it once, when it creates the key, and
- *       never again; after that it is the operator's.
+ *       never again; after that it is the operator's, but for a computed value, which Vespera writes, with its
+ *       provenance, only over an unset value or its own (ADR-455 section 5).
  *   <li>{@code provenance} — how that value came to be what it is, in the operator's words. Written
  *       once alongside the value, never rewritten by census.
  *   <li>{@code measurement} — where the data informing this key lives, refreshed by census on every

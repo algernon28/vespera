@@ -170,7 +170,7 @@ final class StepsChart extends VBox {
             String words = endedAs != null && read.equals("running") ? endedAs : read;
             boolean running = words.equals("running");
             row.state().setText(running && step.done() != null && step.total() != null && step.total() > 0
-                    ? "running " + Math.min(99L, 100L * step.done() / step.total()) + "%" : words);
+                    ? "running " + Math.min(99L, 100L * step.done() / step.total()) + "%" : Legs.drawn(words));
             row.stopHere().setVisible(running);
             row.stopHere().setManaged(running);
             if (step != null && step.done() != null && step.total() != null && step.total() > 0) {
@@ -201,7 +201,7 @@ final class StepsChart extends VBox {
             String legWord = endedAs != null && "running".equals(legRead) ? endedAs : legRead;
             // the tolerance keeps the binary error of the mean below a whole percent from being counted (ADR-365 §5)
             view.state().setText("running".equals(legWord)
-                    ? "running " + Math.min(99L, (long) Math.floor(100 * legBar + 1e-6)) + "%" : legWord);
+                    ? "running " + Math.min(99L, (long) Math.floor(100 * legBar + 1e-6)) + "%" : Legs.drawn(legWord));
             view.bar().setProgress(legBar);
             long legWhole = (long) Math.floor(100 * legBar + 1e-6);
             view.percent().setText(Math.min("running".equals(legWord) ? 99L : 100L, legWhole) + "%");

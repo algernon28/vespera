@@ -18,6 +18,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.SequencedMap;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import java.util.OptionalInt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +36,9 @@ import org.springframework.stereotype.Component;
  * separately is how they stop being.
  *
  * <p>Computed per invocation rather than written down, so it cannot go stale the way a document can.
- * It is not a gate and moves nothing: every value it names is one a person writes into the profile,
- * and every invocation it ends still exits on its own terms.
+ * It is not a gate and moves nothing, and every invocation it ends still exits on its own terms. A {@code vespera run}
+ * that stopped where a value could not be computed ends on the line the step that stopped it recorded, in plain
+ * words (ADR-455 section 6); one that did not names each value it computed (section 8).
  *
  * <p><b>The action names every value the next invocation wants, not the next one it would gate on.</b>
  * Naming them one at a time is what turns four invocations into five — each one spent discovering a
@@ -166,8 +169,8 @@ class NextAction {
     private static Closing afterRecordingAnswers(Profile profile) {
         if (!profile.arrangementApproved().isSet()) {
             return runWanting("Every value the profile asks for is answered, including relevanceScoreFloor."
-                    + " Next: run vespera run, which arranges the documents and writes "
-                    + ArrangementTasklet.ARRANGEMENT_FILE_NAME + " for you to approve.");
+                    + " Next: run vespera run, which arranges the documents, writes " + ArrangementTasklet.ARRANGEMENT_FILE_NAME
+                    + ", approves every arrangement as auto, since none is approved, and writes the finished pages.");
         }
         if (ArrangementGate.isAutomatic(profile.arrangementApproved().value())) {
             // A standing approval (ADR-317): there is nothing for the next run to check it against.
@@ -194,7 +197,16 @@ class NextAction {
      * reused walk (ADR-115) leaves an older arrangement still standing in the walk's history, and only
      * this invocation's own arrangement is the one the page just written and the closing line agree on.
      */
-    String line(Path corpusRoot, InvocationRuns invocationRuns) {
+    String line(Path corpusRoot, ExecutionContext job, SequencedMap<String, String> computed) {
+        Optional<ShutGates.Stop> stop = new ShutGates(job).firstStop();
+        if (stop.isPresent()) {
+            // An invocation stops only where a value it needs could not be computed, and the step that stopped it
+            // worded why (ADR-455 section 6).
+            NextInvocationFile.write(workingDirectory, stop.get().next());
+            lastWritten = stop.get().next();
+            return stop.get().line();
+        }
+        InvocationRuns invocationRuns = new InvocationRuns(job);
         Profile profile = profileStore.load();
         Optional<RunId> arrangement = invocationRuns.runOf(StageModules.ARRANGEMENT.stage());
         Optional<RunId> generation = invocationRuns.runOf(StageModules.GENERATION.stage());
@@ -207,7 +219,8 @@ class NextAction {
                 arrangement.map(ArrangementGate::shortNameOf).orElse(null),
                 generationModelName(),
                 deliverableFor(generation, invocationRuns).orElse(null),
-                approvalMatchesThisInvocation);
+                approvalMatchesThisInvocation,
+                computed);
         NextInvocationFile.write(workingDirectory, closing.next());
         lastWritten = closing.next();
         return closing.line();
@@ -514,6 +527,23 @@ class NextAction {
             String generationModel,
             DeliverableSummary deliverable,
             boolean approvalMatchesThisInvocation) {
+        return closing(profile, answersRecorded, questionsWritten, arrangementToApprove, generationModel, deliverable,
+                approvalMatchesThisInvocation, new java.util.LinkedHashMap<>());
+    }
+
+    /**
+     * {@link #closing(Profile, int, boolean, String, String, DeliverableSummary, boolean)}, the line naming each value
+     * this invocation computed and wrote before what it says of the deliverable (ADR-455 section 8).
+     */
+    static Closing closing(
+            Profile profile,
+            int answersRecorded,
+            boolean questionsWritten,
+            String arrangementToApprove,
+            String generationModel,
+            DeliverableSummary deliverable,
+            boolean approvalMatchesThisInvocation,
+            SequencedMap<String, String> computed) {
         Optional<Closing> earlier = anEarlierValueWanted(profile, answersRecorded);
         if (earlier.isPresent()) {
             return earlier.get();
@@ -523,30 +553,18 @@ class NextAction {
                 // Approval set, and no arrangement this invocation, and approval unset with no
                 // arrangement this invocation are one outcome (ADR-154 §2): in each case no arrangement
                 // has been approved, because none exists yet for this invocation to approve.
-                return runWanting("Every value the profile asks for is answered, including relevanceScoreFloor."
-                        + " Nothing was arranged this invocation, so there is nothing to approve yet."
-                        + " Next: fix what the gated line above names, and run again.");
+                return runWanting("Every value the profile asks for is answered, including relevanceScoreFloor,"
+                        + " but nothing was arranged, so there is nothing to write yet. Fix what the lines above"
+                        + " name, and " + RUN_AGAIN + " which carries on from where this stopped.");
             }
-            if (!profile.arrangementApproved().isSet()) {
-                return approvalWanted("Every value the profile asks for is answered, and the documents are"
-                        + " arranged. Next: read " + ArrangementTasklet.ARRANGEMENT_FILE_NAME
-                        + ", and if that arrangement is the one you want, write " + quoted(arrangementToApprove)
-                        + " into arrangementApproved in " + PROFILE + " -- with what you checked in"
-                        + " provenance beside it -- and run again" + writtenWith(generationModel) + ".",
-                        arrangementToApprove);
-            }
-            if (!approvalMatchesThisInvocation) {
-                // The approval was set, but names an arrangement this invocation did not arrive at --
-                // an older one of this walk, or a typo (ADR-154 §2). No deliverable is named: no
-                // write-up happened this invocation, and an earlier arrangement's tree is not this
-                // one's.
-                return approvalWanted("Every value the profile asks for is answered, but arrangementApproved holds "
-                        + quoted(profile.arrangementApproved().value()) + ", which is not the arrangement"
-                        + " the documents are in now. Next: read " + ArrangementTasklet.ARRANGEMENT_FILE_NAME
-                        + ", and if that arrangement is the one you want, write " + quoted(arrangementToApprove)
-                        + " into arrangementApproved in " + PROFILE + " -- with what you checked in"
-                        + " provenance beside it -- and run again" + writtenWith(generationModel) + ".",
-                        arrangementToApprove);
+            if (!profile.arrangementApproved().isSet() || !approvalMatchesThisInvocation) {
+                // The approval names an arrangement this invocation did not arrive at -- an older one of this walk,
+                // or a typo (ADR-154 §2) -- or none, which the arrangement step computes as auto where it may
+                // (ADR-455 section 4). No deliverable is named: no write-up happened this invocation, and an
+                // earlier arrangement's tree is not this one's.
+                ShutGates.Stop wanted =
+                        approvalNamesAnother(profile.arrangementApproved().value(), arrangementToApprove, generationModel);
+                return new Closing(wanted.line(), wanted.next());
             }
             if (deliverable == null) {
                 return nothingLeft("Every value the profile asks for is answered, including the arrangement you"
@@ -557,8 +575,11 @@ class NextAction {
                     : " and " + deliverable.documentsNotCopied().getAsInt() + " "
                             + (deliverable.documentsNotCopied().getAsInt() == 1 ? "document" : "documents")
                             + " not copied";
-            return nothingLeft("Every value the profile asks for is answered, including the arrangement you"
-                    + " approved. Nothing is left to set. The deliverable is at "
+            String opening = computed.isEmpty()
+                    ? "Every value the profile asks for is answered, including the arrangement you approved. Nothing is"
+                            + " left to set."
+                    : ComputedValues.sentence(computed);
+            return nothingLeft(opening + " The deliverable is at "
                     + deliverable.tree().resolve(Deliverable.INDEX_FILE_NAME)
                     + ", with " + deliverable.clustersLeftUnwritten() + " "
                     + (deliverable.clustersLeftUnwritten() == 1 ? "group" : "groups") + " left unwritten"
@@ -584,10 +605,125 @@ class NextAction {
                 + " arrived at it, and run again.", "relevanceScoreFloor");
     }
 
-    /** The line that asks for the approval of {@code arrangement}, with the file naming it (ADR-294 §2). */
-    private static Closing approvalWanted(String line, String arrangement) {
-        return new Closing(line, new NextInvocationFile.Contents(
-                NextInvocationFile.Invocation.RUN, List.of("arrangementApproved"), false, Optional.of(arrangement)));
+    /** How every line of a stop ends: what running again does (ADR-455 section 6). */
+    private static final String RUN_AGAIN = "run vespera run again (Run, in the control panel),";
+
+    /** The end of a stop's line, for a stop the next run carries on from. */
+    private static final String CARRIES_ON = " and " + RUN_AGAIN + " which carries on from where this stopped.";
+
+    private static ShutGates.Stop stopWanting(String line, String... keys) {
+        return new ShutGates.Stop(line, new NextInvocationFile.Contents(
+                NextInvocationFile.Invocation.RUN, List.of(keys), false, Optional.empty()));
+    }
+
+    /** The stop for a seed folder unset, or naming no folder (ADR-455 section 6). */
+    static ShutGates.Stop seedFolderWanted() {
+        return stopWanting("Vespera needs your seed folder: a few documents you already know you want kept, which"
+                + " nothing in the archive can tell it. Set seedFolder, in the Seed folder section or in " + PROFILE + ","
+                + CARRIES_ON, "seedFolder");
+    }
+
+    /** The stop for no embedding model named in the profile or in configuration (ADR-455 section 6). */
+    static ShutGates.Stop embeddingModelWanted() {
+        return stopWanting("Vespera needs a model to compare documents with, and none is named in the profile or in"
+                + " configuration. Name one in embeddingModel, in the Profile window or in " + PROFILE + ","
+                + CARRIES_ON, "embeddingModel");
+    }
+
+    /** The stop for a seed folder none of whose documents gave any text (ADR-455 section 6). */
+    static ShutGates.Stop seedGaveNoText() {
+        return stopWanting("Vespera could read no text from the documents in your seed folder, outside their page"
+                + " headers and footers, and it needs their text to know what to keep. The seed folder needs documents"
+                + " whose text can be read: put some in it, or set seedFolder to another, in the Seed folder section or"
+                + " in " + PROFILE + "," + CARRIES_ON, "seedFolder");
+    }
+
+    /** The stop for a seed file that could not be opened (ADR-455 section 6). */
+    static ShutGates.Stop seedFileCouldNotOpen() {
+        return stopWanting("Vespera could not open a file in your seed folder, and it needs the text of every seed"
+                + " document to know what to keep. The seed folder needs documents whose text can be read: take that"
+                + " file out of it, or set seedFolder to another, in the Seed folder section or in " + PROFILE + ","
+                + CARRIES_ON, "seedFolder");
+    }
+
+    /** The stop for a value the operator wrote that no number can be read from (ADR-120, ADR-455 section 6). */
+    static ShutGates.Stop unreadable(String key, String text) {
+        return stopWanting("Vespera cannot use the value you wrote for " + key + ": it reads " + quoted(text)
+                + ", which is not a number. Write a number in its place, or empty it for Vespera to compute it, in the"
+                + " Profile window or in " + PROFILE + "," + CARRIES_ON, key);
+    }
+
+    /**
+     * The stop at stage 4 for {@code floor}: what the operator wrote that cannot be read, or, unset, a floor that could
+     * not be computed for want of the rows it is computed from (ADR-455 sections 2 and 6).
+     */
+    static ShutGates.Stop boilerplateFloorWanted(NumericValue floor) {
+        if (floor.reading() instanceof NumericValue.Unreadable unreadable) {
+            return unreadable(ComputedValues.BOILERPLATE_FLOOR, unreadable.text());
+        }
+        return stopWanting("Vespera could not compute boilerplateDocumentFrequencyFloor: no measurement of the text"
+                + " repeated across this archive was made to compute it from. Set it yourself, in the Profile window or"
+                + " in " + PROFILE + "," + CARRIES_ON, ComputedValues.BOILERPLATE_FLOOR);
+    }
+
+    /** The stop for labels typed into the label file and not recorded, which Save my labels records (ADR-455 §6). */
+    static ShutGates.Stop labelsTypedNotRecorded(int count) {
+        return new ShutGates.Stop(RelevanceLabelFile.FILE_NAME + " holds " + count + " label"
+                + (count == 1 ? "" : "s") + " you typed that " + (count == 1 ? "is" : "are") + " not recorded yet, so"
+                + " Vespera asked its model about none of the documents there. Record them with Save my labels"
+                + " (vespera label), and " + RUN_AGAIN + " which carries on from the relevance report.",
+                new NextInvocationFile.Contents(NextInvocationFile.Invocation.LABEL, List.of(), false, Optional.empty()));
+    }
+
+    /** The stop for Ollama not answering the local labeller (ADR-455 section 6). */
+    static ShutGates.Stop ollamaDidNotAnswer(String labeller, String message) {
+        return stopWanting("The relevance cut-off could not be computed: Ollama did not answer when Vespera asked "
+                + labeller + " to label the documents in " + RelevanceLabelFile.FILE_NAME + " (" + message + ")."
+                + " Start Ollama, with Start Docker in the control panel, and " + RUN_AGAIN + " which carries on from"
+                + " the relevance report; or set relevanceScoreFloor yourself. Labels recorded before it stopped are"
+                + " kept.", ComputedValues.RELEVANCE_FLOOR);
+    }
+
+    /** The stop for the labeller's refusal, or its model not served and not pulled (ADR-455 section 6). */
+    static ShutGates.Stop labellerRefused(String reason) {
+        return stopWanting("The relevance cut-off could not be computed: " + reason + ". Start Ollama, with Start"
+                + " Docker in the control panel, and " + RUN_AGAIN + " which carries on from the relevance report; or"
+                + " set relevanceScoreFloor yourself. Labels recorded before it stopped are kept.",
+                ComputedValues.RELEVANCE_FLOOR);
+    }
+
+    /** The stop for no label saying relevant, so that the rule has no score to read (ADR-455 section 6). */
+    static ShutGates.Stop noLabelRelevant(int labelled) {
+        return stopWanting("The relevance cut-off could not be computed: " + labelled + " document"
+                + (labelled == 1 ? " was" : "s were") + " labelled, and none was relevant to your seed documents."
+                + " A seed folder of other documents, or a relevanceScoreFloor of your own, is wanted: set either, in"
+                + " the Seed folder section, the Profile window or " + PROFILE + ", and " + RUN_AGAIN + " which carries"
+                + " on from the relevance report.", ComputedValues.RELEVANCE_FLOOR);
+    }
+
+    /**
+     * The stop for an approval naming an arrangement this invocation did not arrive at, offering this one's name or
+     * {@code auto} (ADR-455 section 6, ADR-154 §2).
+     */
+    static ShutGates.Stop approvalNamesAnother(String approval, String arrangement, String generationModel) {
+        String holds = approval == null || approval.isBlank()
+                ? "arrangementApproved holds no value, so no arrangement is approved"
+                : "arrangementApproved holds " + quoted(approval) + ", which names another arrangement than the one"
+                        + " the documents are in now";
+        return new ShutGates.Stop(holds + ". Read " + ArrangementTasklet.ARRANGEMENT_FILE_NAME + ", and write "
+                + quoted(arrangement) + " into arrangementApproved if that arrangement is the one you want, or "
+                + ArrangementGate.AUTOMATIC + " to write over every arrangement unread, in the Profile window or in "
+                + PROFILE + ", with what you checked beside it, and " + RUN_AGAIN + " which carries on from where this"
+                + " stopped" + writtenWith(generationModel) + ".",
+                new NextInvocationFile.Contents(NextInvocationFile.Invocation.RUN, List.of(ComputedValues.ARRANGEMENT_APPROVED),
+                        false, Optional.of(arrangement)));
+    }
+
+    /** The stop for no survivor grouped, so that nothing is left to arrange (ADR-455 section 6). */
+    static ShutGates.Stop nothingGrouped() {
+        return new ShutGates.Stop("Vespera wrote no finished pages: no document was left to group, so there was"
+                + " nothing to arrange.", new NextInvocationFile.Contents(
+                        NextInvocationFile.Invocation.NONE, List.of(), false, Optional.empty()));
     }
 
     /** The line that says nothing is left to set, with a file that offers no next command (ADR-294 §2). */
@@ -603,19 +739,21 @@ class NextAction {
      * does.
      */
     private static Optional<Closing> anEarlierValueWanted(Profile profile, int answersRecorded) {
-        List<String> stillWanted = runValuesStillWanted(profile);
-        if (!stillWanted.isEmpty()) {
-            return Optional.of(runWanting(whatIsSet(profile, answersRecorded) + " Next: write "
-                    + listed(stillWanted) + " into " + PROFILE + ", and run again.",
-                    runValues(profile).stream().filter(value -> !value.isSet()).map(RunValue::key)
-                            .toArray(String[]::new)));
+        // The seed folder is the one value no measurement can give (ADR-455 section 6); the boilerplate floor is
+        // computed where unset, and stops a run only where what the operator wrote cannot be read.
+        if (!profile.seedFolder().isSet()) {
+            ShutGates.Stop wanted = seedFolderWanted();
+            return Optional.of(new Closing(wanted.line(), wanted.next()));
         }
-        if (profile.relevanceScoreFloor().reading() instanceof NumericValue.Unreadable unreadable) {
-            return Optional.of(runWanting("Every run value is set, but relevanceScoreFloor reads "
-                    + quoted(unreadable.text())
-                    + ", which is not a number, so this run ignored it and removed nothing. Next: write"
-                    + " a score on the scale " + RelevanceLabellingReport.FILE_NAME + " reports into"
-                    + " relevanceScoreFloor in " + PROFILE + ", and run again.", "relevanceScoreFloor"));
+        for (NumericValue floor : List.of(profile.boilerplateDocumentFrequencyFloor(), profile.relevanceScoreFloor())) {
+            if (floor.reading() instanceof NumericValue.Unreadable unreadable) {
+                ShutGates.Stop wanted = unreadable(
+                        floor == profile.boilerplateDocumentFrequencyFloor()
+                                ? ComputedValues.BOILERPLATE_FLOOR
+                                : ComputedValues.RELEVANCE_FLOOR,
+                        unreadable.text());
+                return Optional.of(new Closing(wanted.line(), wanted.next()));
+            }
         }
         // The one key each of these names, or the two lists where they share an ending (ADR-294 §2), in the
         // order the line takes them.
@@ -891,27 +1029,6 @@ class NextAction {
         return runValues(profile).stream()
                 .filter(value -> !value.isSet() && !value.isUnreadable())
                 .map(RunValue::key)
-                .toList();
-    }
-
-    /**
-     * The unanswered keys, each with what an operator needs in order to choose it — the action's own
-     * subject, and the only half of the line that carries a hint.
-     *
-     * <p>The seed folder comes first because it is the only one available on day one: the floor is read
-     * off a measurement and the model is a choice from outside, but the exemplars are the operator's
-     * own knowledge and nothing the tool prints can ask for them in time (ADR-098).
-     *
-     * <p><b>Named for what it returns rather than for "unset"</b>, because since ADR-120 it is not the
-     * same set as {@link #unsetRunValueKeys}: a key holding something unreadable is wanted here and is
-     * deliberately absent there, since the state half names it in its own clause instead. Two methods
-     * whose names both said "unset" while returning different sets is an invitation to reconcile them
-     * in the wrong direction.
-     */
-    private static List<String> runValuesStillWanted(Profile profile) {
-        return runValues(profile).stream()
-                .filter(value -> !value.isSet())
-                .map(value -> value.key() + " (" + value.hint() + ")")
                 .toList();
     }
 

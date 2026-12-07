@@ -142,10 +142,13 @@ final class EndingPanel {
         };
     }
 
-    /** A gate: the step stopped at it, the profile key whose absence stopped it, and the analysis reports that key is read off. */
+    /**
+     * A step waiting: the step, the value it needs named by its title and its key, and the analysis reports that key is
+     * read off (ADR-432 section 8, in ADR-455 section 9's words).
+     */
     private static String gateOf(InvocationReportFile.Gate gate) {
-        return gate.step() + " stopped at a gate"
-                + (gate.key() == null ? "" : ": no value for " + gate.key())
+        return gate.step() + " is waiting for you"
+                + (gate.key() == null || gate.key().isBlank() ? "" : ": it needs " + Legs.named(gate.key()))
                 + (gate.analysisReports().isEmpty() ? "" : ", read off " + String.join(", ", gate.analysisReports()));
     }
 

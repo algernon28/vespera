@@ -243,6 +243,9 @@ class TheRecordsCarryTheScoringRunsVectorsInvocationTest {
         profileStore.save(ProfileFixture.profileFrom(profileStore.load())
                 .relevanceScoreFloor("0.0", "set by this test, so nothing earlier is asked for")
                 .generationContextWindow("4096", "set by this test, so every test here reads alike")
+                // an approval naming no arrangement, so this run writes nothing before the arrangement is read: left
+                // unset, it would be computed as auto (ADR-455 section 4)
+                .arrangementApproved("000000000000", "set by this test, so nothing is written yet")
                 .build());
         cli.run("run", root.toString());
         profileStore.save(ProfileFixture.profileFrom(profileStore.load())

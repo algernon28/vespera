@@ -271,6 +271,14 @@
     -fx-spacing: 4px;
 }
 
+/* A row of a value the next invocation wants (ADR-455 section 7): outlined on its four sides in the accent, 2 px, at 3:1
+   against the surface in either theme (ADR-374); its padding keeps its words clear of the outline. */
+.profile-row.asked {
+    -fx-border-color: -vespera-accent;
+    -fx-border-width: 2px;
+    -fx-padding: 4px 4px 4px 4px;
+}
+
 /* A profile row's toggle (ADR-377 section 3): a small flat button before its title. */
 .more,
 .more:selected,

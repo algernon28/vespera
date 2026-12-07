@@ -1,13 +1,18 @@
 package io.algernon.vespera.engine.pipeline;
 
 import io.algernon.vespera.engine.profile.NumericValue;
+import io.algernon.vespera.engine.profile.Profile;
 import io.algernon.vespera.engine.profile.ProfileStore;
+import io.algernon.vespera.engine.similarity.DocumentFrequency;
 import java.util.Optional;
+import java.util.function.Supplier;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.stereotype.Component;
 
 /**
- * Stage 4's own gate (ADR-080): whether an operator has answered {@code
- * Profile.boilerplateDocumentFrequencyFloor}. {@code similarity} may depend only on {@code ledger}
+ * Stage 4's own gate (ADR-080): whether the profile holds a readable {@code
+ * Profile.boilerplateDocumentFrequencyFloor}, which is computed where unset or Vespera's before the gate decides
+ * (ADR-455 section 2), so that only a value the operator wrote that cannot be read shuts it. {@code similarity} may depend only on {@code ledger}
  * (ADR-040), so the profile is read here rather than there, the same shape {@link
  * DegenerateOutputConfidenceFloor} already uses for stage 2's tier-2 key.
  *
@@ -22,6 +27,25 @@ class RedundancyGate {
 
     RedundancyGate(ProfileStore profileStore) {
         this.profileStore = profileStore;
+    }
+
+    /**
+     * Computes the floor over {@code shares}, the rows of the content census this invocation arrived at, and writes it
+     * into the profile where the value held may be computed (ADR-455 sections 2 and 5), recording in {@code job} that
+     * it was; nothing where the operator's value stands. Called once, at stage 4a's start, before a run of stage 4 is
+     * minted.
+     */
+    void computeWhereNotGiven(Supplier<DocumentFrequency.Shares> shares, ExecutionContext job) {
+        Profile profile = profileStore.load();
+        if (!ComputedValues.mayBeComputed(profile.boilerplateDocumentFrequencyFloor())) {
+            return;
+        }
+        BoilerplateFloorKnee.Computed computed = BoilerplateFloorKnee.over(shares.get());
+        Profile written = ComputedValues.boilerplateFloor(profile, computed);
+        if (written != profile) {
+            profileStore.save(written);
+        }
+        ComputedValues.record(job, ComputedValues.BOILERPLATE_FLOOR, computed.value(), written != profile);
     }
 
     /**

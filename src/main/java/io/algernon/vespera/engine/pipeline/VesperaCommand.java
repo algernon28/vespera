@@ -25,6 +25,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
+import java.util.LinkedHashMap;
+import java.util.SequencedMap;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.ObjectProvider;
@@ -188,6 +190,9 @@ public class VesperaCommand implements Callable<Integer> {
 
         /** The folder the deliverable is drawn at when the operator names one (ADR-276 §1). Ships unset. */
         public static final String DELIVERABLE_ROOT_PROPERTY = "vespera.deliverable-root";
+
+        /** The job parameter of the job an invocation goes on once more with, from embedding scoring (ADR-455 §3.5). */
+        static final String ONCE_MORE = "onceMore";
 
         private static final Logger log = LoggerFactory.getLogger(Run.class);
 
@@ -424,14 +429,48 @@ public class VesperaCommand implements Callable<Integer> {
                     "Walking {}, named {}",
                     corpusRoot,
                     root != null ? "on the command line" : "by " + ROOT_PROPERTY + " in configuration");
+            JobExecution execution = start(corpusRoot, null);
+            if (execution == null) {
+                return CommandLine.ExitCode.SOFTWARE;
+            }
+            SequencedMap<String, String> computed = new LinkedHashMap<>(
+                    ComputedValues.recorded(execution.getExecutionContext()));
+            // Where the relevance report wrote a floor that is not the one the scoring run was minted under, the
+            // invocation goes on once more from embedding scoring, computing nothing it computed already, and no
+            // third time (ADR-455 section 3.5).
+            if (ComputedValues.goesOnOnceMore(execution.getExecutionContext())) {
+                log.info("The relevance cut-off computed is not the one the documents were scored under, so this"
+                        + " invocation goes on once more from embedding scoring");
+                execution = start(corpusRoot, ComputedValues.computedKeys(execution.getExecutionContext()));
+                if (execution == null) {
+                    return CommandLine.ExitCode.SOFTWARE;
+                }
+                computed.putAll(ComputedValues.recorded(execution.getExecutionContext()));
+            }
+            String closingLine = nextAction.line(corpusRoot, execution.getExecutionContext(), computed);
+            OperatorLines.info(closingLine);
+            if (report != null) {
+                report.runEnds(CommandLine.ExitCode.OK, closingLine, nextAction.lastWritten());
+            }
+            logTheReportLine();
+            return CommandLine.ExitCode.OK;
+        }
+
+        /**
+         * Starts the job over {@code corpusRoot}, the first time with {@code computedEarlier} null, and once more with
+         * the keys the first job computed (ADR-455 section 3.5); the execution, or {@code null} where it did not
+         * succeed, the report then ended.
+         */
+        private JobExecution start(Path corpusRoot, String computedEarlier) throws Exception {
+            JobParametersBuilder parameters = new JobParametersBuilder()
+                    .addString("root", corpusRoot.toString())
+                    .addLocalDateTime("startedAt", java.time.LocalDateTime.now());
+            if (computedEarlier != null) {
+                parameters.addString(ONCE_MORE, "true").addString(ComputedValues.COMPUTED_EARLIER, computedEarlier);
+            }
             JobExecution execution;
             try {
-                execution = jobOperator.start(
-                        vesperaJob,
-                        new JobParametersBuilder()
-                                .addString("root", corpusRoot.toString())
-                                .addLocalDateTime("startedAt", java.time.LocalDateTime.now())
-                                .toJobParameters());
+                execution = jobOperator.start(vesperaJob, parameters.toJobParameters());
             } catch (RuntimeException | Error thrown) {
                 if (report != null) {
                     report.runEnds(CommandLine.ExitCode.SOFTWARE, null, null);
@@ -444,15 +483,9 @@ public class VesperaCommand implements Callable<Integer> {
                     report.runEnds(CommandLine.ExitCode.SOFTWARE, null, null);
                 }
                 logTheReportLine();
-                return CommandLine.ExitCode.SOFTWARE;
+                return null;
             }
-            String closingLine = nextAction.line(corpusRoot, new InvocationRuns(execution.getExecutionContext()));
-            OperatorLines.info(closingLine);
-            if (report != null) {
-                report.runEnds(CommandLine.ExitCode.OK, closingLine, nextAction.lastWritten());
-            }
-            logTheReportLine();
-            return CommandLine.ExitCode.OK;
+            return execution;
         }
 
         /** The report line, last, once the last write of the report is made and after the closing line (ADR-362 section 7). */
