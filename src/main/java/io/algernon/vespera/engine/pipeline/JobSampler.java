@@ -439,8 +439,11 @@ final class JobSampler implements JobExecutionListener {
         mainReached.clear();
         for (Map.Entry<String, String> main : MAIN_COUNTER.entrySet()) {
             StepExecution execution = executions.get(main.getKey());
-            StageProgress.Reached reached =
-                    execution == null ? null : StageProgress.reachedBy(execution, main.getValue());
+            // ADR-467: embedding scoring's is the characters it has embedded, and not its main counter's count
+            StageProgress.Reached reached = execution == null ? null
+                    : StepNames.EMBEDDING_SCORING.equals(main.getKey())
+                            ? CharactersEmbedded.reachedBy(execution)
+                            : StageProgress.reachedBy(execution, main.getValue());
             if (reached != null) {
                 mainReached.put(main.getKey(), reached);
             }
@@ -859,6 +862,9 @@ final class JobSampler implements JobExecutionListener {
 
         /** The lines of the chart kept under its run, as read (ADR-438 section 2); null where none was read. */
         private List<Object> keptLines;
+
+        /** The {@code doneUnit} of the chart kept under its run, as read (ADR-467 section 4); null where it has none. */
+        private String keptDoneUnit;
         private List<Point> points = new ArrayList<>();
 
         /** The instant of the chart's first sample in this invocation, which stands at second 0. */
@@ -961,6 +967,7 @@ final class JobSampler implements JobExecutionListener {
             chart.firstSampleAt = null;
             chart.finishedAt = null;
             chart.keptLines = null;
+            chart.keptDoneUnit = null;
             chart.finishedEarlier = true;
             readTheKeptChart(step, key, chart);
             try {
@@ -1062,9 +1069,11 @@ final class JobSampler implements JobExecutionListener {
             }
             chart.finishedAt = finishedAt.toString();
             chart.keptLines = lines;
+            chart.keptDoneUnit = root.path("doneUnit").isString() ? root.path("doneUnit").asString() : null;
         } catch (IOException | RuntimeException unreadable) {
             chart.finishedAt = null;
             chart.keptLines = null;
+            chart.keptDoneUnit = null;
         }
     }
 
@@ -1262,6 +1271,13 @@ final class JobSampler implements JobExecutionListener {
         tree.put("key", new LinkedHashMap<>(chart.key));
         tree.put("finishedAt", chart.finishedAt);
         tree.put("finishedEarlier", chart.finishedEarlier);
+        // ADR-467 section 4: embedding scoring's done is characters; a chart drawn from a kept one carries its unit
+        String doneUnit = chart.finishedEarlier && chart.keptLines != null
+                ? chart.keptDoneUnit
+                : StepNames.EMBEDDING_SCORING.equals(stage.step()) && !chart.key.isEmpty() ? "characters" : null;
+        if (doneUnit != null) {
+            tree.put("doneUnit", doneUnit);
+        }
         tree.put("lines", lines);
         Path part = place.resolveSibling(place.getFileName() + ".part");
         Files.writeString(part, InvocationReport.Json.render(tree) + "\n", StandardCharsets.UTF_8);

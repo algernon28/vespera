@@ -122,8 +122,10 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
     }
 
     /**
-     * The thirteen steps that say a main counter, in job order, each with the labels the shipped step says; shared with
-     * {@code EachStepsDoneIsItsMainCountersCountAtEveryReadingTest} (ADR-459), so the labels are held in one place.
+     * The twelve steps whose {@code done} is their main counter's, in job order, each with the labels the shipped step
+     * says; shared with {@code EachStepsDoneIsItsMainCountersCountAtEveryReadingTest} (ADR-459), so the labels are held in
+     * one place. Embedding scoring says a main counter too, but its {@code done} is the characters it has embedded
+     * (ADR-467), which {@code EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest} holds.
      */
     static final List<Counted> THE_TABLE = List.of(
             new Counted(StepNames.BYTE_LEVEL_REDUCTION, StageModules.BYTE_LEVEL_REDUCTION.stage(),
@@ -139,8 +141,6 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
                     "Stage 4b (redundancy resolution, containment)"),
             new Counted(StepNames.SEED_EXTRACTION, StageModules.SEED_MEASUREMENT.stage(),
                     "Stage 5a (seed extraction)", "Stage 5a (seed extraction, seeds recorded)"),
-            new Counted(StepNames.EMBEDDING_SCORING, StageModules.EMBEDDING_SCORING.stage(),
-                    "Stage 5c (embedding scoring, corpus survivors)", "Stage 5c (embedding scoring, seeds)"),
             new Counted(StepNames.RELEVANCE_SCORING, StageModules.EMBEDDING_SCORING.stage(),
                     "Stage 5d (relevance scoring, corpus survivors)", "Stage 5d (relevance scoring, seed vectors read)"),
             new Counted(StepNames.RELEVANCE_FLOOR, StageModules.EMBEDDING_SCORING.stage(),
@@ -158,14 +158,15 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
     Path workingDirectory;
 
     /**
-     * ADR-446 §1, §2: each of the thirteen steps says its main counter and then, where the shipped step says another,
-     * that one; a reading falls while it runs, and the next freezes its chart. Ten steps say another counter, so their
+     * ADR-446 §1, §2: each of the twelve steps says its main counter and then, where the shipped step says another,
+     * that one; a reading falls while it runs, and the next freezes its chart. Nine steps say another counter, so their
      * {@code done} is told from the other's; the content census, the redundancy signatures and the relevance floor say
      * one counter alone and keep it.
      */
     @Test
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
     @Story("The window shows how each step has gone")
-    @DisplayName("Each step's chart counts done from the step's main counter alone, a later line of another of its counters moving nothing, and a step of one counter keeping it")
+    @DisplayName("Each step whose done counts its main loop's items draws it from the step's main counter alone, a later line of another of its counters moving nothing, and a step of one counter keeping it")
     void eachStepsDoneIsItsMainCountersAndNoOtherCounterOfTheStepMovesIt() throws IOException {
         MovingClock clock = new MovingClock();
         JobSampler sampler = aSampler(clock);
@@ -198,7 +199,7 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
         for (Counted counted : THE_TABLE) {
             drawn.put(counted.step(), doneOf(Chart.in(fileOf(counted.step()))).values());
         }
-        claim("each of the thirteen steps' done is its main counter's count, 1 to 13 in job order, at the reading while it"
+        claim("each of the twelve steps' done is its main counter's count, 1 to 12 in job order, at the reading while it"
                         + " ran and at the one that froze it, and never the 17 its other counter said after it: the"
                         + " content census, the redundancy signatures and the relevance floor, which say one counter"
                         + " alone, keep theirs too",

@@ -117,10 +117,16 @@ class EachStepsChartIsKeptBesideTheReportTest {
 
     private static final long EXTRACTION_GOES_THROUGH = 11;
 
-    /** Embedding scoring's counter: three of ten survivors scored. */
+    /** Relevance scoring's counter: ten survivors to score. */
     private static final long SURVIVORS_TO_SCORE = 10;
 
-    private static final int SURVIVORS_SCORED = 3;
+    /**
+     * What embedding scoring has embedded (ADR-467): one occurrence of 1,200 letters and digits, of one chunk, of the
+     * 4,000 it embeds in all.
+     */
+    private static final long CHARACTERS_TO_EMBED = 4_000;
+
+    private static final long CHARACTERS_EMBEDDED = 1_200;
 
     /** Relevance scoring's counter, of the same run as embedding scoring's: five of the ten survivors scored. */
     private static final int SURVIVORS_SCORED_FOR_RELEVANCE = 5;
@@ -179,7 +185,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
             new Worked(StepNames.REDUNDANCY_SIGNATURE, "Stage 4a (redundancy signatures)", 4, "content-redundancy"),
             new Worked(StepNames.CONTENT_REDUNDANCY, "Stage 4b (redundancy resolution, near-duplicate candidates)", 5,
                     "content-redundancy"),
-            new Worked(StepNames.EMBEDDING_SCORING, "Stage 5c (embedding scoring, corpus survivors)", 6,
+            new Worked(StepNames.RELEVANCE_SCORING, "Stage 5d (relevance scoring, corpus survivors)", 6,
                     "embedding-scoring"),
             new Worked(StepNames.RELEVANCE_FLOOR, "Stage 5e (relevance floor, below-threshold verdicts)", 7,
                     "embedding-scoring"),
@@ -193,7 +199,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
             StepNames.CONTENT_CENSUS, List.of("done"),
             StepNames.REDUNDANCY_SIGNATURE, List.of("done"),
             StepNames.CONTENT_REDUNDANCY, List.of("done", "redundant-with"),
-            StepNames.EMBEDDING_SCORING, List.of("done"),
+            StepNames.RELEVANCE_SCORING, List.of("done"),
             StepNames.RELEVANCE_FLOOR, List.of("done", "below-threshold"),
             StepNames.GENERATION, List.of("done"));
 
@@ -298,14 +304,14 @@ class EachStepsChartIsKeptBesideTheReportTest {
 
         claim("each step's file holds done and then a line for each kind of verdict the step records, in the vocabulary's"
                         + " order: byte-level reduction its five kinds, the extraction its two, content redundancy and"
-                        + " the relevance floor their one, and the content census, the redundancy signatures, embedding"
+                        + " the relevance floor their one, and the content census, the redundancy signatures, relevance"
                         + " scoring and the generation done alone",
                 () -> assertThat(linesDrawn).isEqualTo(linesExpected));
         claim("each step's done is its own counter's, a different count for each of the eight steps, 1 to 8",
                 () -> assertThat(WORKED).allSatisfy(worked -> assertThat(doneDrawn.get(worked.step()))
                         .as("%s's done", worked.step()).isNotEmpty().containsOnly((double) worked.done())));
         claim("each step's chart is kept under the run its step works under: the redundancy signatures and content"
-                        + " redundancy under the content-redundancy run, embedding scoring and the relevance floor under"
+                        + " redundancy under the content-redundancy run, relevance scoring and the relevance floor under"
                         + " the embedding-scoring run",
                 () -> assertThat(keys).isEqualTo(keysExpected));
     }
@@ -628,6 +634,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
     }
 
     @Test
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("A step's chart is not started when the invocation reaches its run, only when the step itself runs")
     void aStepIsNotStartedUntilItRunsThoughItsRunIsReached() throws IOException {
@@ -641,28 +648,30 @@ class EachStepsChartIsKeptBesideTheReportTest {
         new InvocationRuns(job.getExecutionContext()).record(StageModules.EMBEDDING_SCORING.stage(),
                 new RunId(scoringRun));
         StepExecution scoring = aStep(job, StepNames.EMBEDDING_SCORING, BatchStatus.STARTED, 0, null);
-        counts(scoring, "Stage 5c (embedding scoring, corpus survivors)", SURVIVORS_TO_SCORE, SURVIVORS_SCORED);
+        embeds(scoring, CHARACTERS_TO_EMBED, CHARACTERS_EMBEDDED);
         readsOnce(sampler);
         List<String> notYetRun = List.of(StepNames.RELEVANCE_SCORING, StepNames.RELEVANCE_FLOOR, StepNames.CLUSTERING,
                 StepNames.RELEVANCE_REPORT);
         Map<String, Object> theOthers = filesOf(notYetRun);
 
-        claim("embedding scoring's chart is keyed by its run and holds its sample: 3 survivors scored at second 0",
+        claim("embedding scoring's chart is keyed by its run and holds its sample: 1,200 characters embedded at second 0",
                 () -> assertThat(Chart.in(fileOf(StepNames.EMBEDDING_SCORING))).isEqualTo(new Chart(
                         Map.of(StageModules.EMBEDDING_SCORING.stage(), scoringRun), null, false,
-                        List.of(new Line("done", List.of(0.0), List.of((double) SURVIVORS_SCORED))))));
+                        List.of(new Line("done", List.of(0.0), List.of((double) CHARACTERS_EMBEDDED))))));
         claim("the charts of relevance scoring, the relevance floor, the clustering and the relevance report, whose run the"
                         + " invocation has reached but which have not run, are still empty, no key named",
                 () -> assertThat(theOthers).isEqualTo(emptyFiles(notYetRun)));
     }
 
     /**
-     * ADR-432 §4, §6, with ADR-446: two steps of the embedding-scoring run, each saying its main counter; the
-     * seed-corpus comparison this test once drew says no counter, so its chart has no {@code done} to draw.
+     * ADR-432 §4, §6, with ADR-446 and ADR-467: two steps of the embedding-scoring run, embedding scoring counting the
+     * characters it embeds and relevance scoring saying its main counter; the seed-corpus comparison this test once drew
+     * says no counter, so its chart has no {@code done} to draw.
      */
     @Test
     @Issue("934")
     @Link(name = "ADR-446", url = Adr.A_STEPS_CHART_DRAWS_ITS_DONE_FROM_ITS_MAIN_COUNTER_ALONE, type = "adr")
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("Two steps of one run each draw a chart of their own, each from its own first sample")
     void twoStepsOfOneRunEachDrawAChartOfTheirOwn() throws IOException {
@@ -676,8 +685,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
         new InvocationRuns(job.getExecutionContext()).record(StageModules.EMBEDDING_SCORING.stage(),
                 new RunId(scoringRun));
         StepExecution embeddingScoring = aStep(job, StepNames.EMBEDDING_SCORING, BatchStatus.STARTED, 0, null);
-        counts(embeddingScoring, "Stage 5c (embedding scoring, corpus survivors)", SURVIVORS_TO_SCORE,
-                SURVIVORS_SCORED);
+        embeds(embeddingScoring, CHARACTERS_TO_EMBED, CHARACTERS_EMBEDDED);
         readsOnce(sampler);
         ended(embeddingScoring, BatchStatus.COMPLETED, EMBEDDING_SCORING_ENDS);
 
@@ -694,12 +702,12 @@ class EachStepsChartIsKeptBesideTheReportTest {
         sampler.afterJob(job);
 
         Map<String, String> theRun = Map.of(StageModules.EMBEDDING_SCORING.stage(), scoringRun);
-        claim("embedding scoring's chart is keyed by the embedding-scoring run, frozen at its end: 3 survivors scored at"
-                        + " seconds 0 and 10, the reading that froze it",
+        claim("embedding scoring's chart is keyed by the embedding-scoring run, frozen at its end: 1,200 characters"
+                        + " embedded at seconds 0 and 10, the reading that froze it",
                 () -> assertThat(Chart.in(fileOf(StepNames.EMBEDDING_SCORING))).isEqualTo(new Chart(theRun,
                         JOB_START.plusSeconds(EMBEDDING_SCORING_ENDS).toString(), false,
                         List.of(new Line("done", List.of(0.0, (double) BETWEEN_READINGS),
-                                List.of((double) SURVIVORS_SCORED, (double) SURVIVORS_SCORED))))));
+                                List.of((double) CHARACTERS_EMBEDDED, (double) CHARACTERS_EMBEDDED))))));
         long relevanceScoringsFirstReading = BETWEEN_READINGS - EMBEDDING_SCORING_ENDS;
         claim("relevance scoring's chart is keyed by the same run, not finished, and starts at its own step's start: 0"
                         + " at second 0, then 5 survivors scored at its two readings, 5 and 15 s after it started,"
@@ -984,6 +992,22 @@ class EachStepsChartIsKeptBesideTheReportTest {
             for (int i = 0; i < done; i++) {
                 progress.itemDone();
             }
+        } finally {
+            StepSynchronizationManager.close();
+        }
+    }
+
+    /**
+     * Embedding scoring's measure over {@code total} characters (ADR-467), made on this thread with its step bound to it:
+     * one occurrence of {@code characters}, of one chunk, embedded and finished.
+     */
+    private static void embeds(StepExecution step, long total, long characters) {
+        StepSynchronizationManager.register(step);
+        try {
+            CharactersEmbedded embedded = CharactersEmbedded.over(total);
+            embedded.occurrenceChunked(characters, 1);
+            embedded.chunkEmbedded();
+            embedded.occurrenceFinished();
         } finally {
             StepSynchronizationManager.close();
         }
