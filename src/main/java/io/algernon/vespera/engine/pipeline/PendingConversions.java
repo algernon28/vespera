@@ -109,9 +109,8 @@ class PendingConversions {
      * contentHash} is the key the reader looked the cache up under, which {@link #keyOf} hands to the
      * processor so that it records that value and hashes no file a second time (ADR-206 section 2).
      *
-     * <p>The caller's contract (ADR-216 section 7): once a read-while-waiting hook is registered, {@code
-     * future} must run {@link #answeredSignal()} when it completes, or a {@link #take} waiting on it is
-     * never woken.
+     * <p>Once a read-while-waiting hook is registered, {@code future} must run {@link #answeredSignal()}
+     * when it completes, or a {@link #take} waiting on it is never woken (ADR-466 sections 1 and 5).
      */
     void dispatch(
             OccurrenceId occurrenceId,

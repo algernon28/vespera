@@ -230,8 +230,9 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
                 contentHash = extractor.contentHashFor(file);
             } catch (UncheckedIOException cannotHash) {
                 // ADR-210: ask whether the archive has gone, which stops the step, from read() or, while
-                // PendingConversions#take waits, from there (ADR-466 section 7); if it has not, file the occurrence as one that could not be read and dispatch no call. The
-                // processor gives it the verdict on its turn, so the drain's order is unchanged.
+                // PendingConversions#take waits, from there (ADR-466 section 7); if it has not, file the
+                // occurrence as one that could not be read and dispatch no call. The processor gives it
+                // the verdict on its turn, so the drain's order is unchanged.
                 new CorpusRootCheck(stageRuns.canonicalRoot()).requireListable();
                 pending.dispatchCouldNotBeRead(occurrenceId, CorpusRootCheck.reported(cannotHash.getCause()));
                 return;
