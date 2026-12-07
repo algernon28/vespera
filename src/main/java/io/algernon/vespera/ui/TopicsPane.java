@@ -127,7 +127,9 @@ final class TopicsPane {
             HBox each = row(SelectableText.line(shown.get(i).strip()), remove);
             if (refusals.get(i).isPresent()) {
                 each.getStyleClass().add(REFUSED);
-                Tooltip.install(each, Captions.of(refusals.get(i).get()));
+                Tooltip reason = Captions.of(refusals.get(i).get());
+                Tooltip.install(each, reason);
+                Captions.onEveryControlUnder(each, reason);
             }
             topicList.getChildren().add(each);
         }
