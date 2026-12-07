@@ -3453,6 +3453,14 @@ public final class Adr {
             + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
 
     /**
+     * ADR-458 -- a profile row's caption is its short description and where its value came from, on its title, its key
+     * and its control's wrapper; the full explanation lies behind the row's toggle; the sections' titles carry the same
+     * caption; and every tooltip wraps at {@code Captions.WIDTH}, set in code (reopens ADR-377 sections 1 and 4).
+     */
+    public static final String A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION = FILE
+            + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
+
+    /**
      * ADR-459 -- a step's chart's {@code done} and its {@code done} and {@code total} in the report are its main counter's
      * count at each reading, once it has counted one item, and not only at its lines; a resumed extraction counts from 0
      * over what it has left to read (amends ADR-446 section 2 and ADR-450 section 1).
@@ -3467,6 +3475,29 @@ public final class Adr {
      */
     public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
             + "0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
+
+    /**
+     * ADR-461 -- a run given none of the boilerplate floor, the relevance labels, the relevance floor and the
+     * arrangement's approval computes each, the floor at the largest drop between the rows of stage 3's measurement held
+     * between 0.2 and 0.8, the labels and the floor by the local model and ADR-197's rule, the approval {@code auto},
+     * writing each into the profile marked as computed and only over an unset value or its own; it stops only where a
+     * value cannot be computed, saying so in plain words, and the control panel outlines the row wanted; a step waiting
+     * for a value reads waiting for you wherever it is drawn, the report keeping its value (amends ADR-080, ADR-088,
+     * ADR-098, ADR-107, ADR-197 sections 4 to 6, ADR-317 section 2, ADR-294 section 2, ADR-442 sections 2, 3 and 5,
+     * ADR-361 sections 3 and 4, ADR-393 section 5, ADR-432 section 8, ADR-362 section 5 and ADR-324 section 3).
+     */
+    public static final String AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN = FILE
+            + "0461-an-invocation-computes-each-value-it-is-not-given-and-stops-only-where-one-cannot-be-computed.md";
+
+    /**
+     * ADR-462 -- a caption the cockpit installs on a node holding controls is also set, the same tooltip, on every
+     * control under it that carries none of its own, the tree's on each folder's tick box as its row draws it, so that
+     * it opens over an enabled control as over a disabled one; {@code Captions.onEveryControlUnder} is the one walk,
+     * {@code ProfileRow}'s among its users (amends ADR-430 section 8 and its section 12's wrapper, ADR-456 section 5's
+     * button and ADR-435 section 9's refused row; read with ADR-458 section 2).
+     */
+    public static final String A_CAPTION_OPENS_OVER_THE_CONTROL_IT_EXPLAINS = FILE
+            + "0462-a-caption-opens-over-the-control-it-explains-enabled-or-disabled.md";
 
     private Adr() {
     }

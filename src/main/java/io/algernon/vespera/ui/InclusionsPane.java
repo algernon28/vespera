@@ -51,8 +51,9 @@ final class InclusionsPane {
         inclusionsOutcome.setId("inclusions-outcome");
         // the sidebar scrolls, so the tree has a height of its own rather than the rest of one
         inclusions.view().setPrefHeight(TREE_HEIGHT);
-        Captions.on(inclusions.view(), "Untick a folder holding nothing you want. An unticked folder is never read,"
-                + " and a change makes the next walk another, so every run after it is new.");
+        inclusions.captionedBy(Captions.on(inclusions.view(),
+                "Untick a folder holding nothing you want. An unticked folder is never read,"
+                        + " and a change makes the next walk another, so every run after it is new."));
         VBox content = new VBox(inclusions.view(), inclusionsOutcome, row(save, reset), notRelevant.pane());
         content.getStyleClass().add("inclusions");
         return content;

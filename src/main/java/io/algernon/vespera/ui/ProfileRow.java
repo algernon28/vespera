@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -30,17 +31,22 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
  * One value of the profile in the window (ADR-377 §3): one line of a toggle, the key's title over the key in brackets,
- * and a control that constrains the value by its kind; behind the toggle the short description, the value in use, what
- * a change redoes and the reports that inform it. The title's tooltip holds the key's explanation and the provenance the
- * file states (§1); no field holds a provenance. The row holds what the file stated as it was loaded, and a save
+ * and a control that constrains the value by its kind; behind the toggle the key's explanation (ADR-458 §3), the value
+ * in use, what a change redoes and the reports that inform it. The title, the key and the control's wrapper carry the
+ * key's short description and the provenance the file states (ADR-458 §1, §2); no field holds a provenance. The row holds what the file stated as it was loaded, and a save
  * compares the form with it by {@link ProfileEdit#provenanceToSave} and writes by {@link ProfileEdit#rewrite}, never a
  * key left as the file states it (§2).
  */
 final class ProfileRow {
+
+    /** The style class of a row of a value the next invocation wants (ADR-461 section 7). */
+    static final String ASKED = "asked";
+
 
     /** What a save of some rows came to: the one line to show, and whether the file was written. */
     record Saved(String line, boolean written) {
@@ -157,6 +163,8 @@ final class ProfileRow {
     private final VBox node = new VBox();
     private final ToggleButton more = new ToggleButton();
     private final SelectableText.Line title;
+    /** The one caption of the title, the key and the control's wrapper (ADR-458 §1). */
+    private final Tooltip caption;
     private final VBox details = new VBox();
     private final HBox links = new HBox();
     private Consumer<String> opensReport;
@@ -194,10 +202,12 @@ final class ProfileRow {
         title = SelectableText.line(key.title());
         title.setId(id + ".title");
         title.getStyleClass().add("key-name");
-        title.setTooltip(Captions.of(key.tooltip()));
+        caption = Captions.of(key.shortDescription());
+        title.setTooltip(caption);
         SelectableText.Line small = SelectableText.line("(" + key.key() + ")");
         small.setId(id + ".key");
         small.getStyleClass().add("small");
+        small.setTooltip(caption);
         Titles titles = new Titles(column, node, title, small);
         Node control;
         if (key == ProfileKey.TOPICS) {
@@ -234,12 +244,21 @@ final class ProfileRow {
         if (control instanceof Control growing) {
             growing.setMaxWidth(Double.MAX_VALUE);
         }
-        node.getChildren().add(spaced(more, titles, control));
+        // ADR-458 §2: the control stands on a wrapper that is never disabled and carries the caption, as JavaFX shows
+        // none over a disabled control; the control fills it, so it takes the line as it did.
+        StackPane captioned = new StackPane(control);
+        captioned.setId(id + "-captioned");
+        captioned.setAlignment(Pos.TOP_LEFT);
+        captioned.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(captioned, Priority.ALWAYS);
+        Tooltip.install(captioned, caption);
+        Captions.onEveryControlUnder(control, caption);
+        node.getChildren().add(spaced(more, titles, captioned));
 
         details.setId(id + ".details");
         details.getStyleClass().add("details");
-        SelectableText.Wrapping about = SelectableText.wrapping(key.shortDescription());
-        about.setId(id + ".short");
+        SelectableText.Wrapping about = SelectableText.wrapping(key.tooltip());
+        about.setId(id + ".explanation");
         about.getStyleClass().add("dim");
         details.getChildren().add(about);
         beneath.ifPresent(said -> {
@@ -321,6 +340,63 @@ final class ProfileRow {
         return node;
     }
 
+    /** Whether the row is one the next invocation wants, outlined by the stylesheet's {@code asked} rule (ADR-461 §7). */
+    void ask(boolean asked) {
+        node.getStyleClass().remove(ASKED);
+        if (asked) {
+            node.getStyleClass().add(ASKED);
+        }
+    }
+
+    /** Whether the row is outlined as wanted. */
+    boolean asked() {
+        return node.getStyleClass().contains(ASKED);
+    }
+
+    /**
+     * Scrolls the nearest scroll pane above {@code row}, where there is one, so that the row stands inside its view
+     * (ADR-461 section 7), now and once the next layout has placed it.
+     */
+    static void scrollIntoView(Node row) {
+        scrollNow(row);
+        javafx.application.Platform.runLater(() -> scrollNow(row));
+    }
+
+    private static void scrollNow(Node row) {
+        javafx.scene.control.ScrollPane pane = null;
+        for (javafx.scene.Parent above = row.getParent(); above != null && pane == null; above = above.getParent()) {
+            if (above instanceof javafx.scene.control.ScrollPane scroll) {
+                pane = scroll;
+            }
+        }
+        if (pane == null || pane.getContent() == null || row.getScene() == null) {
+            return;
+        }
+        pane.applyCss();
+        pane.layout();
+        Node content = pane.getContent();
+        double contentHeight = content.getLayoutBounds().getHeight();
+        double viewHeight = pane.getViewportBounds().getHeight();
+        if (contentHeight <= viewHeight || viewHeight <= 0) {
+            return;
+        }
+        javafx.geometry.Bounds inContent = content.sceneToLocal(row.localToScene(row.getLayoutBounds()));
+        double scrolled = (pane.getVvalue() - pane.getVmin()) / (pane.getVmax() - pane.getVmin())
+                * (contentHeight - viewHeight);
+        double top = inContent.getMinY();
+        double bottom = inContent.getMaxY();
+        double to;
+        if (top < scrolled) {
+            to = top;
+        } else if (bottom > scrolled + viewHeight) {
+            to = Math.min(top, bottom - viewHeight);
+        } else {
+            return;
+        }
+        double share = Math.max(0, Math.min(1, to / (contentHeight - viewHeight)));
+        pane.setVvalue(pane.getVmin() + share * (pane.getVmax() - pane.getVmin()));
+    }
+
     ProfileKey key() {
         return key;
     }
@@ -331,23 +407,24 @@ final class ProfileRow {
     }
 
     /**
-     * Fills the control from what the file states for the key now, puts the provenance it states in the title's
-     * tooltip, and opens or closes the row as its list holds its key.
+     * Fills the control from what the file states for the key now, sets the caption, the short description and the
+     * provenance it states, shared by the title, the key, the control's wrapper and the controls inside it
+     * (ADR-458 §1), and opens or closes the row as its list holds its key.
      */
     void load(Optional<ProfileEdit.Stated> inFile) {
         loaded = inFile;
         setValue.accept(inFile.map(ProfileEdit.Stated::value).orElse(""));
-        title.getTooltip().setText(tooltipOf(key, inFile));
+        caption.setText(captionOf(key, inFile));
         more.setSelected(openKeys.isOpen(key));
         showOpen(more.isSelected());
     }
 
     /**
-     * A key's tooltip text, then, where the file states a provenance that is not blank, an empty line and where the
-     * value came from (ADR-377 §1).
+     * A key's caption (ADR-458 §1): its short description, then, where the file states a provenance that is not blank,
+     * an empty line and where the value came from (ADR-377 §1).
      */
-    static String tooltipOf(ProfileKey key, Optional<ProfileEdit.Stated> inFile) {
-        return key.tooltip() + ProfileEdit.provenanceStated(inFile)
+    static String captionOf(ProfileKey key, Optional<ProfileEdit.Stated> inFile) {
+        return key.shortDescription() + ProfileEdit.provenanceStated(inFile)
                 .map(stated -> "\n\nWhere this value came from: " + stated).orElse("");
     }
 
@@ -495,8 +572,8 @@ final class ProfileRow {
     }
 
     /**
-     * Where the models run, shown and not edited (ADR-384 §7): a disabled choice of the two values, in a holder that is
-     * not disabled and carries the tooltip, since JavaFX shows none over a disabled control. It shows the value the file
+     * Where the models run, shown and not edited (ADR-384 §7): a disabled choice of the two values, which stands on the
+     * row's wrapper like every control, the wrapper carrying the caption (ADR-458 §2). It shows the value the file
      * states, as written, and {@code local} where it states none.
      */
     private Node whereTheModelsRunControl() {
@@ -512,10 +589,7 @@ final class ProfileRow {
             }
             box.setValue(shown);
         };
-        HBox holder = new HBox(box);
-        holder.setId(idPrefix + key.key() + ".holder");
-        Tooltip.install(holder, Captions.of("Cloud is not supported yet."));
-        return holder;
+        return box;
     }
 
     private Node languageControl() {
@@ -575,6 +649,7 @@ final class ProfileRow {
             }
             children.add(box);
             tags.getChildren().setAll(children);
+            Captions.onEveryControlUnder(tags, caption);
         };
         box.setOnAction(event -> {
             for (String piece : ProfileEdit.piecesOf(box.getText())) {

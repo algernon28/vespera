@@ -19,7 +19,8 @@ import javafx.scene.layout.VBox;
  * The sidebar's Outputs section (ADR-434 §11): a checkbox for each output stage 6b may draw, and a Save that writes the
  * names ticked into {@code outputs} in the working directory's {@code profile.yaml}, through the same checks as every
  * other Save (ADR-330 §5). The names are those of the jar's outputs, which a test holds this list to; the control panel
- * links no class of the jar (ADR-285 §3).
+ * links no class of the jar (ADR-285 §3). Its title carries the key's caption, its short description and the provenance
+ * the file states (ADR-458 §4).
  *
  * <p>Unticking {@code output-tree} unticks and disables {@code output-confluence} and {@code output-website}, which
  * draw from the HTML pages; ticking it enables them and ticks neither.
@@ -62,7 +63,7 @@ final class OutputsPane {
     Node pane() {
         title.setId("outputs-title");
         title.getStyleClass().add("key-name");
-        title.setTooltip(Captions.of(ProfileKey.OUTPUTS.tooltip()));
+        title.setTooltip(Captions.of(ProfileKey.OUTPUTS.shortDescription()));
         VBox pane = new VBox(title);
         BOXES.forEach((name, words) -> {
             CheckBox box = new CheckBox(words);
@@ -84,7 +85,7 @@ final class OutputsPane {
     void load(Map<ProfileKey, ProfileEdit.Stated> stated) {
         ProfileEdit.Stated key = stated.get(ProfileKey.OUTPUTS);
         loaded = Optional.ofNullable(key);
-        title.getTooltip().setText(ProfileRow.tooltipOf(ProfileKey.OUTPUTS, loaded));
+        title.getTooltip().setText(ProfileRow.captionOf(ProfileKey.OUTPUTS, loaded));
         List<String> named = read(key == null ? null : key.value());
         checks.forEach((name, box) -> box.setSelected(named.contains(name)));
         treeChanged(checks.get("tree").isSelected());

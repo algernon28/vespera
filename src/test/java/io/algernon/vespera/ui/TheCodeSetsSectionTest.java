@@ -64,7 +64,8 @@ class TheCodeSetsSectionTest {
 
     @Test
     @Story("The code sets' provenance is in their title's tooltip")
-    @DisplayName("The Code sets section opens with the title of the folders outside, whose tooltip says where the value came from")
+    @Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
+    @DisplayName("The Code sets section opens with the title of the folders outside, whose caption says what it does and where the value came from")
     void theCodeSetsProvenanceIsInTheirTitlesTooltip(@TempDir Path folder) throws Exception {
         Path outside = Files.createDirectories(folder.resolve("billing"));
         Path working = workingDirectoryStating(folder, outside.toString());
@@ -99,9 +100,10 @@ class TheCodeSetsSectionTest {
                     assertThat(styles).contains("key-name");
                     assertThat(shown[0]).isEqualTo(KEY.title());
                 });
-        claim("its tooltip is the key's tooltip text, an empty line, then where the value came from, as the file states it",
-                () -> assertThat(shown[1]).isEqualTo(KEY.tooltip() + "\n\nWhere this value came from: "
-                        + THE_OPERATORS_WORDS));
+        claim("its caption is the key's short description, an empty line, then where the value came from, as the file"
+                        + " states it",
+                () -> assertThat(shown[1]).as("the section title's caption").isEqualTo(KEY.shortDescription()
+                        + "\n\nWhere this value came from: " + THE_OPERATORS_WORDS));
         claim("no node is a field of the provenance, and no text is its caption",
                 () -> {
                     assertThat(fields).containsExactly(false, false);

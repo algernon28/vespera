@@ -16,7 +16,7 @@
   },
   "boilerplateDocumentFrequencyFloor": {
     "title": "Repeated text",
-    "short": "How common text must be, like a letterhead or footer, to be ignored when finding documents that say the same thing.",
+    "short": "Text found in at least this share of your documents, like a letterhead, is ignored when finding documents that say the same thing.",
     "tooltip": "When Vespera finds documents that say the same thing, it keeps only one of them; this value stops a shared letterhead or disclaimer from making documents look alike. It is a share from 0 to 1 of the documents whose text Vespera read, the number shown as N at the top of the \"Repeated text across documents\" report: 0.4 means 40%. Five words in a row count as repeated text when they appear in at least this share of those documents. Set too high, documents that share only a letterhead can look alike, and one of them is left out. Set too low, real shared content is ignored, so true repeats stay in. Left empty, Vespera stops before this check and writes no documentation pages. The report shows counts only, never your text, and its rows go from the lowest share at the top. If you enter the share shown on a line of the report, the passages on that line and on every line below it count as repeated text; passages on the lines above do not. Copy the value in the line's 'Share of documents' column exactly as shown. Or divide the line's 'Fewest documents' by 'N', and write the result in full or with at least as many decimal places as N has digits. Never round the result up: for passages found in 2 of 3 documents, 0.67 is above 2/3 and misses them, so write 0.666 or less. The report is written again each time Vespera reads your documents' text."
   },
   "embeddingModel": {
@@ -76,7 +76,7 @@
   },
   "configurationSettingShareFloor": {
     "title": "Spotting configuration files",
-    "short": "Text files made mostly of program settings are left out and get no page; this sets how mostly.",
+    "short": "A text file in which at least this share of lines are program settings is left out as configuration and gets no page.",
     "tooltip": "The value is a share from 0 to 1: the share of a text file's lines that are program settings, such as 'port = 8080', 'name: value' or '[section]'. 0.8 means 80%. A file counts as configuration when at least that share of its lines are settings; a lower number makes more files count. A file that counts as configuration gets no page and none of its text is used; your files are not deleted. Empty, or not a number: no file counts as configuration. Counting: blank lines and comments (#, ;, !, //) are not counted; a file needs at least ten counted lines to count by its share; for a file over 64 KB only its first and last 64 KB are read. At 1: only files made entirely of settings lines count. Above 1: no file counts by its share. At 0 or below: every text file with ten or more counted lines counts. Once a value is set, the build and logging set-up files of Maven, logback, log4j 2, .NET and Spring always count as configuration, whatever their share. Never affected: files that describe how data or a web service is laid out (XML Schema .xsd, WSDL .wsdl, OpenAPI or Swagger, JSON Schema) stay documents, unless their name ending is listed in the \"Name endings that mark code\" row. A configuration file inside a code folder is treated as part of that code and copied with it into code/ in the Output folder. Inside your documents folder, a code folder is the nearest folder holding a build file such as pom.xml; other code folders are listed in the \"Code folders outside the documents folder\" row. Labels you already saved with Save my labels are kept. The \"What the files turned out to be\" report shows how much of each text file is settings, under its heading 'How much of each text file is settings'."
   },
   "deliverableLanguage": {
@@ -86,7 +86,7 @@
   },
   "clusterResolution": {
     "title": "Grouping detail",
-    "short": "A higher number makes more, shorter pages; a lower number makes fewer, longer ones.",
+    "short": "How finely your documents are split into groups: a higher number makes more, smaller groups, each with its own page.",
     "tooltip": "Vespera files each relevant document under the seed document it is closest to in content (seed documents are the documents you put in your seed folder). It then splits the documents under each seed document into groups by subject. This number sets how finely that split is made. Each group gets its own page in the Output folder, or several pages if it is large. Any number above 0 works; there is no upper limit and no unit. Fractions are fine, for example 0.5 or 2.5; 1 is the usual middle value. Left empty, Vespera uses its own value, 1.0 unless your settings name another. A value that is not a number above 0 (text, 0, a negative number) is ignored: Vespera uses the value it would use if the row were empty, and the progress page says so. The number changes only how documents are grouped; it does not decide which documents are kept or left out. Approval: to approve the new grouping, open the \"Grouping to approve\" report from the link under the \"Approved grouping\" row and paste the new grouping's name into that row. If that row says auto, Vespera does not wait for you and writes the pages at once, so there is nothing to approve again. The \"Group sizes\" report shows how many groups were made and how big each one is."
   },
   "codeSetFolders": {
@@ -136,7 +136,7 @@
   },
   "outputs": {
     "title": "What is drawn",
-    "short": "Which renderings are drawn: the HTML pages, Confluence, the website and the retrieval records.",
+    "short": "Which outputs Vespera makes: the HTML pages, the Confluence pages, the website, and a file of records for your own search store.",
     "tooltip": "Text, empty by default, which draws the HTML pages, the Confluence pages and the website. Write the names of what you want drawn, separated by commas: tree for the HTML pages, confluence, website and retrieval for a file of records and vectors for a store of yours to import. Capitals and blanks do not matter and a name written twice counts once. Confluence and the website are drawn from the HTML pages, so they need tree beside them; naming a name that is no output, or one of them without tree, stops Vespera when it starts and tells you so. Retrieval draws retrieval/records.jsonl, a line for each synthesis doc, topic overview and passage of a document, with its vector, and sends nothing anywhere. It is changed in its own section of the sidebar. Changing it redoes nothing already stored: what it now names is drawn again from what is kept."
   }
 }

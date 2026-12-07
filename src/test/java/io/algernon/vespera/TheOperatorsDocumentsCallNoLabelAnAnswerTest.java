@@ -39,8 +39,8 @@ class TheOperatorsDocumentsCallNoLabelAnAnswerTest {
             new Reworded(
                     "| **3** | your answers, sixty as Vespera ships, in `relevance-labels.yaml` | `vespera label` |"
                             + " records your answers.",
-                    "| **3** | your labels, sixty as Vespera ships, in `relevance-labels.yaml` | `vespera label` |"
-                            + " records your labels."),
+                    // ADR-461 section 1 made the path one invocation, and the row of the labels went with the table
+                    "Label the documents of `relevance-labels.yaml` and record them with `vespera label`"),
             new Reworded(
                     "the answers you recorded are kept, an answer typed into the file and not yet recorded goes with"
                             + " the file",

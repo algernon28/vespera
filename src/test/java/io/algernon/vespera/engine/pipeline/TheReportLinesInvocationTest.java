@@ -156,13 +156,14 @@ class TheReportLinesInvocationTest {
         claim("with a display present, the last line names both files and says a command opens no window",
                 () -> assertThat(withADisplay.getLast())
                         .isEqualTo(REPORT_PREFIX + files + ". Nothing was opened: " + OPENED_WHERE_A_DISPLAY_IS + "."));
-        claim("the line before it is the closing line, naming the next value",
-                () -> assertThat(withADisplay.get(withADisplay.size() - 2)).contains("Next:"));
+        // a closing line says in plain words the value wanted, and no longer "Next:" (ADR-461 section 6)
+        claim("the line before it is the closing line, naming the value wanted",
+                () -> assertThat(withADisplay.get(withADisplay.size() - 2)).contains("seedFolder"));
         claim("with no display, the last line says there is none, and why in words",
                 () -> assertThat(withNone.getLast())
                         .isEqualTo(REPORT_PREFIX + files + ". Nothing was opened: " + OPENED_WHERE_NONE_IS + "."));
         claim("and the closing line is still the last line that does not start Report: ",
-                () -> assertThat(lastThatIsNotAReportLine(withNone)).contains("Next:"));
+                () -> assertThat(lastThatIsNotAReportLine(withNone)).contains("seedFolder"));
     }
 
     @Test

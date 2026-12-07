@@ -129,7 +129,7 @@ class TheLabelCommandsLinesCallNoLabelAnAnswerInvocationTest {
             throws IOException {
         Files.writeString(root.resolve("corpus.txt"), "a corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
-        EveryGateOpen.throughStageFive(profileStore, seeds);
+        EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);
         cli.run("run", root.toString());
         String seedSet = Walk.canonicalRoot(seeds).toString();
         Path labels = workingDirectory.resolve(LABEL_FILE);
@@ -176,7 +176,7 @@ class TheLabelCommandsLinesCallNoLabelAnAnswerInvocationTest {
         Files.writeString(root.resolve("first.txt"), "a first corpus document");
         Files.writeString(root.resolve("second.txt"), "a second corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
-        EveryGateOpen.throughStageFive(profileStore, seeds);
+        EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);
         cli.run("run", root.toString());
         String seedSet = Walk.canonicalRoot(seeds).toString();
         Path labels = workingDirectory.resolve(LABEL_FILE);

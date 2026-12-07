@@ -97,7 +97,7 @@ final class Architecture {
         FINISHED("✓ finished"),
         FAILED("✕ failed"),
         STOPPED("■ stopped"),
-        GATE("⏸ at a gate"),
+        GATE("⏸ needs you"),
         DOWN("○ down");
 
         private final String words;
@@ -137,7 +137,7 @@ final class Architecture {
             "relevance-scoring", Set.of(Part.OLLAMA),
             "relevance-floor", Set.of(),
             "clustering", Set.of(Part.REPORTS),
-            "relevance-report", Set.of(Part.REPORTS),
+            "relevance-report", Set.of(Part.OLLAMA, Part.REPORTS),
             "arrangement", Set.of(Part.OLLAMA, Part.REPORTS),
             "generation", Set.of(Part.ARCHIVE, Part.OLLAMA, Part.DELIVERABLE, Part.REPORTS));
 
@@ -380,11 +380,19 @@ final class Architecture {
             };
         }
         if (child.started() != null && child.ended().isPresent()) {
-            StringBuilder line = new StringBuilder("Ended: vespera ").append(commandOf(child.started())).append(' ')
-                    .append(wordsOf(child.ended().get()));
-            STEPS.stream().filter(step -> List.of(FAILED, STOPPED, GATE).contains(states.get(step.name()))).findFirst()
-                    .ifPresent(step -> line.append(", at step ").append(step.name()).append(" (stage ")
-                            .append(step.stage().number()).append("), ").append(states.get(step.name())));
+            Optional<Step> first = STEPS.stream()
+                    .filter(step -> List.of(FAILED, STOPPED, GATE).contains(states.get(step.name()))).findFirst();
+            String command = "Ended: vespera " + commandOf(child.started());
+            // a step waiting for a value is said so in plain words, with the value it needs (ADR-461 section 9.3)
+            if (child.ended().get() == HowItEnded.ENDED && first.isPresent()
+                    && GATE.equals(states.get(first.get().name()))) {
+                return command + " is waiting for you at step " + first.get().name() + " (stage "
+                        + first.get().stage().number() + ")" + Legs.needs(reading.report(), first.get().name()) + ".";
+            }
+            StringBuilder line = new StringBuilder(command).append(' ').append(wordsOf(child.ended().get()));
+            first.ifPresent(step -> line.append(", at step ").append(step.name()).append(" (stage ")
+                    .append(step.stage().number()).append("), ").append(Legs.drawn(states.get(step.name())))
+                    .append(GATE.equals(states.get(step.name())) ? Legs.needs(reading.report(), step.name()) : ""));
             return line.append('.').toString();
         }
         return "Now: nothing is running.";

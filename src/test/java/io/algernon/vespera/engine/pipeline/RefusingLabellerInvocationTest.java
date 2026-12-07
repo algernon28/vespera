@@ -114,7 +114,7 @@ class RefusingLabellerInvocationTest {
             @TempDir Path root, @TempDir Path seeds, CapturedOutput output) throws IOException {
         Files.writeString(root.resolve("corpus.txt"), "a corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
-        EveryGateOpen.throughStageFive(profileStore, seeds);
+        EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);
         cli.run("run", root.toString());
         byte[] before = Files.readAllBytes(workingDirectory.resolve(LABEL_FILE));
 
@@ -138,7 +138,7 @@ class RefusingLabellerInvocationTest {
             throws IOException {
         Files.writeString(root.resolve("corpus.txt"), "a corpus document");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
-        EveryGateOpen.throughStageFive(profileStore, seeds);
+        EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);
         cli.run("run", root.toString());
         byte[] before = Files.readAllBytes(workingDirectory.resolve(LABEL_FILE));
         profileStore.save(ProfileFixture.profileFrom(profileStore.load())

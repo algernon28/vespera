@@ -47,6 +47,25 @@ final class ProfileForm {
 
     private Node content;
     private boolean saving;
+
+    /** The keys the next invocation wants, whose rows are outlined (ADR-461 section 7). */
+    private java.util.Set<String> asked = java.util.Set.of();
+
+    /**
+     * Outlines the row of each key in {@code wanted}, the values the next invocation wants, and no other, and scrolls
+     * the form so that the first such row stands inside it (ADR-461 section 7).
+     */
+    void ask(java.util.Collection<String> wanted) {
+        asked = java.util.Set.copyOf(wanted);
+        profileRows.forEach(row -> row.ask(asked.contains(row.key().key())));
+        showTheAsked();
+    }
+
+    /** Scrolls the form so that the first row outlined stands inside it, where one is. */
+    void showTheAsked() {
+        profileRows.stream().filter(ProfileRow::asked).findFirst()
+                .ifPresent(row -> ProfileRow.scrollIntoView(row.node()));
+    }
     private Optional<Path> loadedFrom = Optional.empty();
 
     /** The form's one node, drawn once: the Profile window's scene holds it while the window is open. */
@@ -146,9 +165,11 @@ final class ProfileForm {
             ProfileRow row = new ProfileRow(key, "profile-", models, beneath, dialogs, pointTo, openReport, written,
                     open, titles);
             row.load(Optional.ofNullable(stated.get(key)));
+            row.ask(asked.contains(key.key()));
             profileRows.add(row);
             profileBody.getChildren().add(row.node());
         }
+        showTheAsked();
     }
 
     /** Shows which reports are written on each row. */

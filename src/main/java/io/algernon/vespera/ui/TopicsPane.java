@@ -19,7 +19,7 @@ import javafx.scene.layout.VBox;
 /**
  * The sidebar's Topics section: the names {@code topics} states, one a row in the order the file lists them, and their
  * Save into the working directory (ADR-435 §9). Built as the Code sets section is (ADR-377 §8): it opens with {@code
- * topics}' title, whose tooltip holds the provenance the file states; Add puts a name at the end and is disabled for a
+ * topics}' title, whose tooltip holds its short description and the provenance the file states (ADR-458 §4); Add puts a name at the end and is disabled for a
  * blank name and for one that is a listed topic again, saying why; and Save writes {@code topics} by ADR-377 §2 and
  * nothing else, refused where the file changed the value since the section was loaded (ADR-330 §5).
  *
@@ -71,7 +71,7 @@ final class TopicsPane {
         warning.setId("topic-warning");
         topicTitle.setId("topic-title");
         topicTitle.getStyleClass().add("key-name");
-        topicTitle.setTooltip(Captions.of(ProfileKey.TOPICS.tooltip()));
+        topicTitle.setTooltip(Captions.of(ProfileKey.TOPICS.shortDescription()));
         Button save = new Button("Save");
         save.setId("topics-save");
         save.setOnAction(event -> saveTopics());
@@ -91,7 +91,7 @@ final class TopicsPane {
             entries.addAll(TopicEntries.linesOf(topics.value()));
         }
         loaded = Optional.ofNullable(topics);
-        topicTitle.getTooltip().setText(ProfileRow.tooltipOf(ProfileKey.TOPICS, loaded));
+        topicTitle.getTooltip().setText(ProfileRow.captionOf(ProfileKey.TOPICS, loaded));
         draw();
     }
 
@@ -127,7 +127,9 @@ final class TopicsPane {
             HBox each = row(SelectableText.line(shown.get(i).strip()), remove);
             if (refusals.get(i).isPresent()) {
                 each.getStyleClass().add(REFUSED);
-                Tooltip.install(each, Captions.of(refusals.get(i).get()));
+                Tooltip reason = Captions.of(refusals.get(i).get());
+                Tooltip.install(each, reason);
+                Captions.onEveryControlUnder(each, reason);
             }
             topicList.getChildren().add(each);
         }

@@ -27,35 +27,42 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A tooltip wraps at a width a reader can take in (ADR-377 §1): a title's tooltip holds a key's whole explanation, often
- * hundreds of words, which drawn on one line runs off the screen and reads as no tooltip at all (#953). The stylesheet
- * cannot bound a tooltip's width, its {@code -fx-max-width} never reaching the popup, so the width is set where each
- * tooltip is made. Each window is shown on the Headless platform, the Profile window opened.
+ * A tooltip wraps at a width a reader can take in (ADR-458 §6): a caption drawn on one line, a long provenance or a long
+ * explanation, runs off the screen and reads as no tooltip at all. The stylesheet cannot bound a tooltip's width, its
+ * {@code -fx-max-width} never reaching the popup, so the width is set where each tooltip is made, by
+ * {@code Captions.of}. Each window is shown on the Headless platform, the Profile window opened.
  */
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("953")
-@Link(name = "ADR-377", url = Adr.A_PROFILE_ROW_IS_ONE_LINE_ITS_PROVENANCE_IN_A_TOOLTIP, type = "adr")
+@Link(name = "ADR-458", url = Adr.A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION, type = "adr")
 class EveryTooltipWrapsAtAReadableWidthTest {
 
     /** How far a drawn width may pass the bound and still be within it: a pixel. */
     private static final double ONE_PIXEL = 1.0;
 
-    /** A key whose explanation is far wider than the bound on one line. */
-    private static final ProfileKey A_LONG_EXPLANATION = ProfileKey.RELEVANCE_SCORE_FLOOR;
+    /** A key whose title's caption the test makes far wider than the bound on one line, by its provenance. */
+    private static final ProfileKey A_LONG_CAPTION = ProfileKey.RELEVANCE_SCORE_FLOOR;
+
+    /** How many times the provenance repeats its sentence: some hundred words, far past the bound on one line. */
+    private static final int REPEATS = 10;
+
+    /** A provenance the operator wrote at length, which the title's caption ends with. */
+    private static final String A_LONG_PROVENANCE = "Read off the cut-off report after labelling the sample by hand. "
+            .repeat(REPEATS).strip();
 
     /** The key under which {@code Tooltip.install} keeps a node's tooltip, as JavaFX's own code does. */
     private static final String INSTALLED = "javafx.scene.control.Tooltip";
 
     @Test
     @Story("A title's tooltip is shown at a readable width")
-    @DisplayName("Hovering a profile title shows its whole explanation wrapped, no wider than the caption width")
+    @DisplayName("Hovering a profile title whose caption is long shows it wrapped, no wider than the caption width")
     void hoveringATitleShowsItsTooltipWrappedAtTheCaptionWidth(@TempDir Path folder) throws Exception {
         Tooltip[] tooltip = new Tooltip[1];
         double[] drawn = new double[1];
         try (WindowForTests window = windowOver(folder)) {
             window.actOnProfile(root -> {
-                Node title = WindowForTests.node(root, "profile-" + A_LONG_EXPLANATION.key() + ".title", Node.class);
+                Node title = WindowForTests.node(root, "profile-" + A_LONG_CAPTION.key() + ".title", Node.class);
                 tooltip[0] = ((Control) title).getTooltip();
                 hover(title);
             });
@@ -114,6 +121,8 @@ class EveryTooltipWrapsAtAReadableWidthTest {
 
     private static WindowForTests windowOver(Path folder) throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
+        Files.writeString(working.resolve(ProfileEdit.FILE_NAME), ProfileEdit.rewrite(java.util.Optional.empty(),
+                A_LONG_CAPTION, "0.6", A_LONG_PROVENANCE), java.nio.charset.StandardCharsets.UTF_8);
         Path corpus = Files.createDirectories(folder.resolve("corpus"));
         ControlPanelState state = WindowForTests.aState(folder, SleepingJar.runtime());
         state.hold(new LaunchValues(corpus.toString(), working.toString(), "", "", "", "", "", ""));

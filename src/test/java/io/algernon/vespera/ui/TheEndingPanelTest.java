@@ -112,7 +112,7 @@ class TheEndingPanelTest {
     private static final String OPEN_OUTPUT_FILE = "open-output-file";
     private static final String OPEN_OUTPUT_FILE_WRAPPER = "open-output-file-captioned";
     private static final String OPEN_OUTPUT_FILE_TEXT = "Open the output file";
-    private static final String OPEN_OUTPUT_FILE_CAPTION =
+    static final String OPEN_OUTPUT_FILE_CAPTION =
             "Opens the whole output file of this invocation in the application your system opens it with.";
     private static final String OUTPUT_AND_LEGS = "output-and-legs";
     private static final String SIDEBAR_GRIP = "sidebar-grip";
