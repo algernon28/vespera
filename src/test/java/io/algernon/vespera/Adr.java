@@ -3534,6 +3534,15 @@ public final class Adr {
     public static final String STAGE_2_KEEPS_ITS_WORKERS_FED_WHILE_IT_WAITS_ON_A_SLOW_CONVERSION = FILE
             + "0466-stage-2-keeps-its-workers-fed-while-it-waits-on-a-slow-conversion.md";
 
+    /**
+     * ADR-467 -- embedding scoring's chart {@code done}, and its {@code done} and {@code total} in the report, are the
+     * letters and digits it has embedded and embeds in all, moving with each chunk of the occurrence being embedded;
+     * its chart's file names them with {@code doneUnit}, the value axis says characters, and a step run again counts
+     * from 0 (amends ADR-446 section 1's row of embedding scoring, ADR-459 section 2 and ADR-432 sections 2 and 4).
+     */
+    public static final String EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED = FILE
+            + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
+
     private Adr() {
     }
 }

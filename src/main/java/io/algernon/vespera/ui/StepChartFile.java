@@ -27,9 +27,11 @@ final class StepChartFile {
 
     /**
      * What a step's file holds: {@code started} is whether its key is given, {@code finishedAt} is null until the
-     * step's chart is frozen in this invocation, {@code finishedEarlier} whether the step finished in an earlier one.
+     * step's chart is frozen in this invocation, {@code finishedEarlier} whether the step finished in an earlier one;
+     * {@code doneInCharacters} is whether its file names its {@code done} in characters (ADR-467 §4).
      */
-    record Chart(String step, boolean started, Instant finishedAt, boolean finishedEarlier, List<Line> lines) {
+    record Chart(String step, boolean started, Instant finishedAt, boolean finishedEarlier, List<Line> lines,
+            boolean doneInCharacters) {
     }
 
     private StepChartFile() {
@@ -64,7 +66,8 @@ final class StepChartFile {
                             numbers(line.get("values"))));
                 }
             }
-            return Optional.of(new Chart(named, started, finishedAt, finishedEarlier, List.copyOf(lines)));
+            boolean doneInCharacters = "characters".equals(root.get("doneUnit"));
+            return Optional.of(new Chart(named, started, finishedAt, finishedEarlier, List.copyOf(lines), doneInCharacters));
         } catch (IllegalArgumentException | ClassCastException | DateTimeParseException | NullPointerException unreadable) {
             return Optional.empty();
         }
