@@ -48,7 +48,7 @@ final class ShutGates {
     }
 
     /**
-     * Why an invocation stopped where a value it needs could not be computed (ADR-455 section 6): the closing line,
+     * Why an invocation stopped where a value it needs could not be computed (ADR-461 section 6): the closing line,
      * in plain words, and what {@code next-invocation.properties} holds beside it.
      */
     record Stop(String line, NextInvocationFile.Contents next) {}

@@ -277,7 +277,7 @@ class GenerationTasklet implements Tasklet {
 
         org.springframework.batch.infrastructure.item.ExecutionContext job =
                 chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext();
-        // The invocation goes on once more from embedding scoring, so this job writes nothing (ADR-455 section 3.5).
+        // The invocation goes on once more from embedding scoring, so this job writes nothing (ADR-461 section 3.5).
         if (ComputedValues.goesOnOnceMore(job)) {
             LOG.info("the generation step does nothing in this job: the invocation goes on once more from embedding"
                     + " scoring under the relevance cut-off computed");
@@ -294,7 +294,7 @@ class GenerationTasklet implements Tasklet {
                     + " arrangementApproved is unset, or names an arrangement this invocation did not"
                     + " arrive at, or no arrangement was made to approve automatically. Nothing was generated.");
             // An approval the operator wrote naming another arrangement stops the invocation here, offering this one's
-            // name or auto (ADR-455 section 6); one not computed for want of a relevance floor stopped it earlier.
+            // name or auto (ADR-461 section 6); one not computed for want of a relevance floor stopped it earlier.
             Optional<RunId> arrived = invocationRuns.runOf(StageModules.ARRANGEMENT.stage());
             Optional<String> approval = arrangementGate.approval();
             ShutGates.in(chunkContext).record(StepNames.GENERATION, "arrangementApproved",

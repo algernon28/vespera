@@ -42,7 +42,7 @@ import javafx.scene.layout.VBox;
  */
 final class ProfileRow {
 
-    /** The style class of a row of a value the next invocation wants (ADR-455 section 7). */
+    /** The style class of a row of a value the next invocation wants (ADR-461 section 7). */
     static final String ASKED = "asked";
 
 
@@ -198,7 +198,7 @@ final class ProfileRow {
         title = SelectableText.line(key.title());
         title.setId(id + ".title");
         title.getStyleClass().add("key-name");
-        title.setTooltip(new Tooltip(key.tooltip()));
+        title.setTooltip(Captions.of(key.tooltip()));
         SelectableText.Line small = SelectableText.line("(" + key.key() + ")");
         small.setId(id + ".key");
         small.getStyleClass().add("small");
@@ -280,7 +280,7 @@ final class ProfileRow {
 
     private void showOpen(boolean open) {
         more.setText(open ? "▾" : "▸");
-        more.setTooltip(new Tooltip(open ? HIDE : SHOW));
+        more.setTooltip(Captions.of(open ? HIDE : SHOW));
         details.setVisible(open);
         details.setManaged(open);
     }
@@ -325,7 +325,7 @@ final class ProfileRow {
         return node;
     }
 
-    /** Whether the row is one the next invocation wants, outlined by the stylesheet's {@code asked} rule (ADR-455 §7). */
+    /** Whether the row is one the next invocation wants, outlined by the stylesheet's {@code asked} rule (ADR-461 §7). */
     void ask(boolean asked) {
         node.getStyleClass().remove(ASKED);
         if (asked) {
@@ -340,7 +340,7 @@ final class ProfileRow {
 
     /**
      * Scrolls the nearest scroll pane above {@code row}, where there is one, so that the row stands inside its view
-     * (ADR-455 section 7), now and once the next layout has placed it.
+     * (ADR-461 section 7), now and once the next layout has placed it.
      */
     static void scrollIntoView(Node row) {
         scrollNow(row);
@@ -575,7 +575,7 @@ final class ProfileRow {
         };
         HBox holder = new HBox(box);
         holder.setId(idPrefix + key.key() + ".holder");
-        Tooltip.install(holder, new Tooltip("Cloud is not supported yet."));
+        Tooltip.install(holder, Captions.of("Cloud is not supported yet."));
         return holder;
     }
 
@@ -617,7 +617,7 @@ final class ProfileRow {
                 Button remove = new Button("×");
                 remove.setId(id + ".remove-" + (at + 1));
                 remove.getStyleClass().add("remove");
-                remove.setTooltip(new Tooltip("Remove " + item));
+                remove.setTooltip(Captions.of("Remove " + item));
                 remove.setOnAction(event -> {
                     items.remove(at);
                     draw[0].run();

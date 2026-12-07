@@ -48,12 +48,12 @@ final class ProfileForm {
     private Node content;
     private boolean saving;
 
-    /** The keys the next invocation wants, whose rows are outlined (ADR-455 section 7). */
+    /** The keys the next invocation wants, whose rows are outlined (ADR-461 section 7). */
     private java.util.Set<String> asked = java.util.Set.of();
 
     /**
      * Outlines the row of each key in {@code wanted}, the values the next invocation wants, and no other, and scrolls
-     * the form so that the first such row stands inside it (ADR-455 section 7).
+     * the form so that the first such row stands inside it (ADR-461 section 7).
      */
     void ask(java.util.Collection<String> wanted) {
         asked = java.util.Set.copyOf(wanted);

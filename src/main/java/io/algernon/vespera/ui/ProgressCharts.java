@@ -378,8 +378,8 @@ final class ProgressCharts {
     /**
      * The words a chart says in its plot (ADR-432 §5, ADR-450): that its step has not started, where no file is kept or
      * its file is not started; that it finished in an earlier invocation, where no chart of it was kept; that it reported
-     * no count, where it ran, or a chart kept of it holds lines, and none holds a count, and that it has no count yet
-     * where it is not frozen; none where it has a count.
+     * no count, or has no count yet where it is not frozen, each only where none of its lines holds a point (ADR-455);
+     * none where any line holds one.
      */
     private static String wordsOf(StepChartFile.Chart drawn) {
         if (drawn == null || !drawn.started() && !drawn.finishedEarlier()) {
@@ -391,6 +391,10 @@ final class ProgressCharts {
         boolean counted = drawn.lines().stream()
                 .anyMatch(line -> line.name().equals("done") && !line.values().isEmpty());
         if (counted) {
+            return "";
+        }
+        // a chart that draws its kinds' lines says nothing over them, running or frozen (ADR-455)
+        if (holdsAPoint(drawn)) {
             return "";
         }
         return drawn.finishedAt() == null && !drawn.finishedEarlier() ? NO_COUNT_YET : NO_COUNT;
@@ -482,7 +486,7 @@ final class ProgressCharts {
     private static StackPane sampleNode(double value, boolean whole) {
         StackPane node = new StackPane();
         node.setPickOnBounds(true);
-        Tooltip.install(node, new Tooltip(String.format(Locale.ROOT, whole ? "%,.0f" : "%,.2f", value)));
+        Tooltip.install(node, Captions.of(String.format(Locale.ROOT, whole ? "%,.0f" : "%,.2f", value)));
         return node;
     }
 }

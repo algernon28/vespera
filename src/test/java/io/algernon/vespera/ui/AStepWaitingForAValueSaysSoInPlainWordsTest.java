@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
  */
 @Epic("Operation")
 @Feature("The control panel")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 class AStepWaitingForAValueSaysSoInPlainWordsTest {
 
     /** The step that waits: the seed corpus comparison, for the seed folder. */

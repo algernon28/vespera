@@ -141,7 +141,7 @@ final class StageFiveGates {
     }
 
     /**
-     * Where the invocation stops for {@code gate}, in plain words (ADR-455 section 6), or {@code null} where it stops
+     * Where the invocation stops for {@code gate}, in plain words (ADR-461 section 6), or {@code null} where it stops
      * at stage 4, whose own step says why.
      */
     private static ShutGates.Stop stopOf(Gate gate, Optional<String> key) {
@@ -158,7 +158,7 @@ final class StageFiveGates {
     /**
      * What a step's preamble answered: the model name and finished seed walk it asked for where their
      * gates are open, and — where one is shut — the sentence that explains it, the profile value whose
-     * absence shut it, where one did (ADR-362 section 3), and where the invocation stops in plain words (ADR-455
+     * absence shut it, where one did (ADR-362 section 3), and where the invocation stops in plain words (ADR-461
      * section 6). It is open exactly when it carries no shut sentence.
      */
     record Preamble(

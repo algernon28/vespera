@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
  * <p>Computed per invocation rather than written down, so it cannot go stale the way a document can.
  * It is not a gate and moves nothing, and every invocation it ends still exits on its own terms. A {@code vespera run}
  * that stopped where a value could not be computed ends on the line the step that stopped it recorded, in plain
- * words (ADR-455 section 6); one that did not names each value it computed (section 8).
+ * words (ADR-461 section 6); one that did not names each value it computed (section 8).
  *
  * <p><b>The action names every value the next invocation wants, not the next one it would gate on.</b>
  * Naming them one at a time is what turns four invocations into five — each one spent discovering a
@@ -201,7 +201,7 @@ class NextAction {
         Optional<ShutGates.Stop> stop = new ShutGates(job).firstStop();
         if (stop.isPresent()) {
             // An invocation stops only where a value it needs could not be computed, and the step that stopped it
-            // worded why (ADR-455 section 6).
+            // worded why (ADR-461 section 6).
             NextInvocationFile.write(workingDirectory, stop.get().next());
             lastWritten = stop.get().next();
             return stop.get().line();
@@ -533,7 +533,7 @@ class NextAction {
 
     /**
      * {@link #closing(Profile, int, boolean, String, String, DeliverableSummary, boolean)}, the line naming each value
-     * this invocation computed and wrote before what it says of the deliverable (ADR-455 section 8).
+     * this invocation computed and wrote before what it says of the deliverable (ADR-461 section 8).
      */
     static Closing closing(
             Profile profile,
@@ -560,7 +560,7 @@ class NextAction {
             if (!profile.arrangementApproved().isSet() || !approvalMatchesThisInvocation) {
                 // The approval names an arrangement this invocation did not arrive at -- an older one of this walk,
                 // or a typo (ADR-154 §2) -- or none, which the arrangement step computes as auto where it may
-                // (ADR-455 section 4). No deliverable is named: no write-up happened this invocation, and an
+                // (ADR-461 section 4). No deliverable is named: no write-up happened this invocation, and an
                 // earlier arrangement's tree is not this one's.
                 ShutGates.Stop wanted =
                         approvalNamesAnother(profile.arrangementApproved().value(), arrangementToApprove, generationModel);
@@ -605,7 +605,7 @@ class NextAction {
                 + " arrived at it, and run again.", "relevanceScoreFloor");
     }
 
-    /** How every line of a stop ends: what running again does (ADR-455 section 6). */
+    /** How every line of a stop ends: what running again does (ADR-461 section 6). */
     private static final String RUN_AGAIN = "run vespera run again (Run, in the control panel),";
 
     /** The end of a stop's line, for a stop the next run carries on from. */
@@ -616,21 +616,21 @@ class NextAction {
                 NextInvocationFile.Invocation.RUN, List.of(keys), false, Optional.empty()));
     }
 
-    /** The stop for a seed folder unset, or naming no folder (ADR-455 section 6). */
+    /** The stop for a seed folder unset, or naming no folder (ADR-461 section 6). */
     static ShutGates.Stop seedFolderWanted() {
         return stopWanting("Vespera needs your seed folder: a few documents you already know you want kept, which"
                 + " nothing in the archive can tell it. Set seedFolder, in the Seed folder section or in " + PROFILE + ","
                 + CARRIES_ON, "seedFolder");
     }
 
-    /** The stop for no embedding model named in the profile or in configuration (ADR-455 section 6). */
+    /** The stop for no embedding model named in the profile or in configuration (ADR-461 section 6). */
     static ShutGates.Stop embeddingModelWanted() {
         return stopWanting("Vespera needs a model to compare documents with, and none is named in the profile or in"
                 + " configuration. Name one in embeddingModel, in the Profile window or in " + PROFILE + ","
                 + CARRIES_ON, "embeddingModel");
     }
 
-    /** The stop for a seed folder none of whose documents gave any text (ADR-455 section 6). */
+    /** The stop for a seed folder none of whose documents gave any text (ADR-461 section 6). */
     static ShutGates.Stop seedGaveNoText() {
         return stopWanting("Vespera could read no text from the documents in your seed folder, outside their page"
                 + " headers and footers, and it needs their text to know what to keep. The seed folder needs documents"
@@ -638,7 +638,7 @@ class NextAction {
                 + " in " + PROFILE + "," + CARRIES_ON, "seedFolder");
     }
 
-    /** The stop for a seed file that could not be opened (ADR-455 section 6). */
+    /** The stop for a seed file that could not be opened (ADR-461 section 6). */
     static ShutGates.Stop seedFileCouldNotOpen() {
         return stopWanting("Vespera could not open a file in your seed folder, and it needs the text of every seed"
                 + " document to know what to keep. The seed folder needs documents whose text can be read: take that"
@@ -646,7 +646,7 @@ class NextAction {
                 + CARRIES_ON, "seedFolder");
     }
 
-    /** The stop for a value the operator wrote that no number can be read from (ADR-120, ADR-455 section 6). */
+    /** The stop for a value the operator wrote that no number can be read from (ADR-120, ADR-461 section 6). */
     static ShutGates.Stop unreadable(String key, String text) {
         return stopWanting("Vespera cannot use the value you wrote for " + key + ": it reads " + quoted(text)
                 + ", which is not a number. Write a number in its place, or empty it for Vespera to compute it, in the"
@@ -655,7 +655,7 @@ class NextAction {
 
     /**
      * The stop at stage 4 for {@code floor}: what the operator wrote that cannot be read, or, unset, a floor that could
-     * not be computed for want of the rows it is computed from (ADR-455 sections 2 and 6).
+     * not be computed for want of the rows it is computed from (ADR-461 sections 2 and 6).
      */
     static ShutGates.Stop boilerplateFloorWanted(NumericValue floor) {
         if (floor.reading() instanceof NumericValue.Unreadable unreadable) {
@@ -666,7 +666,7 @@ class NextAction {
                 + " in " + PROFILE + "," + CARRIES_ON, ComputedValues.BOILERPLATE_FLOOR);
     }
 
-    /** The stop for labels typed into the label file and not recorded, which Save my labels records (ADR-455 §6). */
+    /** The stop for labels typed into the label file and not recorded, which Save my labels records (ADR-461 §6). */
     static ShutGates.Stop labelsTypedNotRecorded(int count) {
         return new ShutGates.Stop(RelevanceLabelFile.FILE_NAME + " holds " + count + " label"
                 + (count == 1 ? "" : "s") + " you typed that " + (count == 1 ? "is" : "are") + " not recorded yet, so"
@@ -675,7 +675,7 @@ class NextAction {
                 new NextInvocationFile.Contents(NextInvocationFile.Invocation.LABEL, List.of(), false, Optional.empty()));
     }
 
-    /** The stop for Ollama not answering the local labeller (ADR-455 section 6). */
+    /** The stop for Ollama not answering the local labeller (ADR-461 section 6). */
     static ShutGates.Stop ollamaDidNotAnswer(String labeller, String message) {
         return stopWanting("The relevance cut-off could not be computed: Ollama did not answer when Vespera asked "
                 + labeller + " to label the documents in " + RelevanceLabelFile.FILE_NAME + " (" + message + ")."
@@ -684,7 +684,7 @@ class NextAction {
                 + " kept.", ComputedValues.RELEVANCE_FLOOR);
     }
 
-    /** The stop for the labeller's refusal, or its model not served and not pulled (ADR-455 section 6). */
+    /** The stop for the labeller's refusal, or its model not served and not pulled (ADR-461 section 6). */
     static ShutGates.Stop labellerRefused(String reason) {
         return stopWanting("The relevance cut-off could not be computed: " + reason + ". Start Ollama, with Start"
                 + " Docker in the control panel, and " + RUN_AGAIN + " which carries on from the relevance report; or"
@@ -692,7 +692,7 @@ class NextAction {
                 ComputedValues.RELEVANCE_FLOOR);
     }
 
-    /** The stop for no label saying relevant, so that the rule has no score to read (ADR-455 section 6). */
+    /** The stop for no label saying relevant, so that the rule has no score to read (ADR-461 section 6). */
     static ShutGates.Stop noLabelRelevant(int labelled) {
         return stopWanting("The relevance cut-off could not be computed: " + labelled + " document"
                 + (labelled == 1 ? " was" : "s were") + " labelled, and none was relevant to your seed documents."
@@ -703,7 +703,7 @@ class NextAction {
 
     /**
      * The stop for an approval naming an arrangement this invocation did not arrive at, offering this one's name or
-     * {@code auto} (ADR-455 section 6, ADR-154 §2).
+     * {@code auto} (ADR-461 section 6, ADR-154 §2).
      */
     static ShutGates.Stop approvalNamesAnother(String approval, String arrangement, String generationModel) {
         String holds = approval == null || approval.isBlank()
@@ -719,7 +719,7 @@ class NextAction {
                         false, Optional.of(arrangement)));
     }
 
-    /** The stop for no survivor grouped, so that nothing is left to arrange (ADR-455 section 6). */
+    /** The stop for no survivor grouped, so that nothing is left to arrange (ADR-461 section 6). */
     static ShutGates.Stop nothingGrouped() {
         return new ShutGates.Stop("Vespera wrote no finished pages: no document was left to group, so there was"
                 + " nothing to arrange.", new NextInvocationFile.Contents(
@@ -739,7 +739,7 @@ class NextAction {
      * does.
      */
     private static Optional<Closing> anEarlierValueWanted(Profile profile, int answersRecorded) {
-        // The seed folder is the one value no measurement can give (ADR-455 section 6); the boilerplate floor is
+        // The seed folder is the one value no measurement can give (ADR-461 section 6); the boilerplate floor is
         // computed where unset, and stops a run only where what the operator wrote cannot be read.
         if (!profile.seedFolder().isSet()) {
             ShutGates.Stop wanted = seedFolderWanted();

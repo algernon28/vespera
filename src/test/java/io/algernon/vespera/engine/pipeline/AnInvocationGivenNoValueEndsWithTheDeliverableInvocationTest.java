@@ -40,7 +40,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
  * One {@code vespera run} over a profile that names the seed folder and no value an invocation stops for, ending with
- * the deliverable (ADR-455 sections 1, 3, 4, 5 and 8): the boilerplate floor computed off stage 3's rows, the labels
+ * the deliverable (ADR-461 sections 1, 3, 4, 5 and 8): the boilerplate floor computed off stage 3's rows, the labels
  * set by the local labeller and the relevance floor by the rule over them, and the approval {@code auto}, each written
  * into the profile marked as computed; and a value the operator wrote used as written.
  *
@@ -56,7 +56,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 })
 @Epic("Pipeline")
 @Feature("Values computed when not given")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 @Link(name = "ADR-197", url = Adr.A_LOCAL_MODEL_LABELS_AND_THE_FLOOR_IS_A_RULE, type = "adr")
 @Link(name = "ADR-317", url = Adr.AN_APPROVAL_OF_AUTO_OPENS_THE_GATE_ON_EVERY_ARRANGEMENT, type = "adr")
 class AnInvocationGivenNoValueEndsWithTheDeliverableInvocationTest {

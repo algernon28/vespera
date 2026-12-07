@@ -53,7 +53,7 @@ import org.springframework.stereotype.Component;
  * showing how the scores are spread and which documents to judge (sixty as shipped), and a label file with one
  * answer per document, blank unless an answer is already recorded for the seed set (ADR-169). The
  * profile's threshold key is pointed at the page. Where the key is unset, or Vespera's, the local labeller then
- * labels the file's documents no label is recorded for and the floor is set by ADR-197's rule (ADR-455 section 3);
+ * labels the file's documents no label is recorded for and the floor is set by ADR-197's rule (ADR-461 section 3);
  * where the floor written is not the one the scoring run was minted under, the invocation goes on once more from
  * embedding scoring. Where it cannot be computed, the invocation stops here, in plain words (section 6).
  *
@@ -95,7 +95,7 @@ class RelevanceReportTasklet implements Tasklet {
     private final ProfileStore profileStore;
     private final Path workingDirectory;
 
-    /** The labelling the floor is computed from, where the build wires a labeller (ADR-455 section 3). */
+    /** The labelling the floor is computed from, where the build wires a labeller (ADR-461 section 3). */
     private ObjectProvider<AutoLabelling> autoLabelling;
     private ModelPull modelPull;
     private String labelModel;
@@ -129,7 +129,7 @@ class RelevanceReportTasklet implements Tasklet {
     }
 
     /**
-     * What computing the relevance floor needs (ADR-455 section 3): the labelling {@code vespera label --auto} does,
+     * What computing the relevance floor needs (ADR-461 section 3): the labelling {@code vespera label --auto} does,
      * the pull of the label model, which {@code OllamaRelevanceLabeller} resolves as {@code labelModel} does here, and
      * the keys an earlier job of this invocation computed, which are not computed again.
      */
@@ -234,7 +234,7 @@ class RelevanceReportTasklet implements Tasklet {
                     "could not write " + workingDirectory.resolve(RelevanceLabellingReport.FILE_NAME) + " and its JSON", e);
         }
         // Labels typed into the file and not recorded are a person's: the file is not written over them, and the floor
-        // is not computed (ADR-455 sections 3.1 and 6).
+        // is not computed (ADR-461 sections 3.1 and 6).
         boolean computing = floorMayBeComputed();
         AutoLabelling labelling = computing && autoLabelling != null ? autoLabelling.getIfAvailable() : null;
         int typed = labelling == null ? 0 : labelling.unrecordedInTheFile();
@@ -285,7 +285,7 @@ class RelevanceReportTasklet implements Tasklet {
     }
 
     /**
-     * ADR-455 section 3: the label file's documents no label is recorded for are put to the local labeller, the floor
+     * ADR-461 section 3: the label file's documents no label is recorded for are put to the local labeller, the floor
      * is set by ADR-197's rule over the labels {@code seedSet} holds under {@code scale} and written into the profile,
      * and the invocation goes on once more where it is not the floor the scoring run was minted under; or the
      * invocation stops here, saying why, the labels recorded before it stopped kept.
@@ -338,7 +338,7 @@ class RelevanceReportTasklet implements Tasklet {
         }
     }
 
-    /** Records that the invocation stops at this step for want of the relevance floor (ADR-455 section 6). */
+    /** Records that the invocation stops at this step for want of the relevance floor (ADR-461 section 6). */
     private static void stop(ChunkContext chunkContext, ShutGates.Stop stop) {
         LOG.info("Stage 5 (relevance report) could not compute relevanceScoreFloor: {}", stop.line());
         ShutGates.in(chunkContext).record(StepNames.RELEVANCE_REPORT, ComputedValues.RELEVANCE_FLOOR, stop);

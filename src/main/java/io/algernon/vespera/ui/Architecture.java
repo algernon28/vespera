@@ -383,7 +383,7 @@ final class Architecture {
             Optional<Step> first = STEPS.stream()
                     .filter(step -> List.of(FAILED, STOPPED, GATE).contains(states.get(step.name()))).findFirst();
             String command = "Ended: vespera " + commandOf(child.started());
-            // a step waiting for a value is said so in plain words, with the value it needs (ADR-455 section 9.3)
+            // a step waiting for a value is said so in plain words, with the value it needs (ADR-461 section 9.3)
             if (child.ended().get() == HowItEnded.ENDED && first.isPresent()
                     && GATE.equals(states.get(first.get().name()))) {
                 return command + " is waiting for you at step " + first.get().name() + " (stage "

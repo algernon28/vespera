@@ -41,8 +41,8 @@ import org.springframework.web.client.ResourceAccessException;
 /**
  * Where the relevance cut-off cannot be computed because Ollama does not answer the local labeller, the invocation
  * stops there and says so in plain words: what it needs, why it could not compute it, and that running again carries
- * on from there (ADR-455 section 6). The file beside the closing line wants the cut-off, so that the control panel
- * outlines its row (ADR-294, ADR-455 section 7).
+ * on from there (ADR-461 section 6). The file beside the closing line wants the cut-off, so that the control panel
+ * outlines its row (ADR-294, ADR-461 section 7).
  *
  * <p>The boilerplate floor is the operator's, so that the one value this invocation is left to compute is the
  * relevance cut-off. The labeller is a scripted double that may be used, and whose every answer fails as Spring's
@@ -56,7 +56,7 @@ import org.springframework.web.client.ResourceAccessException;
 })
 @Epic("Pipeline")
 @Feature("Values computed when not given")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 @Link(name = "ADR-294", url = Adr.THE_CONTROL_PANEL_LEARNS_WHAT_THE_NEXT_INVOCATION_WANTS_FROM_A_FILE, type = "adr")
 class AnInvocationStopsInPlainWordsWhereOllamaDoesNotAnswerInvocationTest {
 

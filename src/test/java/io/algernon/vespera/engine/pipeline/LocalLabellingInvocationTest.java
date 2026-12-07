@@ -138,7 +138,7 @@ class LocalLabellingInvocationTest {
     @Story("An operator can overrule any answer")
     @DisplayName("An answer a person gave is not asked again and not replaced")
     void aPersonsAnswerIsNotReplaced(@TempDir Path root, @TempDir Path seeds) throws IOException {
-        // the operator's floor, so the run leaves the label file unanswered for the person (ADR-455 section 5)
+        // the operator's floor, so the run leaves the label file unanswered for the person (ADR-461 section 5)
         aScoredCorpus(root, seeds, "0.123");
         Path labels = workingDirectory.resolve(LABEL_FILE);
         Files.writeString(labels, Files.readString(labels).replace("relevant: null", "relevant: false"));

@@ -39,7 +39,7 @@ final class EveryGateOpen {
 
     /**
      * As {@link #throughStageFive}, with the relevance floor set by the operator too, so that a run leaves the label
-     * file for a person and labels nothing itself (ADR-455 section 5).
+     * file for a person and labels nothing itself (ADR-461 section 5).
      */
     static void throughStageFiveWithTheFloorSet(ProfileStore store, Path seeds) {
         throughStageFive(store, seeds);

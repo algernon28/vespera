@@ -143,7 +143,7 @@ class ClustersAreOfTheSurvivorsAsTheyStandInvocationTest {
                         + " this same scoring has removed",
                 () -> assertThat(removedAndClusteredUnder(scoring)).isZero());
 
-        // an arrangement nobody approved is written over as auto where it is arrived at (ADR-455 section 4)
+        // an arrangement nobody approved is written over as auto where it is arrived at (ADR-461 section 4)
         List<String> writtenBefore = generationRunsOf(root);
         approve(arrangedBeforeTheRemovals);
         cli.run("run", root.toString());

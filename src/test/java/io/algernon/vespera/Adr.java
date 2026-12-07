@@ -3413,6 +3413,14 @@ public final class Adr {
             + "0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md";
 
     /**
+     * ADR-453: a retired key's {@code value} that is a sequence or a mapping holds a value where it has an entry, an
+     * empty one being unset, and no shape of one retired key's value keeps the other from being named (amends ADR-392
+     * section 4).
+     */
+    public static final String A_RETIRED_KEYS_SEQUENCE_OR_MAPPING_HOLDS_A_VALUE_WHERE_IT_HAS_AN_ENTRY = FILE
+            + "0453-a-retired-keys-sequence-or-mapping-holds-a-value-where-it-has-an-entry.md";
+
+    /**
      * ADR-454 -- the output and the ending panel are two tabs of one pane, the ending's selected whenever it shows an
      * ending anew (amends ADR-417 section 1 and ADR-432 sections 1 and 8).
      */
@@ -3420,7 +3428,40 @@ public final class Adr {
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
     /**
-     * ADR-455 -- a run given none of the boilerplate floor, the relevance labels, the relevance floor and the
+     * ADR-455 -- a chart says "no count yet" or "no count reported" only where none of its lines holds a point (amends
+     * ADR-450 section 2).
+     */
+    public static final String NO_COUNT_YET_IS_SAID_ONLY_BY_A_CHART_HOLDING_NO_POINT = FILE
+            + "0455-no-count-yet-is-said-only-by-a-chart-holding-no-point.md";
+
+    /**
+     * ADR-456 -- the output panel holds at most the last {@code Child.HELD_LINES} lines of its source under one line
+     * saying how many are not shown, an output file's first load reading its last lines alone; the Output tab's
+     * Open the output file hands the file shown to the system; the window's look at its child waits for nothing, and a
+     * Stop waits outside the state's monitor (amends ADR-364 sections 1 and 7, ADR-437 section 4, ADR-454 section 1 and
+     * ADR-307 section 3).
+     */
+    public static final String THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD = FILE
+            + "0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md";
+
+    /**
+     * ADR-457 -- the ending panel's Copy details goes, and Open the logs folder, shown only where the working directory
+     * chosen holds a logs folder, hands that folder to the system (amends ADR-417 sections 1, 4 and 7, ADR-432 section 8
+     * and ADR-436 section 4).
+     */
+    public static final String THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER = FILE
+            + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
+
+    /**
+     * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
+     * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
+     * ADR-432 section 8).
+     */
+    public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
+            + "0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
+
+    /**
+     * ADR-461 -- a run given none of the boilerplate floor, the relevance labels, the relevance floor and the
      * arrangement's approval computes each, the floor at the largest drop between the rows of stage 3's measurement held
      * between 0.2 and 0.8, the labels and the floor by the local model and ADR-197's rule, the approval {@code auto},
      * writing each into the profile marked as computed and only over an unset value or its own; it stops only where a
@@ -3430,7 +3471,7 @@ public final class Adr {
      * ADR-361 sections 3 and 4, ADR-393 section 5, ADR-432 section 8, ADR-362 section 5 and ADR-324 section 3).
      */
     public static final String AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN = FILE
-            + "0455-an-invocation-computes-each-value-it-is-not-given-and-stops-only-where-one-cannot-be-computed.md";
+            + "0461-an-invocation-computes-each-value-it-is-not-given-and-stops-only-where-one-cannot-be-computed.md";
 
     private Adr() {
     }

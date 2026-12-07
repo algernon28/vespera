@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which values a computed one is written over (ADR-455 section 5): an unset value, or one whose provenance says Vespera
+ * Which values a computed one is written over (ADR-461 section 5): an unset value, or one whose provenance says Vespera
  * computed it, and never one the operator wrote, a value no number can be read from among them (ADR-120).
  *
  * <p>The computed floor is handed in whole, so that what is held here is where it is written, apart from how it was
@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
  */
 @Epic("Pipeline")
 @Feature("Values computed when not given")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 @Link(name = "ADR-120", url = Adr.A_PROFILE_VALUE_IS_TYPED_AND_UNREADABLE_IS_A_THIRD_STATE, type = "adr")
 class AComputedValueIsWrittenOnlyOverItsOwnTest {
 

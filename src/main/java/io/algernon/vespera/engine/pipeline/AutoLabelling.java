@@ -43,11 +43,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * {@code vespera label --auto} (ADR-197): a local labeller answers the sample's questions, its answers
  * are recorded as the model's, the label file is rewritten so the operator can read and correct them,
  * and the floor is set by the rule that loses no documentation. The relevance report shares its asking, recording
- * and rewriting, and its rule, where it computes the floor (ADR-455 section 3), asking nothing a model answered.
+ * and rewriting, and its rule, where it computes the floor (ADR-461 section 3), asking nothing a model answered.
  *
  * <p><b>A person's answer is never asked again and never replaced.</b> An entry is put to the labeller
  * only where nobody has answered it or a model has. <b>A floor a person wrote is never overwritten</b>:
- * the key is written only while it is unset or Vespera's (ADR-455 section 5).
+ * the key is written only while it is unset or Vespera's (ADR-461 section 5).
  *
  * <p><b>Nothing is sent before the labeller says it may be used.</b> Its refusal ends the invocation
  * before the label file is read, let alone a document.
@@ -58,15 +58,15 @@ class AutoLabelling {
     private static final Logger LOG = LoggerFactory.getLogger(AutoLabelling.class);
 
     /**
-     * What the floor's provenance opened with when this rule wrote it before ADR-455, and so what still marks a floor
-     * as Vespera's (ADR-455 section 5).
+     * What the floor's provenance opened with when this rule wrote it before ADR-461, and so what still marks a floor
+     * as Vespera's (ADR-461 section 5).
      */
     static final String FLOOR_PROVENANCE_PREFIX = "set by the rule that loses no documentation";
 
-    /** What the floor's provenance opens with when this rule writes it now (ADR-455 sections 3 and 5). */
+    /** What the floor's provenance opens with when this rule writes it now (ADR-461 sections 3 and 5). */
     static final String THE_RULES_WORDS = ComputedValues.MARK + ": the rule that loses no documentation";
 
-    /** What labelling the file's documents came to (ADR-455 section 3), for {@code --auto} and the relevance report. */
+    /** What labelling the file's documents came to (ADR-461 section 3), for {@code --auto} and the relevance report. */
     sealed interface Labelling permits Refused, Unrecorded, Unanswered, Labelled {}
 
     /** The labeller refused, or the file could not be used: nothing was asked. */
@@ -197,7 +197,7 @@ class AutoLabelling {
      * Puts each document of the label file in the working directory to the local labeller, records its answers as the
      * model's and rewrites the file with every recorded label and who set it (ADR-197 §3). A label a person set is
      * never asked again; one a model set is asked again only where {@code askAgainWhatAModelSet}, as {@code --auto}
-     * does and the relevance report does not (ADR-455 section 3).
+     * does and the relevance report does not (ADR-461 section 3).
      */
     Labelling labelTheFile(boolean askAgainWhatAModelSet) {
         Optional<String> refusal = labeller.refusal();
@@ -396,7 +396,7 @@ class AutoLabelling {
         }
     }
 
-    /** The rule of ADR-197 §4, written only over a key that is unset or Vespera's (ADR-455 section 5). */
+    /** The rule of ADR-197 §4, written only over a key that is unset or Vespera's (ADR-461 section 5). */
     private String setTheFloor(String seedSet, String embedder) {
         Profile profile = profileStore.load();
         if (!ComputedValues.mayBeComputed(profile.relevanceScoreFloor())) {
@@ -416,7 +416,7 @@ class AutoLabelling {
 
     /**
      * ADR-197 §4's rule over the labels {@code seedSet} holds under {@code embedder}, with the provenance it is written
-     * with (ADR-455 section 3), or empty where no label says relevant.
+     * with (ADR-461 section 3), or empty where no label says relevant.
      */
     Optional<FloorByTheRule> floorByTheRule(String seedSet, String embedder) {
         List<RelevanceLabel> labels = relevanceLabels.forSeedSet(seedSet);

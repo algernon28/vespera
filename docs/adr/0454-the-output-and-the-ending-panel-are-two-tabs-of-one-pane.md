@@ -1,5 +1,9 @@
 # ADR-454 — The output and the ending panel are two tabs of one pane
 
+> **Partly amended — see [ADR-456](0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md).** Of §1: `output-tab` holds `output-pane`, the row `output-actions` holding *Open the output file*, `open-output-file`, above `output`. The rest of this record stands.
+
+> **Partly amended — see [ADR-460](0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md).** Of §2's *"Where the panel goes, as an invocation starts … the ending's tab is taken away"* and the Keeps line's *"nothing shown while an invocation runs"*: as an invocation starts, or another process's hold is seen, the output's tab is selected and the ending's stays where the panel showed an ending, titled *Previous invocation*, the panel keeping that ending under a heading; it is taken away only where the panel showed none. The rest of this record stands.
+
 - **Date**: 2026-12-06
 - **Status**: accepted on 2026-12-06.
 - **Release**: minor

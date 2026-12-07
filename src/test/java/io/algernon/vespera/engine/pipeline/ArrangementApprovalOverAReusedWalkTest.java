@@ -76,7 +76,7 @@ class ArrangementApprovalOverAReusedWalkTest {
     private static final String THE_SECOND_FLOOR = "0.1";
 
     /** What every closing line that asks for something says before naming it. */
-    // a stop says in plain words what to do, and no longer "Next:" (ADR-455 section 6)
+    // a stop says in plain words what to do, and no longer "Next:" (ADR-461 section 6)
     private static final String THE_ACTION = "run vespera run again";
 
     /** What the closing line says once nothing is left for the operator to do. */
@@ -135,7 +135,7 @@ class ArrangementApprovalOverAReusedWalkTest {
         everyGateOpenAtTheRelevanceFloor(seeds, THE_FIRST_FLOOR);
         invoke(root);
         String approved = theOnlyArrangementOf(root);
-        // the first arrangement, approved by nobody, is written over as auto (ADR-455 section 4)
+        // the first arrangement, approved by nobody, is written over as auto (ADR-461 section 4)
         List<String> writtenBefore = generationRunsOf(root);
 
         approve(approved);

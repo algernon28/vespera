@@ -71,7 +71,7 @@ final class TopicsPane {
         warning.setId("topic-warning");
         topicTitle.setId("topic-title");
         topicTitle.getStyleClass().add("key-name");
-        topicTitle.setTooltip(new Tooltip(ProfileKey.TOPICS.tooltip()));
+        topicTitle.setTooltip(Captions.of(ProfileKey.TOPICS.tooltip()));
         Button save = new Button("Save");
         save.setId("topics-save");
         save.setOnAction(event -> saveTopics());
@@ -127,7 +127,7 @@ final class TopicsPane {
             HBox each = row(SelectableText.line(shown.get(i).strip()), remove);
             if (refusals.get(i).isPresent()) {
                 each.getStyleClass().add(REFUSED);
-                Tooltip.install(each, new Tooltip(refusals.get(i).get()));
+                Tooltip.install(each, Captions.of(refusals.get(i).get()));
             }
             topicList.getChildren().add(each);
         }

@@ -56,6 +56,7 @@ class NoWorkingDirectoryIsChosenTest {
     private static final String BROWSE = "working-directory-browse";
     private static final String ENDING_PANEL = "ending-panel";
     private static final String CHOOSE_A_FOLDER = "ending-choose-folder";
+    private static final String OPEN_LOGS = "ending-open-logs";
 
     // ---- the words (§3, §4, §5, §7)
 
@@ -86,6 +87,7 @@ class NoWorkingDirectoryIsChosenTest {
     @Test
     @Story("The window lists the working directories used")
     @DisplayName("With nothing naming a working directory and nothing listed, the list points to Browse and the ending panel says none is chosen")
+    @Link(name = "ADR-457", url = Adr.THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER, type = "adr")
     void withNothingNamedOrListedTheListPointsToBrowseAndTheEndingPanelSaysNoneIsChosen(@TempDir Path folder)
             throws Exception {
         ControlPanelState state = aStateOver(folder, Map.of());
@@ -116,9 +118,10 @@ class NoWorkingDirectoryIsChosenTest {
         claim("the list's placeholder is working-directories-empty, pointing to Browse and New… in its words, whole",
                 () -> assertThat(List.of(String.valueOf(placeholderId), placeholderWords))
                         .containsExactly(EMPTY_LIST, THE_EMPTY_LISTS_WORDS));
-        claim("the ending panel shows No working directory and its line, whole, with no date, fault or facts",
+        claim("the ending panel shows No working directory and its line, whole, with no date, fault or facts, and offers"
+                        + " Choose a folder… and no Open the logs folder, there being no working directory to hold one",
                 () -> assertThat(shown).isEqualTo(new Shown(true, "", NO_WORKING_DIRECTORY, NONE_IS_CHOSEN, "", "",
-                        false, false, true, true)));
+                        false, false, false, true)));
         claim("its stripe and its kind are in the error colour",
                 () -> assertThat(inTheErrorColour).containsExactly(true, true));
     }
@@ -374,7 +377,7 @@ class NoWorkingDirectoryIsChosenTest {
 
     /** What the ending panel shows: whether it shows, each text part's words, and whether each button is offered. */
     record Shown(boolean shown, String when, String kind, String line, String faults, String facts,
-            boolean openProfile, boolean openReport, boolean copy, boolean chooseAFolder) {
+            boolean openProfile, boolean openReport, boolean openLogs, boolean chooseAFolder) {
     }
 
     private static Shown seen(Parent root) {
@@ -384,7 +387,7 @@ class NoWorkingDirectoryIsChosenTest {
         }
         return new Shown(true, textOf(root, "ending-when"), textOf(root, "ending-kind"), textOf(root, "ending-line"),
                 textOf(root, "ending-faults"), textOf(root, "ending-facts"), offered(root, "ending-open-profile"),
-                offered(root, "ending-open-report"), offered(root, "ending-copy"), offered(root, CHOOSE_A_FOLDER));
+                offered(root, "ending-open-report"), offered(root, OPEN_LOGS), offered(root, CHOOSE_A_FOLDER));
     }
 
     /** The words of the part {@code id}; empty where it is not there or not shown. */

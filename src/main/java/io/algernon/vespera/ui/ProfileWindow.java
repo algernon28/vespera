@@ -87,7 +87,7 @@ final class ProfileWindow {
         stage.show();
         stage.toFront();
         stage.requestFocus();
-        // the first row of a value the next invocation wants stands in view as the window opens (ADR-455 section 7)
+        // the first row of a value the next invocation wants stands in view as the window opens (ADR-461 section 7)
         form.showTheAsked();
     }
 

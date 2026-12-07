@@ -29,14 +29,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Where an invocation stops for a value it could not compute, the row of that value is outlined, in the cockpit and in
- * the Profile window, and the Profile window's form is scrolled so that it stands in view (ADR-455 section 7).
+ * the Profile window, and the Profile window's form is scrolled so that it stands in view (ADR-461 section 7).
  *
  * <p>The value wanted is the relevance cut-off, the one a stop for Ollama not answering wants. An ordinary row is
  * drawn with a rule beneath it and nothing on its other sides, so an outline is told by its top side being drawn.
  */
 @Epic("Operation")
 @Feature("The control panel")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 @Link(name = "ADR-294", url = Adr.THE_CONTROL_PANEL_LEARNS_WHAT_THE_NEXT_INVOCATION_WANTS_FROM_A_FILE, type = "adr")
 class TheValueAStopWantsIsOutlinedTest {
 

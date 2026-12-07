@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * The boilerplate floor computed where the operator set none (ADR-455 section 2): the higher share of the largest
+ * The boilerplate floor computed where the operator set none (ADR-461 section 2): the higher share of the largest
  * ratio between two consecutive rows of the page above 0.00, clear where more than twice, held between 0.2 and 0.8,
  * and 0.5 where no drop is clear or there is no row.
  *
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  */
 @Epic("Pipeline")
 @Feature("Values computed when not given")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 class TheBoilerplateFloorIsComputedAtTheLargestDropTest {
 
     /** How many documents every set of rows here was measured over, so that a share of 0.38 is 38 documents. */

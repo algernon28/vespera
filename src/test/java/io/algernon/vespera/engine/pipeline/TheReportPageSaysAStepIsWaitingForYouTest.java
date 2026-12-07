@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Epic("Pipeline")
 @Feature("The invocation report")
-@Link(name = "ADR-455", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
 class TheReportPageSaysAStepIsWaitingForYouTest {
 
     private static final Instant T0 = Instant.parse("2026-12-06T08:00:00Z");

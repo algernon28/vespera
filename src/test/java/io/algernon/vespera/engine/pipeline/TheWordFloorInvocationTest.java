@@ -126,7 +126,7 @@ class TheWordFloorInvocationTest {
                 "observe before enforce: the one-word file carries no verdict while no floor is set",
                 () -> assertThat(verdictsOf(root, SeedScriptedExtractionBeans.ONE_WORD)).isEmpty());
         claim(
-                "the invocation ends for the value it ends for once the boilerplate floor is computed (ADR-455), the"
+                "the invocation ends for the value it ends for once the boilerplate floor is computed (ADR-461), the"
                         + " seed folder, and does not ask for a word floor",
                 () -> assertThat(output.getAll())
                         .contains("seedFolder")

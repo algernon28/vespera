@@ -70,7 +70,7 @@ public class SeedExtractionJobConfiguration {
         if (seedWalk.isEmpty()) {
             Optional<String> wanted = seedGate.valueWhoseAbsenceShuts();
             // A floor stage 4 could not use stops the invocation at stage 4, which says why; anything else here is a
-            // seed folder unset or naming no folder (ADR-455 section 6).
+            // seed folder unset or naming no folder (ADR-461 section 6).
             new ShutGates(jobContext).record(StepNames.SEED_EXTRACTION, wanted.orElse(null),
                     wanted.filter("boilerplateDocumentFrequencyFloor"::equals).isPresent()
                             ? null

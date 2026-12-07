@@ -113,7 +113,7 @@ public class RedundancyJobConfiguration {
             @Value("#{stepExecution.jobExecution.executionContext}") ExecutionContext jobContext,
             @Value("#{jobParameters['" + ComputedValues.COMPUTED_EARLIER + "']}") String computedEarlier) {
         // The floor is computed before the gate decides and before a run of stage 4 is minted, over the rows of the
-        // content census this invocation arrived at, where the profile's may be computed (ADR-455 section 2); not
+        // content census this invocation arrived at, where the profile's may be computed (ADR-461 section 2); not
         // where an earlier job of this invocation computed it (section 3.5), nor where no content census was arrived at.
         if (!ComputedValues.computedEarlier(computedEarlier).contains(ComputedValues.BOILERPLATE_FLOOR)) {
             new InvocationRuns(jobContext).runOf(StageModules.CONTENT_CENSUS.stage()).ifPresent(contentCensus ->

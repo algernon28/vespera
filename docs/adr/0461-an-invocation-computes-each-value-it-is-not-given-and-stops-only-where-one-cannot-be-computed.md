@@ -1,4 +1,4 @@
-# ADR-455 — An invocation computes each value it is not given, and stops only where one cannot be computed
+# ADR-461 — An invocation computes each value it is not given, and stops only where one cannot be computed
 
 - **Date**: 2026-12-05
 - **Status**: accepted on 2026-12-05.

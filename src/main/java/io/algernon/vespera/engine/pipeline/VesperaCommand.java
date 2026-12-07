@@ -191,7 +191,7 @@ public class VesperaCommand implements Callable<Integer> {
         /** The folder the deliverable is drawn at when the operator names one (ADR-276 §1). Ships unset. */
         public static final String DELIVERABLE_ROOT_PROPERTY = "vespera.deliverable-root";
 
-        /** The job parameter of the job an invocation goes on once more with, from embedding scoring (ADR-455 §3.5). */
+        /** The job parameter of the job an invocation goes on once more with, from embedding scoring (ADR-461 §3.5). */
         static final String ONCE_MORE = "onceMore";
 
         private static final Logger log = LoggerFactory.getLogger(Run.class);
@@ -437,7 +437,7 @@ public class VesperaCommand implements Callable<Integer> {
                     ComputedValues.recorded(execution.getExecutionContext()));
             // Where the relevance report wrote a floor that is not the one the scoring run was minted under, the
             // invocation goes on once more from embedding scoring, computing nothing it computed already, and no
-            // third time (ADR-455 section 3.5).
+            // third time (ADR-461 section 3.5).
             if (ComputedValues.goesOnOnceMore(execution.getExecutionContext())) {
                 log.info("The relevance cut-off computed is not the one the documents were scored under, so this"
                         + " invocation goes on once more from embedding scoring");
@@ -458,7 +458,7 @@ public class VesperaCommand implements Callable<Integer> {
 
         /**
          * Starts the job over {@code corpusRoot}, the first time with {@code computedEarlier} null, and once more with
-         * the keys the first job computed (ADR-455 section 3.5); the execution, or {@code null} where it did not
+         * the keys the first job computed (ADR-461 section 3.5); the execution, or {@code null} where it did not
          * succeed, the report then ended.
          */
         private JobExecution start(Path corpusRoot, String computedEarlier) throws Exception {

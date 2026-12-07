@@ -6,16 +6,16 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * The boilerplate floor computed where the operator set none: ADR-455 section 2's rule over the rows of
+ * The boilerplate floor computed where the operator set none: ADR-461 section 2's rule over the rows of
  * {@code document-frequency.html}, the share of the row after the largest drop between two rows next to each other,
  * held between the two rails, and 0.5 where no drop is clear or there is no row.
  *
- * <p>Decides no verdict of its own: what it gives is written into the profile as a value (ADR-455 section 5), and a
+ * <p>Decides no verdict of its own: what it gives is written into the profile as a value (ADR-461 section 5), and a
  * run is minted under it as under the same number written by hand.
  */
 final class BoilerplateFloorKnee {
 
-    /** What every provenance a value Vespera computed carries opens with (ADR-455 section 5). */
+    /** What every provenance a value Vespera computed carries opens with (ADR-461 section 5). */
     static final String COMPUTED_BY_VESPERA = "computed by Vespera: ";
 
     private static final BigDecimal LOWER_RAIL = new BigDecimal("0.2");
@@ -35,7 +35,7 @@ final class BoilerplateFloorKnee {
 
     private BoilerplateFloorKnee() {}
 
-    /** ADR-455 section 2 over {@code shares}, whose lines are in ascending order of share as the page shows them. */
+    /** ADR-461 section 2 over {@code shares}, whose lines are in ascending order of share as the page shows them. */
     static Computed over(DocumentFrequency.Shares shares) {
         List<DocumentFrequency.ShareLine> rows = shares.lines().stream()
                 .filter(line -> line.share().signum() > 0)

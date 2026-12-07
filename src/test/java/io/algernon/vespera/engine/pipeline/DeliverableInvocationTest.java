@@ -173,7 +173,7 @@ class DeliverableInvocationTest {
     @DisplayName("With another arrangement approved, the invocation leaves every tree on disk exactly as it found it")
     void writesNoTreeWhenAnotherArrangementIsApproved(@TempDir Path root, @TempDir Path seeds) throws IOException {
         aCorpus(root, seeds);
-        // an approval left unset is computed as auto (ADR-455 section 4): the person's approves another arrangement
+        // an approval left unset is computed as auto (ADR-461 section 4): the person's approves another arrangement
         approve("000000000000");
         List<String> before = everyTreeOnDisk();
 

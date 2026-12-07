@@ -801,7 +801,7 @@ final class ReportHtml {
 
     /**
      * A step's or a leg's state as the page draws it: {@code waiting for you} for one the report gives as stopped at a
-     * gate, which its {@code data-state} keeps (ADR-455 section 9.4), and the report's word otherwise.
+     * gate, which its {@code data-state} keeps (ADR-461 section 9.4), and the report's word otherwise.
      */
     static String words(String state) {
         return "stopped at a gate".equals(state) ? "waiting for you" : state;

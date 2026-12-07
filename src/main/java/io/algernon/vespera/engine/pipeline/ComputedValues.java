@@ -13,13 +13,13 @@ import org.springframework.batch.infrastructure.item.ExecutionContext;
 
 /**
  * Which profile values are Vespera's and which the operator's, and the writing of a computed one only over an unset
- * value or Vespera's own (ADR-455 section 5); and the record, in the job's execution context, of each value this
+ * value or Vespera's own (ADR-461 section 5); and the record, in the job's execution context, of each value this
  * invocation computed, which its closing line names (section 8) and which an invocation going on once more does not
  * compute again (section 3.5).
  */
 final class ComputedValues {
 
-    /** The keys computed where unset, in the order a closing line names them (ADR-455 section 1). */
+    /** The keys computed where unset, in the order a closing line names them (ADR-461 section 1). */
     static final String BOILERPLATE_FLOOR = "boilerplateDocumentFrequencyFloor";
     static final String RELEVANCE_FLOOR = "relevanceScoreFloor";
     static final String ARRANGEMENT_APPROVED = "arrangementApproved";
@@ -119,7 +119,7 @@ final class ComputedValues {
     /**
      * Records in {@code job}'s context that the relevance report wrote a floor that is not the one the scoring run was
      * minted under, so that the steps after it do nothing in this job and the invocation goes on once more from
-     * embedding scoring (ADR-455 section 3.5).
+     * embedding scoring (ADR-461 section 3.5).
      */
     static void goOnOnceMore(ExecutionContext job) {
         job.putString(ONCE_MORE_KEY, "true");
@@ -144,7 +144,7 @@ final class ComputedValues {
     }
 
     /**
-     * What the closing line says of the values computed, before what it says of the deliverable (ADR-455 section 8),
+     * What the closing line says of the values computed, before what it says of the deliverable (ADR-461 section 8),
      * or {@code ""} where none was.
      */
     static String sentence(SequencedMap<String, String> computed) {

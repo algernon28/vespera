@@ -169,7 +169,7 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
                 () -> assertThat(gate.stepPercents()).as("each step's percent, by step").containsAllEntriesOf(
                         ordered("seed-extraction", "100%", "seed-corpus-comparison", "50%", "embedding-scoring", "100%",
                                 "extraction", "75%")));
-        claim("and their states read finished, waiting for you twice (ADR-455 section 9), and finished",
+        claim("and their states read finished, waiting for you twice (ADR-461 section 9), and finished",
                 () -> assertThat(gate.stepWords()).as("each step's state words, by step").containsAllEntriesOf(
                         ordered("seed-extraction", "finished", "seed-corpus-comparison", "waiting for you",
                                 "embedding-scoring", "waiting for you", "extraction", "finished")));
@@ -261,7 +261,7 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
         claim("with the job first stopped at a gate in relevance, extraction having finished at 3 of 4, deduplication"
                         + " shows 95% of (5 + 0.75) / 6, relevance 90% of its five steps, (1 + 0.5 + 1 + 1 + 1) / 5,"
                         + " the seed-corpus comparison at half, and clustering and generation, every step stopped at a"
-                        + " gate, 100%; their states read finished, then waiting for you three times (ADR-455 section 9)",
+                        + " gate, 100%; their states read finished, then waiting for you three times (ADR-461 section 9)",
                 () -> {
                     assertThat(gate.legPercents()).as("each part's percent, by part").containsExactlyEntriesOf(
                             ordered("deduplication", "95%", "relevance", "90%", "clustering", "100%", "generation",

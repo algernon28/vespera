@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 /**
  * Stage 4's own gate (ADR-080): whether the profile holds a readable {@code
  * Profile.boilerplateDocumentFrequencyFloor}, which is computed where unset or Vespera's before the gate decides
- * (ADR-455 section 2), so that only a value the operator wrote that cannot be read shuts it. {@code similarity} may depend only on {@code ledger}
+ * (ADR-461 section 2), so that only a value the operator wrote that cannot be read shuts it. {@code similarity} may depend only on {@code ledger}
  * (ADR-040), so the profile is read here rather than there, the same shape {@link
  * DegenerateOutputConfidenceFloor} already uses for stage 2's tier-2 key.
  *
@@ -31,7 +31,7 @@ class RedundancyGate {
 
     /**
      * Computes the floor over {@code shares}, the rows of the content census this invocation arrived at, and writes it
-     * into the profile where the value held may be computed (ADR-455 sections 2 and 5), recording in {@code job} that
+     * into the profile where the value held may be computed (ADR-461 sections 2 and 5), recording in {@code job} that
      * it was; nothing where the operator's value stands. Called once, at stage 4a's start, before a run of stage 4 is
      * minted.
      */

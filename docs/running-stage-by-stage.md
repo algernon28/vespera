@@ -12,7 +12,7 @@ Read the README first if you have not set the tool up. The containers, the model
 vespera run <root>
 ```
 
-Every invocation starts at the first step and goes through all fifteen in order. A step whose work is already recorded does nothing and says so in one line. A step that was interrupted picks its work up or does it again, as its section below describes. A value a step needs and you have not set is computed there where it can be (ADR-455), written into `profile.yaml` with a provenance beginning `computed by Vespera`. A step whose input is missing and cannot be computed says it is gated and does nothing. The invocation then ends with one line that says, in plain words, what is wanted.
+Every invocation starts at the first step and goes through all fifteen in order. A step whose work is already recorded does nothing and says so in one line. A step that was interrupted picks its work up or does it again, as its section below describes. A value a step needs and you have not set is computed there where it can be (ADR-461), written into `profile.yaml` with a provenance beginning `computed by Vespera`. A step whose input is missing and cannot be computed says it is gated and does nothing. The invocation then ends with one line that says, in plain words, what is wanted.
 
 So you never choose where to resume. The ledger in `vespera.db` records what is done, and the command reads it.
 

@@ -95,7 +95,7 @@ class PipelineHoldsOnlyTheRulesOnRecordTest {
             "ArrangementReport",
             "ArrangementTasklet",
             "AutoLabelling",
-            // ADR-455 section 2: computes the boilerplate floor, a profile value written as a hand-set one is, over
+            // ADR-461 section 2: computes the boilerplate floor, a profile value written as a hand-set one is, over
             // which stage 4 decides as before; it decides no verdict, cache key, cluster or text of the deliverable.
             "BoilerplateFloorKnee",
             "ByteLevelReductionTasklet",
@@ -104,7 +104,7 @@ class PipelineHoldsOnlyTheRulesOnRecordTest {
             // ADR-303: reads the page ceiling the profile holds and hands the tree a plain value; drawing is no stage's output.
             "ClusterPageByteCeiling",
             "ClusteringTasklet",
-            // ADR-455 section 5: writes a computed value only over an unset one or Vespera's own, and records which
+            // ADR-461 section 5: writes a computed value only over an unset one or Vespera's own, and records which
             // this invocation computed for the closing line; it decides no verdict, cache key, cluster or text.
             "ComputedValues",
             "ConfidenceDistributionReport",

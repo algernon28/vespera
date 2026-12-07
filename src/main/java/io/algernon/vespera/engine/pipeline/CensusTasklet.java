@@ -66,11 +66,11 @@ public class CensusTasklet implements Tasklet {
     /** The ledger the walk an earlier job of this invocation made is read from, where this job goes on once more. */
     private Ledger ledger;
 
-    /** Whether this job is the invocation going on once more from embedding scoring (ADR-455 section 3.5). */
+    /** Whether this job is the invocation going on once more from embedding scoring (ADR-461 section 3.5). */
     private boolean onceMore;
 
     /**
-     * What a job that goes on once more needs (ADR-455 section 3.5): the census is not walked again, the walk the
+     * What a job that goes on once more needs (ADR-461 section 3.5): the census is not walked again, the walk the
      * invocation's first job made being handed to the job as it was. A tasklet built without them, as some tests build
      * it, walks.
      */

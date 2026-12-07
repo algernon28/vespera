@@ -278,7 +278,7 @@ class ARunOverAnEarlierWalkIsNotArrivedAtAgainInvocationTest {
     /** The seed folder named, stage 4's gate open and the embedding gate open. */
     /**
      * Every value set by the operator but an approval of this arrangement: the relevance floor, so nothing is labelled,
-     * and an approval naming no arrangement, so generation waits as it did before ADR-455 computed an unset one.
+     * and an approval naming no arrangement, so generation waits as it did before ADR-461 computed an unset one.
      */
     private void everyGateOpen(Path seeds) {
         EveryGateOpen.throughStageFiveWithTheFloorSet(profileStore, seeds);

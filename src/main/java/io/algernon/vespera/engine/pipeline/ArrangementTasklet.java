@@ -201,7 +201,7 @@ class ArrangementTasklet implements Tasklet {
     }
 
     /**
-     * ADR-455 section 4: where {@code arrangementApproved} is unset, or Vespera's, and the relevance floor holds a
+     * ADR-461 section 4: where {@code arrangementApproved} is unset, or Vespera's, and the relevance floor holds a
      * number, {@code auto} is written with its provenance once this step has arrived at an arrangement; nothing where
      * the floor holds none, or an earlier job of this invocation computed it.
      */
@@ -224,7 +224,7 @@ class ArrangementTasklet implements Tasklet {
         ComputedValues.record(job, ComputedValues.ARRANGEMENT_APPROVED, ArrangementGate.AUTOMATIC, written != profile);
     }
 
-    /** The profile {@code arrangementApproved} is computed into, and the keys an earlier job computed (ADR-455 §4). */
+    /** The profile {@code arrangementApproved} is computed into, and the keys an earlier job computed (ADR-461 §4). */
     private ProfileStore profileStore;
     private java.util.Set<String> computedEarlier = java.util.Set.of();
 
@@ -241,7 +241,7 @@ class ArrangementTasklet implements Tasklet {
         org.springframework.batch.infrastructure.item.ExecutionContext job =
                 chunkContext.getStepContext().getStepExecution().getJobExecution().getExecutionContext();
         // The relevance report wrote a floor the scoring run was not minted under: this job does nothing more, and the
-        // invocation goes on once more from embedding scoring (ADR-455 section 3.5).
+        // invocation goes on once more from embedding scoring (ADR-461 section 3.5).
         if (ComputedValues.goesOnOnceMore(job)) {
             LOG.info("the arrangement step does nothing in this job: the invocation goes on once more from embedding"
                     + " scoring under the relevance cut-off computed");
@@ -254,7 +254,7 @@ class ArrangementTasklet implements Tasklet {
             ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT, preamble.key().orElse(null), preamble.stop().orElse(null));
             return RepeatStatus.FINISHED;
         }
-        // An invocation that stopped where a value could not be computed arranges nothing after it (ADR-455 section 6).
+        // An invocation that stopped where a value could not be computed arranges nothing after it (ADR-461 section 6).
         if (new ShutGates(job).firstStop().isPresent()) {
             ShutGates.in(chunkContext).record(StepNames.ARRANGEMENT);
             return RepeatStatus.FINISHED;
