@@ -3461,6 +3461,14 @@ public final class Adr {
             + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
 
     /**
+     * ADR-459 -- a step's chart's {@code done} and its {@code done} and {@code total} in the report are its main counter's
+     * count at each reading, once it has counted one item, and not only at its lines; a resumed extraction counts from 0
+     * over what it has left to read (amends ADR-446 section 2 and ADR-450 section 1).
+     */
+    public static final String A_STEPS_DONE_IS_ITS_MAIN_COUNTERS_COUNT_AT_EVERY_READING = FILE
+            + "0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md";
+
+    /**
      * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
      * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
      * ADR-432 section 8).
