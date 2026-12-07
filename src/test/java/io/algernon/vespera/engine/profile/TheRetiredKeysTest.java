@@ -201,6 +201,32 @@ class TheRetiredKeysTest {
               provenance: the languages to keep
             """;
 
+    /**
+     * The floor's block holding a provenance and no value, the form a key takes with its value absent, and the
+     * languages held under a value (ADR-464 section 1).
+     */
+    private static final String THE_FLOOR_A_PROVENANCE_AND_NO_VALUE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              provenance: left for later
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
+    /**
+     * The floor's block holding a measurement and no value, the form a key takes with its value absent, and the
+     * languages held under a value (ADR-464 section 1).
+     */
+    private static final String THE_FLOOR_A_MEASUREMENT_AND_NO_VALUE = THE_OTHER_ANSWER + """
+            translationSimilarityFloor:
+              measurement:
+                source: translations.html
+                refreshedAt: "2026-10-20T09:00:00Z"
+            preferredLanguages:
+              value: it, en
+              provenance: the languages to keep
+            """;
+
     /** A name one letter short of a retired key's, which is no key the profile has or had. */
     private static final String A_NAME_NO_PROFILE_HAS = THE_OTHER_ANSWER + """
             preferredLanguage:
@@ -449,6 +475,36 @@ class TheRetiredKeysTest {
 
         claim("the one line names the languages preferred alone, the floor's [] written directly after its name"
                         + " holding nothing to be ignored",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read whose block holds how it was arrived at and no value is unset, not a mapping written in place of a value, and the other is still named")
+    void aRetiredKeysBlockHoldingAProvenanceAndNoValueIsUnset(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_A_PROVENANCE_AND_NO_VALUE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the one line names the languages preferred alone, the floor's block stating only how it was arrived at"
+                        + " holding no value to be ignored",
+                () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
+    }
+
+    @Test
+    @Story("A profile edited by hand")
+    @Issue("967")
+    @DisplayName("A key an earlier version read whose block holds a measurement and no value is unset, not a mapping written in place of a value, and the other is still named")
+    void aRetiredKeysBlockHoldingAMeasurementAndNoValueIsUnset(@TempDir Path workingDirectory) throws IOException {
+        ProfileStore store = new ProfileStore(workingDirectory);
+        Files.writeString(store.file(), THE_FLOOR_A_MEASUREMENT_AND_NO_VALUE);
+
+        List<String> warned = warningsWhile(store::load);
+
+        claim("the one line names the languages preferred alone, the floor's block holding only the page it was"
+                        + " measured on holding no value to be ignored",
                 () -> assertThat(warned).containsExactly(theLineNaming(store, PREFERRED_LANGUAGES, "it is")));
     }
 
