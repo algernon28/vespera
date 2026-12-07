@@ -297,6 +297,28 @@
             </resource>
         </resources>
         <plugins>
+            <!--
+              A compiler warning fails the build, in src/main and src/test alike, so a deprecated or unchecked call is
+              met when it is written, not found later in a package run's output. Every lint is on but five: processing
+              (annotation processors found on the classpath that claim nothing), serial (serialVersionUID on
+              exceptions, which nothing here serializes), classfile (a dependency's class files naming Kotlin
+              annotations that are not on the classpath, which no code here can change), try (a lock, a container
+              or a test's window held by a try-with-resources and never named in its body, which is the point of
+              holding it) and dangling-doc-comments, held off until a change that already re-mints embedding removes
+              RelevanceScoring's orphaned comment, since a commit there for that alone would move four stages' run
+              ids (ADR-216 section 7).
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <showWarnings>true</showWarnings>
+                    <failOnWarning>true</failOnWarning>
+                    <compilerArgs combine.children="append">
+                        <arg>-Xlint:all,-processing,-serial,-classfile,-try,-dangling-doc-comments</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

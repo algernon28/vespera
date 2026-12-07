@@ -701,10 +701,6 @@ class ArrangementTasklet implements Tasklet {
     }
 
     /**
-     * The step's closing line where the serving engine gave no answer (ADR-409 section 6), naming what was being named,
-     * the topic's key as ADR-407 section 9's line writes it, and what the engine said, word for word.
-     */
-    /**
      * The topic as a line or a page writes it: {@code <path> chunk <i>}, or, for a topic the profile lists, its name as
      * listed between quotation marks (ADR-435 section 10).
      */
@@ -712,6 +708,10 @@ class ArrangementTasklet implements Tasklet {
         return stageRuns.listedNameOf(embeddingKey(key)).map(name -> "\"" + name + "\"").orElse(key.shown());
     }
 
+    /**
+     * The step's closing line where the serving engine gave no answer (ADR-409 section 6), naming what was being named,
+     * the topic's key as ADR-407 section 9's line writes it, and what the engine said, word for word.
+     */
     private static String noAnswerLine(OptionalInt subtopicNumber, String topic, RuntimeException noAnswer) {
         if (subtopicNumber.isPresent()) {
             return OperatorLines.format(

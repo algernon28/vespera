@@ -78,12 +78,6 @@ class SeedGate {
     }
 
     /**
-     * The seed folder's finished walk, and the root to resolve its occurrence paths against.
-     *
-     * <p>Both together because an occurrence path is stored relative to the root it was walked from
-     * (ADR-051), so the walk id alone cannot reach a file.
-     */
-    /**
      * The profile value whose absence shuts {@link #seedWalk()}: stage 4's floor, else the seed folder; none where
      * both are set and the walk is unfinished or unresolvable (ADR-362 section 3).
      */
@@ -94,5 +88,11 @@ class SeedGate {
         return profileStore.load().seedFolder().isSet() ? Optional.empty() : Optional.of("seedFolder");
     }
 
+    /**
+     * The seed folder's finished walk, and the root to resolve its occurrence paths against.
+     *
+     * <p>Both together because an occurrence path is stored relative to the root it was walked from
+     * (ADR-051), so the walk id alone cannot reach a file.
+     */
     record SeedWalk(WalkId walkId, Path canonicalRoot) {}
 }
