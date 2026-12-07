@@ -480,17 +480,29 @@ final class OutputPanel {
         if (follow) {
             area.positionCaret(area.getLength());
             // laid out first, so that the skin knows the new text's height and the greatest scroll is the new end
-            area.applyCss();
-            area.layout();
+            laidOut();
             area.setScrollTop(Double.MAX_VALUE);
             return;
         }
         area.selectRange(moved(anchor, oldHead, removed), moved(caret, oldHead, removed));
-        area.applyCss();
-        area.layout();
+        laidOut();
         // the lines taken, less one where a head line appears where there was none, and plus one where it goes (ADR-456 §3)
         int netTaken = excess - (headLength > 0 ? 1 : 0) + (oldHead > 0 ? 1 : 0);
         area.setScrollTop(Math.max(0, top - netTaken * oneLine));
+    }
+
+    /**
+     * Lays the text out, and then its scroll pane, which a layout of the text alone leaves at the height it had: without
+     * the second, a scroll set after the first change of a panel standing empty is held to the old height, 0, and the
+     * view, no longer at the bottom, stops following (ADR-364 section 1).
+     */
+    private void laidOut() {
+        area.applyCss();
+        area.layout();
+        if (area.lookup(".scroll-pane") instanceof ScrollPane scroll) {
+            scroll.requestLayout();
+            scroll.layout();
+        }
     }
 
     /** Where {@code position} of the text before a change stands after it: back by the characters the change took. */

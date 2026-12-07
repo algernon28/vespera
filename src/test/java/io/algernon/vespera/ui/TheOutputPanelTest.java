@@ -217,6 +217,8 @@ class TheOutputPanelTest {
             return new double[] {before, area.getScrollTop()};
         });
 
+        claim("the first tick of a panel standing empty leaves the view at the bottom of its lines, below the first screen",
+                () -> assertThat(atTheBottom[0]).isGreaterThan(0.0));
         claim("at the bottom, each new tick's lines move the view down with them",
                 () -> assertThat(atTheBottom[1]).isGreaterThan(atTheBottom[0]));
         claim("scrolled to the top, the view stays where it is and still takes the new lines",
