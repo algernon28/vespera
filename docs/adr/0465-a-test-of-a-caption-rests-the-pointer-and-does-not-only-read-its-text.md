@@ -1,4 +1,4 @@
-# ADR-464 — A test of a caption rests the pointer and does not only read its text
+# ADR-465 — A test of a caption rests the pointer and does not only read its text
 
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.

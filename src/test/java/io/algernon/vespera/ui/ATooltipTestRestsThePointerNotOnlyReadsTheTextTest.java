@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 /**
  * A test of the control panel that reads a caption's installed text proves what the caption says and nothing of
  * whether it opens for the operator, which is how a caption that never opened over an enabled control shipped green
- * (ADR-462), and ADR-464 holds the rule. So a test class under {@code src/test/java/io/algernon/vespera/ui} that reads one, by a control's
+ * (ADR-462), and ADR-465 holds the rule. So a test class under {@code src/test/java/io/algernon/vespera/ui} that reads one, by a control's
  * {@code getTooltip()}, by {@code WindowForTests.caption(}, or by the {@code javafx.scene.control.Tooltip} property
  * key, also uses {@link RestingPointer}, or is in {@link #READING_THE_WORDS_IS_ENOUGH_THERE}, each with the reason.
  *
@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 @Feature("The control panel")
 @Issue("976")
 @Link(name = "ADR-462", url = Adr.A_CAPTION_OPENS_OVER_THE_CONTROL_IT_EXPLAINS, type = "adr")
-@Link(name = "ADR-464", url = Adr.A_TEST_OF_A_CAPTION_RESTS_THE_POINTER_AND_DOES_NOT_ONLY_READ_ITS_TEXT, type = "adr")
+@Link(name = "ADR-465", url = Adr.A_TEST_OF_A_CAPTION_RESTS_THE_POINTER_AND_DOES_NOT_ONLY_READ_ITS_TEXT, type = "adr")
 class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
 
     private static final Path THE_CONTROL_PANELS_TESTS = Path.of("src/test/java/io/algernon/vespera/ui");
