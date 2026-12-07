@@ -3428,6 +3428,13 @@ public final class Adr {
             + "0454-the-output-and-the-ending-panel-are-two-tabs-of-one-pane.md";
 
     /**
+     * ADR-455 -- a chart says "no count yet" or "no count reported" only where none of its lines holds a point (amends
+     * ADR-450 section 2).
+     */
+    public static final String NO_COUNT_YET_IS_SAID_ONLY_BY_A_CHART_HOLDING_NO_POINT = FILE
+            + "0455-no-count-yet-is-said-only-by-a-chart-holding-no-point.md";
+
+    /**
      * ADR-456 -- the output panel holds at most the last {@code Child.HELD_LINES} lines of its source under one line
      * saying how many are not shown, an output file's first load reading its last lines alone; the Output tab's
      * Open the output file hands the file shown to the system; the window's look at its child waits for nothing, and a
@@ -3438,12 +3445,28 @@ public final class Adr {
             + "0456-the-output-panel-holds-its-last-ten-thousand-lines-opens-its-output-file-and-the-window-never-waits-on-its-child.md";
 
     /**
+     * ADR-457 -- the ending panel's Copy details goes, and Open the logs folder, shown only where the working directory
+     * chosen holds a logs folder, hands that folder to the system (amends ADR-417 sections 1, 4 and 7, ADR-432 section 8
+     * and ADR-436 section 4).
+     */
+    public static final String THE_ENDING_PANEL_OPENS_THE_LOGS_FOLDER = FILE
+            + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
+
+    /**
      * ADR-458 -- a profile row's caption is its short description and where its value came from, on its title, its key
      * and its control's wrapper; the full explanation lies behind the row's toggle; the sections' titles carry the same
      * caption; and every tooltip wraps at {@code Captions.WIDTH}, set in code (reopens ADR-377 sections 1 and 4).
      */
     public static final String A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION = FILE
             + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
+
+    /**
+     * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
+     * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
+     * ADR-432 section 8).
+     */
+    public static final String THE_ENDING_PANEL_KEEPS_THE_PREVIOUS_ENDING_WHILE_AN_INVOCATION_RUNS = FILE
+            + "0460-the-ending-panel-keeps-the-previous-ending-under-a-heading-while-an-invocation-runs.md";
 
     private Adr() {
     }

@@ -18,19 +18,19 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
- * The ending panel beneath the output (ADR-417): a small panel that scrolls, saying how the last invocation of the
+ * The ending panel of the Last invocation tab (ADR-417, ADR-454): a small panel that scrolls, saying how the last invocation of the
  * working directory chosen ended and why. It works out what it says from the window's own child's {@link Ending} and
  * the invocation report that child wrote, or from the report of an earlier invocation (§2, §3), and draws it as a
  * stripe, five selectable texts, the gates, the next value and the files of the ending's report where it holds them
- * (ADR-432 §8), and two buttons (§1, §4). It words no advice: every line is the jar's, the output's, or one of the
+ * (ADR-432 §8), and its buttons (§1, §4): Open profile, Choose a folder… and Open the logs folder, which opens the
+ * working directory's logs folder where it holds one, in place of copying the texts (ADR-457). While an invocation
+ * runs it keeps the ending it showed under the heading {@code ending-previous} (ADR-460 §4). It words no advice: every line is the jar's, the output's, or one of the
  * fixed words here. Every colour is the stylesheet's; no node here sets one.
  */
 final class EndingPanel {
@@ -220,6 +220,10 @@ final class EndingPanel {
 
     // ---- what it draws (§1, §4, §5)
 
+    /** The heading of the panel while it keeps the previous ending (ADR-460 §4). */
+    static final String PREVIOUS_INVOCATION_HEADING = "Previous invocation, not the one running now";
+
+    private final SelectableText.Wrapping previous = SelectableText.wrapping(PREVIOUS_INVOCATION_HEADING);
     private final SelectableText.Wrapping when = SelectableText.wrapping("");
     private final SelectableText.Wrapping kind = SelectableText.wrapping("");
     private final SelectableText.Wrapping line = SelectableText.wrapping("");
@@ -231,17 +235,24 @@ final class EndingPanel {
     private final Consumer<URI> handToTheSystem;
     private final Button openProfile = new Button("Open profile");
     private final Button chooseAFolder = new Button("Choose a folder\u2026");
-    private final Button copy = new Button("Copy details");
+    private final Button openLogs = new Button("Open the logs folder");
+    private final Consumer<String> say;
+    private Path logs;
     private final Region stripe = new Region();
     private final HBox stripeAndBody = new HBox();
     private final ScrollPane scroll = new ScrollPane(stripeAndBody);
 
     /**
      * {@code openProfile} opens the Profile window; {@code handToTheSystem} opens the deliverable's index, which the
-     * ending's report names, outside the window; {@code chooseAFolder} does what Browse does (ADR-436 §5).
+     * ending's report names, and the logs folder (ADR-457 §3), outside the window; {@code chooseAFolder} does what
+     * Browse does (ADR-436 §5); {@code say} puts a line on the cockpit's outcome line.
      */
-    EndingPanel(Runnable openProfile, Consumer<URI> handToTheSystem, Runnable chooseAFolder) {
+    EndingPanel(Runnable openProfile, Consumer<URI> handToTheSystem, Runnable chooseAFolder, Consumer<String> say) {
         this.handToTheSystem = handToTheSystem;
+        this.say = say;
+        previous.setId("ending-previous");
+        previous.getStyleClass().add("field-name");
+        offer(previous, false);
         when.setId("ending-when");
         kind.setId("ending-kind");
         line.setId("ending-line");
@@ -252,7 +263,9 @@ final class EndingPanel {
         files.setId("ending-files");
         this.openProfile.setId("ending-open-profile");
         this.chooseAFolder.setId("ending-choose-folder");
-        copy.setId("ending-copy");
+        openLogs.setId("ending-open-logs");
+        Captions.on(openLogs, "Opens this working directory's logs folder, which holds each invocation's output file and"
+                + " vespera.log, in your system's file manager.");
         stripe.setId("ending-stripe");
         stripe.getStyleClass().add("ending-stripe");
         when.getStyleClass().add("dim");
@@ -263,11 +276,12 @@ final class EndingPanel {
         this.openProfile.setOnAction(event -> openProfile.run());
         this.chooseAFolder.setOnAction(event -> chooseAFolder.run());
         offer(this.chooseAFolder, false);
-        copy.setOnAction(event -> copyTheTexts());
-        HBox buttons = new HBox(this.openProfile, this.chooseAFolder, copy);
+        offer(openLogs, false);
+        openLogs.setOnAction(event -> openTheLogsFolder());
+        HBox buttons = new HBox(this.openProfile, this.chooseAFolder, openLogs);
         buttons.getStyleClass().add("spaced-row");
         buttons.setAlignment(Pos.CENTER_LEFT);
-        VBox body = new VBox(when, kind, line, faults, facts, gates, next, files, buttons);
+        VBox body = new VBox(previous, when, kind, line, faults, facts, gates, next, files, buttons);
         body.getStyleClass().add("ending-body");
         HBox.setHgrow(body, Priority.ALWAYS);
         stripeAndBody.setId("ending-panel");
@@ -285,8 +299,16 @@ final class EndingPanel {
         return scroll;
     }
 
-    /** Draws {@code said}. */
-    void shows(Said said) {
+    /** Draws {@code said}, offering the logs folder of {@code workingDirectory} where it holds one (ADR-457 §2). */
+    void shows(Said said, Path workingDirectory) {
+        draw(said);
+        logs = workingDirectory.resolve("logs");
+        offer(openLogs, Files.isDirectory(logs));
+    }
+
+    /** Draws {@code said}, without the heading of ADR-460 §4: {@link #keepsThePrevious} puts it back. */
+    private void draw(Said said) {
+        offer(previous, false);
         text(when, said.when());
         text(kind, said.kind());
         text(line, said.line());
@@ -314,15 +336,21 @@ final class EndingPanel {
         offer(files, !filesShown.isEmpty());
         offer(openProfile, said.line().contains(THE_PROFILE_WINDOW));
         offer(chooseAFolder, false);
-        offer(copy, true);
+        offer(openLogs, false);
+    }
+
+    /** Puts the heading of ADR-460 §4 above what the panel shows: it keeps the previous ending while an invocation runs. */
+    void keepsThePrevious() {
+        offer(previous, true);
     }
 
     /**
      * Says that no working directory is chosen, in place of an ending (ADR-436 §4): the kind and the line, in the error
-     * colour, no date, fault or facts, the button that picks a folder, and Copy details.
+     * colour, no date, fault or facts, and the button that picks a folder; no Open the logs folder (ADR-457 §2).
      */
     void showsThatNoneIsChosen() {
-        shows(new Said("", NO_WORKING_DIRECTORY, NONE_IS_CHOSEN, "", "", true, List.of(), "", List.of(), ""));
+        logs = null;
+        draw(new Said("", NO_WORKING_DIRECTORY, NONE_IS_CHOSEN, "", "", true, List.of(), "", List.of(), ""));
         offer(chooseAFolder, true);
     }
 
@@ -337,34 +365,18 @@ final class EndingPanel {
         part.setManaged(offered);
     }
 
-    /**
-     * The texts shown, {@code ending-when} to {@code ending-facts}, then the gates, the next value and the files, a line
-     * each, onto the system's clipboard.
-     */
-    private void copyTheTexts() {
-        List<String> shown = new ArrayList<>();
-        for (SelectableText.Wrapping each : List.of(when, kind, line, faults, facts)) {
-            if (each.isVisible() && !each.getText().isEmpty()) {
-                shown.add(each.getText());
-            }
+    /** Hands the logs folder to the system, or says on the outcome line why it could not (ADR-457 §3). */
+    private void openTheLogsFolder() {
+        Path folder = logs;
+        if (folder == null || !Files.isDirectory(folder)) {
+            say.accept("the logs folder could not be opened: " + folder + " is not there");
+            return;
         }
-        for (Node each : gates.getChildren()) {
-            if (each instanceof SelectableText.Wrapping gate) {
-                shown.add(gate.getText());
-            }
+        try {
+            handToTheSystem.accept(folder.toUri());
+        } catch (RuntimeException refused) {
+            say.accept("the logs folder could not be opened: "
+                    + (refused.getMessage() != null ? refused.getMessage() : refused.getClass().getSimpleName()));
         }
-        if (next.isVisible() && !next.getText().isEmpty()) {
-            shown.add(next.getText());
-        }
-        for (Node each : files.getChildren()) {
-            if (each instanceof SelectableText.Wrapping file) {
-                shown.add(file.getText());
-            } else if (each instanceof Hyperlink index) {
-                shown.add(index.getText());
-            }
-        }
-        ClipboardContent content = new ClipboardContent();
-        content.putString(String.join("\n", shown));
-        Clipboard.getSystemClipboard().setContent(content);
     }
 }
