@@ -511,7 +511,7 @@ class EveryTextOfTheWindowCanBeCopiedTest {
             window.openProfile();
             window.actOnProfile(root -> WindowForTests.node(root, row + ".more", ToggleButton.class).fire());
             window.actOnProfile(root -> {
-                SelectableText.Wrapping description = WindowForTests.node(root, row + ".short",
+                SelectableText.Wrapping description = WindowForTests.node(root, row + ".explanation",
                         SelectableText.Wrapping.class);
                 ScrollPane form = formScroll(root);
                 seen[0] = form.getVvalue();

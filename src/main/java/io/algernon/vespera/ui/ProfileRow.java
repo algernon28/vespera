@@ -13,7 +13,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -30,13 +32,14 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
  * One value of the profile in the window (ADR-377 §3): one line of a toggle, the key's title over the key in brackets,
- * and a control that constrains the value by its kind; behind the toggle the short description, the value in use, what
- * a change redoes and the reports that inform it. The title's tooltip holds the key's explanation and the provenance the
- * file states (§1); no field holds a provenance. The row holds what the file stated as it was loaded, and a save
+ * and a control that constrains the value by its kind; behind the toggle the key's explanation (ADR-458 §3), the value
+ * in use, what a change redoes and the reports that inform it. The title, the key and the control's wrapper carry the
+ * key's short description and the provenance the file states (ADR-458 §1, §2); no field holds a provenance. The row holds what the file stated as it was loaded, and a save
  * compares the form with it by {@link ProfileEdit#provenanceToSave} and writes by {@link ProfileEdit#rewrite}, never a
  * key left as the file states it (§2).
  */
@@ -157,6 +160,8 @@ final class ProfileRow {
     private final VBox node = new VBox();
     private final ToggleButton more = new ToggleButton();
     private final SelectableText.Line title;
+    /** The one caption of the title, the key and the control's wrapper (ADR-458 §1). */
+    private final Tooltip caption;
     private final VBox details = new VBox();
     private final HBox links = new HBox();
     private Consumer<String> opensReport;
@@ -194,10 +199,12 @@ final class ProfileRow {
         title = SelectableText.line(key.title());
         title.setId(id + ".title");
         title.getStyleClass().add("key-name");
-        title.setTooltip(Captions.of(key.tooltip()));
+        caption = Captions.of(key.shortDescription());
+        title.setTooltip(caption);
         SelectableText.Line small = SelectableText.line("(" + key.key() + ")");
         small.setId(id + ".key");
         small.getStyleClass().add("small");
+        small.setTooltip(caption);
         Titles titles = new Titles(column, node, title, small);
         Node control;
         if (key == ProfileKey.TOPICS) {
@@ -234,12 +241,21 @@ final class ProfileRow {
         if (control instanceof Control growing) {
             growing.setMaxWidth(Double.MAX_VALUE);
         }
-        node.getChildren().add(spaced(more, titles, control));
+        // ADR-458 §2: the control stands on a wrapper that is never disabled and carries the caption, as JavaFX shows
+        // none over a disabled control; the control fills it, so it takes the line as it did.
+        StackPane captioned = new StackPane(control);
+        captioned.setId(id + "-captioned");
+        captioned.setAlignment(Pos.TOP_LEFT);
+        captioned.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(captioned, Priority.ALWAYS);
+        Tooltip.install(captioned, caption);
+        captionControlsUnder(control);
+        node.getChildren().add(spaced(more, titles, captioned));
 
         details.setId(id + ".details");
         details.getStyleClass().add("details");
-        SelectableText.Wrapping about = SelectableText.wrapping(key.shortDescription());
-        about.setId(id + ".short");
+        SelectableText.Wrapping about = SelectableText.wrapping(key.tooltip());
+        about.setId(id + ".explanation");
         about.getStyleClass().add("dim");
         details.getChildren().add(about);
         beneath.ifPresent(said -> {
@@ -310,6 +326,26 @@ final class ProfileRow {
         setValue.accept(text);
     }
 
+    /**
+     * Gives the row's caption to {@code under} and every control beneath it that carries no tooltip of its own, a
+     * choice's and a number's editor included: the pointer's moves stop at the enabled control under it, so the
+     * wrapper's caption alone would never open over one (ADR-458 §2). A tag's remove button keeps its own.
+     */
+    private void captionControlsUnder(Node under) {
+        if (under instanceof Control control && control.getTooltip() == null) {
+            control.setTooltip(caption);
+        }
+        if (under instanceof ComboBox<?> box) {
+            captionControlsUnder(box.getEditor());
+        }
+        if (under instanceof Spinner<?> spinner) {
+            captionControlsUnder(spinner.getEditor());
+        }
+        if (under instanceof Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(this::captionControlsUnder);
+        }
+    }
+
     /** A row of nodes spaced by the stylesheet. */
     private static HBox spaced(Node... children) {
         HBox box = new HBox(children);
@@ -331,23 +367,24 @@ final class ProfileRow {
     }
 
     /**
-     * Fills the control from what the file states for the key now, puts the provenance it states in the title's
-     * tooltip, and opens or closes the row as its list holds its key.
+     * Fills the control from what the file states for the key now, sets the caption, the short description and the
+     * provenance it states, shared by the title, the key, the control's wrapper and the controls inside it
+     * (ADR-458 §1), and opens or closes the row as its list holds its key.
      */
     void load(Optional<ProfileEdit.Stated> inFile) {
         loaded = inFile;
         setValue.accept(inFile.map(ProfileEdit.Stated::value).orElse(""));
-        title.getTooltip().setText(tooltipOf(key, inFile));
+        caption.setText(captionOf(key, inFile));
         more.setSelected(openKeys.isOpen(key));
         showOpen(more.isSelected());
     }
 
     /**
-     * A key's tooltip text, then, where the file states a provenance that is not blank, an empty line and where the
-     * value came from (ADR-377 §1).
+     * A key's caption (ADR-458 §1): its short description, then, where the file states a provenance that is not blank,
+     * an empty line and where the value came from (ADR-377 §1).
      */
-    static String tooltipOf(ProfileKey key, Optional<ProfileEdit.Stated> inFile) {
-        return key.tooltip() + ProfileEdit.provenanceStated(inFile)
+    static String captionOf(ProfileKey key, Optional<ProfileEdit.Stated> inFile) {
+        return key.shortDescription() + ProfileEdit.provenanceStated(inFile)
                 .map(stated -> "\n\nWhere this value came from: " + stated).orElse("");
     }
 
@@ -495,8 +532,8 @@ final class ProfileRow {
     }
 
     /**
-     * Where the models run, shown and not edited (ADR-384 §7): a disabled choice of the two values, in a holder that is
-     * not disabled and carries the tooltip, since JavaFX shows none over a disabled control. It shows the value the file
+     * Where the models run, shown and not edited (ADR-384 §7): a disabled choice of the two values, which stands on the
+     * row's wrapper like every control, the wrapper carrying the caption (ADR-458 §2). It shows the value the file
      * states, as written, and {@code local} where it states none.
      */
     private Node whereTheModelsRunControl() {
@@ -512,10 +549,7 @@ final class ProfileRow {
             }
             box.setValue(shown);
         };
-        HBox holder = new HBox(box);
-        holder.setId(idPrefix + key.key() + ".holder");
-        Tooltip.install(holder, Captions.of("Cloud is not supported yet."));
-        return holder;
+        return box;
     }
 
     private Node languageControl() {
@@ -575,6 +609,7 @@ final class ProfileRow {
             }
             children.add(box);
             tags.getChildren().setAll(children);
+            captionControlsUnder(tags);
         };
         box.setOnAction(event -> {
             for (String piece : ProfileEdit.piecesOf(box.getText())) {

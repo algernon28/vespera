@@ -3453,6 +3453,14 @@ public final class Adr {
             + "0457-the-ending-panel-opens-the-logs-folder-in-place-of-copying-its-texts.md";
 
     /**
+     * ADR-458 -- a profile row's caption is its short description and where its value came from, on its title, its key
+     * and its control's wrapper; the full explanation lies behind the row's toggle; the sections' titles carry the same
+     * caption; and every tooltip wraps at {@code Captions.WIDTH}, set in code (reopens ADR-377 sections 1 and 4).
+     */
+    public static final String A_PROFILE_ROWS_CAPTION_IS_ITS_SHORT_DESCRIPTION = FILE
+            + "0458-a-profile-rows-caption-is-its-short-description-and-its-full-explanation-is-behind-its-toggle.md";
+
+    /**
      * ADR-460 -- while an invocation runs, the ending panel keeps the ending it showed before, under the heading
      * Previous invocation, its tab so titled and the output's selected (amends ADR-417 section 2, ADR-454 section 2 and
      * ADR-432 section 8).

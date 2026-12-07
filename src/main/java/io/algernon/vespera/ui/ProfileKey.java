@@ -150,12 +150,15 @@ public enum ProfileKey {
         return text("title");
     }
 
-    /** One sentence saying what the value is and what it does, which the row's details show (ADR-377 §4). */
+    /**
+     * One or two plain sentences saying what the option does: the hover caption of a row's title, key and control and of
+     * a section's title (ADR-458 §1, §5).
+     */
     public String shortDescription() {
         return text("short");
     }
 
-    /** The full explanation of the value, which the row's title shows as its tooltip (ADR-377 §1, §4). */
+    /** The full explanation of the value, which a row shows behind its toggle, ▸ (ADR-458 §3, §7). */
     public String tooltip() {
         return text("tooltip");
     }
