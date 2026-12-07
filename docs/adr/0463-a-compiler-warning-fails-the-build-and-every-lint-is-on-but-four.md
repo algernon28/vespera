@@ -14,12 +14,12 @@
 
 **A warning failed nothing.** `maven-compiler-plugin` compiled with the parent's defaults (ADR-216 §2), so what the compiler warned of was printed among a build's lines, or summed up in a note, and the build went on. A warning was met only when someone happened to read those lines: four deprecated or unchecked calls in the test tree, and a deprecated call in `ProfileStore`, were each found that way, long after they were written, and changed on their own.
 
-**What was measured.** `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, with the warnings of the first two kinds below already answered:
+**What was measured.** `javac -Xlint:all`, on the build's own command line, over `src/main` and `src/test`, once the `dangling-doc-comments` warnings in `pipeline` and the tests and the `restricted` warnings in `DisplayPresence` were answered, as *What `-Xlint:all` found besides* below has it:
 
 | Lint | `src/main` | `src/test` | What it warns of |
 | --- | --- | --- | --- |
-| `processing` | 0 | 0 | Annotation processors found on the class path that claim no annotation; none, with `-proc:full` too |
-| `serial` | 40 | 1 | An exception, or another serializable class, with no `serialVersionUID` |
+| `processing` | 0 | 0 | Nothing: no warning, in either tree, and none with `-proc:full` either |
+| `serial` | 40 | 1 | 38 serializable classes, exceptions, with no `serialVersionUID`, and 3 exceptions each with a non-transient instance field declared with a type that is not serializable |
 | `classfile` | 19 | 0 | A dependency's class files naming Kotlin's annotations, which are not on the class path |
 | `try` | 8 | 247 | Three kinds, below |
 | `dangling-doc-comments` | 1 | 0 | The doc comment of a deleted method in `embedding`, `RelevanceScoring`, standing above `scoresFor`'s own |
@@ -27,7 +27,9 @@
 **The 255 `try` warnings are of three kinds**:
 
 - **238, a resource whose `close()` may throw `InterruptedException`**: each a test fixture whose `AutoCloseable.close()` is declared to throw `Exception`, `WindowForTests` 234 of them, `EveryBarOfTheStepsCarriesItsPercentTest`'s `OpenWindow` 3 and `StageTwoWaitsForAConverterStillStartingTest`'s `ClosesThenAnswers` 1;
-- **16, a resource never named in the body of its `try`**: each held for the block's span, a lock, a container or a test's window, but also a directory listing in `CorpusRootCheck`, an opened stream in `ExtractionItemProcessor` and a server in `ServeCommand`;
+- **16, a resource never named in the body of its `try`**, each held for the block's span:
+  - 11 locks: 5 `ContainerLock`s in `ContainerStarter`, and 6 `FileLock`s in tests, 2 in `AnEarlierVersionsLockRefusesAStartTest` and 1 each in `ContainerStartTest`, `DockerShutDownTest`, `MachineLockTest` and `TheNvidiaToolkitIsInstalledAsRootTest`;
+  - 5 others: a directory listing in `CorpusRootCheck`, a stream in `ExtractionItemProcessor`, a server in `ServeCommand`, a stream in `ShippedConfigurationTest` and a socket in `ConfigurationFilesTaskletTest`;
 - **1, an explicit call to `close()` on a resource of a `try`**: in `ConfigurationFilesTaskletTest`.
 
 **What `-Xlint:all` found besides**, and this record's change answers:
@@ -51,12 +53,12 @@
 
 | Lint | Why it is off |
 | --- | --- |
-| `serial` | No exception of the tree is serialized; a field on each of 41 classes would be written for a use that does not exist. |
+| `serial` | No exception of the tree is serialized; a `serialVersionUID` on each of 38 classes, and `transient` or a serializable type on 3 exceptions' fields, would be written for a use that does not exist. |
 | `classfile` | No code here can change a dependency's class files, and putting Kotlin's annotations on the class path to quiet it is a dependency no decision requires (ADR-046). |
-| `try` | Of its three kinds: the 238 are the fixtures' `close()` signatures, which this record does not change; the 16 are resources held for the block's span on purpose, the block being the hold; the 1 is a test closing a resource early, which the test means to do. |
+| `try` | Of its three kinds: the 238 are the fixtures' `close()` signatures, which this record does not change; the 16, 11 locks and 5 listings, streams, a server and a socket, are resources held for the block's span on purpose, the block being the hold; the 1 is a test closing a resource early, which the test means to do. |
 | `dangling-doc-comments` | Off until §3's change, and on from it. |
 
-**Every other lint is on**: `deprecation`, `removal`, `unchecked`, `rawtypes`, `restricted` and the rest, and **`processing`**, which warns of nothing in either tree, so that a processor a dependency brings, claiming nothing, is met where it arrives. **So is any lint a later JDK adds to `all`**: a JDK that brings one fails the build where the tree trips it, until the warning is answered as §4 has it or a later record turns the lint off.
+**Every other lint is on**: `deprecation`, `removal`, `unchecked`, `rawtypes`, `restricted` and the rest, and **`processing`**: it warns of nothing here, and this section turns off only lints that warn. **So is any lint a later JDK adds to `all`**: a JDK that brings one fails the build where the tree trips it, until the warning is answered as §4 has it or a later record turns the lint off.
 
 ### 3. `dangling-doc-comments`: decided now, carried out later
 
@@ -86,7 +88,7 @@ Every misplaced doc comment the lint found in `pipeline` and in the tests is mov
 
 - **Printing every warning and failing on none.** That was the tree before this record: a warning printed among a build's lines is read when someone happens to read them.
 - **Failing on warnings in `src/main` alone.** The deprecated and unchecked calls found late were in the test tree, and a test that calls a deprecated method breaks on the upgrade that removes it as surely as the jar does.
-- **Turning `processing` off.** It warns of nothing in either tree, so turning it off silences no warning and would hide the first one.
+- **Turning `processing` off.** It warns of nothing here, so turning it off would silence no warning, and §2 turns off only lints that warn.
 - **Removing `RelevanceScoring`'s orphaned comment now**, so the lint is on from the first. Four runs re-minted, an arrangement approved again and every cluster's generation call made again, for a comment (ADR-216 §1).
 - **Keeping `dangling-doc-comments` on and marking `RelevanceScoring` `@SuppressWarnings`.** The mark is an edit to `embedding` too, and costs the same re-mint.
 - **`@SuppressWarnings("try")` at each of the 255 sites.** 255 marks, 238 of them on the uses of three fixtures, for a lint that warns here of nothing the tree gets wrong.
@@ -98,8 +100,8 @@ Every misplaced doc comment the lint found in `pipeline` and in the tests is mov
 ## Consequences
 
 - **A deprecated, unchecked or raw-typed call fails the build where it is written**, and so does a doc comment put on the wrong declaration once §3's change lands.
-- **An upgrade that deprecates an API the tree calls fails the build until the call is changed**, in the same change as the upgrade. A JDK that adds a lint to `all` does the same where the tree trips it, and so does a dependency that brings an annotation processor claiming nothing.
-- **The four lints of §2 warn of nothing**, so a real case of any of them, a serialized exception or a resource meant to be named, is met as it was before this record: by reading the code.
+- **An upgrade that deprecates an API the tree calls fails the build until the call is changed**, in the same change as the upgrade. A JDK that adds a lint to `all` does the same where the tree trips it.
+- **The four lints of §2 are silent**, so a real case of any of them, a serialized exception or a resource meant to be named, is met as it was before this record: by reading the code.
 - `docs/architecture.md`'s table of the stack gains a row for compiler warnings, citing ADR-046 and this record.
 
 ## What this does not decide
@@ -119,6 +121,5 @@ That the compiler fails on a warning is the compiler's, and every compile of the
 
 ## What the implementation owes
 
-- `pom.xml`: `-processing` out of §1's argument, and the comment above the block saying four lints are off and why, `processing` among those on.
-- Besides, what this record's change already holds: §3's doc comments moved or removed in `pipeline` and the tests, §4's two marks on `DisplayPresence`, and the test above passing.
+- Nothing beyond what this record's change already holds: §1's block in `pom.xml`, its argument and its comment saying why each of the four lints is off; §3's doc comments moved or removed in `pipeline` and the tests, §4's two marks on `DisplayPresence`, and the test above passing.
 - **The next change that re-mints `embedding`** owes §3.
