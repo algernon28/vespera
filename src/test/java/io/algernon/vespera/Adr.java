@@ -3481,6 +3481,16 @@ public final class Adr {
     public static final String AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN = FILE
             + "0461-an-invocation-computes-each-value-it-is-not-given-and-stops-only-where-one-cannot-be-computed.md";
 
+    /**
+     * ADR-462 -- a caption the cockpit installs on a node holding controls is also set, the same tooltip, on every
+     * control under it that carries none of its own, the tree's on each folder's tick box as its row draws it, so that
+     * it opens over an enabled control as over a disabled one; {@code Captions.onEveryControlUnder} is the one walk,
+     * {@code ProfileRow}'s among its users (amends ADR-430 section 8 and its section 12's wrapper, ADR-456 section 5's
+     * button and ADR-435 section 9's refused row; read with ADR-458 section 2).
+     */
+    public static final String A_CAPTION_OPENS_OVER_THE_CONTROL_IT_EXPLAINS = FILE
+            + "0462-a-caption-opens-over-the-control-it-explains-enabled-or-disabled.md";
+
     private Adr() {
     }
 }

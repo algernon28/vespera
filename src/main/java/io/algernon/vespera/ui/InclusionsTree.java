@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import javafx.scene.control.CheckBoxTreeItem;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.cell.CheckBoxTreeCell;
@@ -115,12 +116,27 @@ final class InclusionsTree {
     }
 
     private final TreeView<String> view = new TreeView<>();
+    private Tooltip caption;
     private Folder root;
     private List<String> unresolved = List.of();
 
     InclusionsTree() {
         view.setShowRoot(false);
-        view.setCellFactory(CheckBoxTreeCell.forTreeView());
+        view.setCellFactory(tree -> new CheckBoxTreeCell<>() {
+            @Override
+            public void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                // ADR-462 §3: the tick box this row draws carries the tree's caption, as a row drawn later does
+                if (caption != null && getGraphic() != null) {
+                    Captions.onEveryControlUnder(getGraphic(), caption);
+                }
+            }
+        });
+    }
+
+    /** The tree's caption, which each tick box a row draws carries as well (ADR-462 §3). */
+    void captionedBy(Tooltip tooltip) {
+        caption = tooltip;
     }
 
     TreeView<String> view() {

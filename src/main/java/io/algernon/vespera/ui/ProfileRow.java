@@ -15,7 +15,6 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -253,7 +252,7 @@ final class ProfileRow {
         captioned.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(captioned, Priority.ALWAYS);
         Tooltip.install(captioned, caption);
-        captionControlsUnder(control);
+        Captions.onEveryControlUnder(control, caption);
         node.getChildren().add(spaced(more, titles, captioned));
 
         details.setId(id + ".details");
@@ -328,26 +327,6 @@ final class ProfileRow {
     /** Offers {@code text} in the control for the operator to confirm, leaving what the file stated as it was loaded. */
     void offer(String text) {
         setValue.accept(text);
-    }
-
-    /**
-     * Gives the row's caption to {@code under} and every control beneath it that carries no tooltip of its own, a
-     * choice's and a number's editor included: the pointer's moves stop at the enabled control under it, so the
-     * wrapper's caption alone would never open over one (ADR-458 §2). A tag's remove button keeps its own.
-     */
-    private void captionControlsUnder(Node under) {
-        if (under instanceof Control control && control.getTooltip() == null) {
-            control.setTooltip(caption);
-        }
-        if (under instanceof ComboBox<?> box) {
-            captionControlsUnder(box.getEditor());
-        }
-        if (under instanceof Spinner<?> spinner) {
-            captionControlsUnder(spinner.getEditor());
-        }
-        if (under instanceof Parent parent) {
-            parent.getChildrenUnmodifiable().forEach(this::captionControlsUnder);
-        }
     }
 
     /** A row of nodes spaced by the stylesheet. */
@@ -670,7 +649,7 @@ final class ProfileRow {
             }
             children.add(box);
             tags.getChildren().setAll(children);
-            captionControlsUnder(tags);
+            Captions.onEveryControlUnder(tags, caption);
         };
         box.setOnAction(event -> {
             for (String piece : ProfileEdit.piecesOf(box.getText())) {

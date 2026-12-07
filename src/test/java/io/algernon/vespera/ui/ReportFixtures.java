@@ -21,6 +21,9 @@ import java.util.Map;
  */
 final class ReportFixtures {
 
+    /** The invocation's id every report written here names, of the form an output file's name carries (ADR-456 §2). */
+    static final String INVOCATION_ID = "20261108T000000Z";
+
     private ReportFixtures() {
     }
 
@@ -52,7 +55,7 @@ final class ReportFixtures {
             first = false;
         }
         steps.append(']');
-        return "{\"format\":" + InvocationReportFile.FORMAT + ",\"invocation\":{\"id\":\"20261108T000000Z\",\"pid\":" + pid
+        return "{\"format\":" + InvocationReportFile.FORMAT + ",\"invocation\":{\"id\":\"" + INVOCATION_ID + "\",\"pid\":" + pid
                 + ",\"command\":\"run\",\"started\":\"" + started + "\",\"ended\":" + json(shape.get("endedAt"))
                 + ",\"state\":\"" + (ended ? "ended" : "running") + "\",\"outcome\":" + json(shape.get("outcome"))
                 + ",\"exitCode\":" + json(shape.get("exitCode")) + ",\"writtenAt\":\"" + writtenAt
