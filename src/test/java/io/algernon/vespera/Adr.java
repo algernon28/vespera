@@ -3535,6 +3535,15 @@ public final class Adr {
     public static final String EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED = FILE
             + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
 
+    /**
+     * ADR-468 -- an amendment of the architect's resting on what a library or the platform will do at run time, rather
+     * than on a line of this repository's code, is marked unmeasured and addressed to analyst as a test to write first,
+     * the fix following what the test measures; it stops a merge only once a test measures it true, a probe traced
+     * through this repository's code stopping it by itself (rests on ADR-355 section 1; read with ADR-458 section 2).
+     */
+    public static final String AN_AMENDMENT_PREDICTING_RUNTIME_BEHAVIOUR_IS_UNMEASURED = FILE
+            + "0468-an-amendment-predicting-runtime-behaviour-is-unmeasured-until-a-test-measures-it.md";
+
     private Adr() {
     }
 }
