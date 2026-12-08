@@ -23,6 +23,8 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeView;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -97,6 +99,27 @@ class TheWindowReadsOffTheToolkitsThreadTest {
     /** What the list of folders not relevant draws, and whether it is disabled, read at one instant. */
     private record NotRelevantList(List<String> folders, boolean disabled) {
     }
+
+    /**
+     * What the Folders section draws of the working directory chosen, read at one instant: the folders the tree draws
+     * under the corpus root and the folders not relevant listed, and whether the tree, its Save, the list of folders not
+     * relevant and its Remove are disabled.
+     */
+    private record FoldersDrawn(List<String> tree, List<String> notRelevant, boolean treeDisabled,
+            boolean saveDisabled, boolean notRelevantDisabled, boolean removeDisabled) {
+    }
+
+    /** What the working directory's files a Save or a Remove of the Folders section writes hold, as text. */
+    private record Saved(String profile, String notRelevant) {
+    }
+
+    /** The two folders of the corpus root; the second working directory's profile does not walk the second. */
+    private static final String KEPT = "kept";
+    private static final String NOT_WALKED = "unticked";
+
+    /** A folder both working directories list not relevant, and one the second alone lists. */
+    private static final String LISTED_BY_BOTH = "a";
+    private static final String LISTED_BY_THE_SECOND = "b";
 
     /** The folder the operator adds as not relevant. */
     private static final String NOT_RELEVANT = "a";
@@ -250,6 +273,77 @@ class TheWindowReadsOffTheToolkitsThreadTest {
 
     @Test
     @Story("The window stays responsive while it reads the working directory")
+    @DisplayName("Choosing another working directory empties and disables the tree of folders to read and the folders not relevant until that directory has been read, so that Save and Remove write nothing into it from the directory before")
+    void aChoiceClearsAndDisablesTheFoldersSectionsFormUntilItsSnapshotIsDrawn(@TempDir Path folder) throws Exception {
+        Path corpus = Files.createDirectories(folder.resolve("corpus"));
+        Files.createDirectories(corpus.resolve(KEPT));
+        Files.createDirectories(corpus.resolve(NOT_WALKED));
+        Path first = Files.createDirectories(folder.resolve("first"));
+        Path second = Files.createDirectories(folder.resolve("second"));
+        Files.writeString(first.resolve(NotRelevantFolders.FILE_NAME),
+                NotRelevantFolders.render(List.of(LISTED_BY_BOTH)), StandardCharsets.UTF_8);
+        Files.writeString(second.resolve(NotRelevantFolders.FILE_NAME),
+                NotRelevantFolders.render(List.of(LISTED_BY_BOTH, LISTED_BY_THE_SECOND)), StandardCharsets.UTF_8);
+        Files.writeString(second.resolve(ProfileEdit.FILE_NAME), ProfileEdit.rewrite(Optional.empty(),
+                ProfileKey.FOLDERS_NOT_WALKED, NOT_WALKED, "set by the test"), StandardCharsets.UTF_8);
+        Saved theSecondsBefore = saved(second);
+        ControlPanelState state = aStateOver(folder);
+        WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
+                USER, List.of(second), line -> { });
+        state.hold(launchValues(folder, first));
+        ReaderForTests reader = new ReaderForTests(state);
+
+        FoldersDrawn asItOpened;
+        FoldersDrawn whileHeld;
+        Saved theSecondsWhileHeld;
+        FoldersDrawn read;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            asItOpened = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::foldersDrawn,
+                    each -> each.tree().equals(List.of(KEPT, NOT_WALKED))
+                            && each.notRelevant().equals(List.of(LISTED_BY_BOTH)) && !each.treeDisabled());
+            reader.holdTheNextLook();
+            try {
+                reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                choose(window, second);
+                whileHeld = window.read(TheWindowReadsOffTheToolkitsThreadTest::foldersDrawn);
+                // Save and Remove pressed as the operator presses them; a disabled button's press does nothing
+                window.act(root -> WindowForTests.node(root, "inclusions-save", Button.class).fire());
+                window.act(root -> {
+                    @SuppressWarnings("unchecked")
+                    ListView<String> list = WindowForTests.node(root, "not-relevant-list", ListView.class);
+                    if (list.getItems().contains(LISTED_BY_BOTH)) {
+                        list.getSelectionModel().select(LISTED_BY_BOTH);
+                    }
+                    WindowForTests.node(root, "not-relevant-remove", Button.class).fire();
+                });
+                theSecondsWhileHeld = saved(second);
+            } finally {
+                reader.letGo();
+            }
+            read = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::foldersDrawn,
+                    each -> each.notRelevant().equals(List.of(LISTED_BY_BOTH, LISTED_BY_THE_SECOND))
+                            && !each.treeDisabled() && !each.notRelevantDisabled());
+        }
+
+        claim("as the window opens on the first working directory, which lists no folder not walked, the tree draws the"
+                        + " corpus root's two folders and the list the one folder not relevant the first lists, all enabled",
+                () -> assertThat(asItOpened).isEqualTo(new FoldersDrawn(List.of(KEPT, NOT_WALKED),
+                        List.of(LISTED_BY_BOTH), false, false, false, false)));
+        claim("the second working directory chosen while the reading is held: the tree draws no folder, the list no"
+                        + " folder not relevant, and the tree, its Save, the list and its Remove are disabled",
+                () -> assertThat(whileHeld).isEqualTo(new FoldersDrawn(List.of(), List.of(), true, true, true, true)));
+        claim("Save of the tree and Remove of " + LISTED_BY_BOTH + " pressed then write nothing into the second working"
+                        + " directory: its profile still lists " + NOT_WALKED + " not walked, and its file of folders"
+                        + " not relevant still lists both its folders",
+                () -> assertThat(theSecondsWhileHeld).isEqualTo(theSecondsBefore));
+        claim("once the reading goes on, the tree draws the corpus root's two folders and the list the second's two"
+                        + " folders not relevant, all enabled",
+                () -> assertThat(read).isEqualTo(new FoldersDrawn(List.of(KEPT, NOT_WALKED),
+                        List.of(LISTED_BY_BOTH, LISTED_BY_THE_SECOND), false, false, false, false)));
+    }
+
+    @Test
+    @Story("The window stays responsive while it reads the working directory")
     @DisplayName("A folder added as not relevant is drawn in the list once it is saved")
     void aFolderAddedAsNotRelevantIsDrawnInTheList(@TempDir Path folder) throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
@@ -330,6 +424,28 @@ class TheWindowReadsOffTheToolkitsThreadTest {
     private static boolean allDrawn(Drawn drawn) {
         return !drawn.wanted().keys().isEmpty() && !drawn.wanted().disabled() && drawn.endingTab()
                 && drawn.formHoldsRows() && !drawn.formDisabled();
+    }
+
+    /** What the Folders section draws of the working directory chosen. */
+    @SuppressWarnings("unchecked")
+    private static FoldersDrawn foldersDrawn(Parent root) {
+        TreeView<String> tree = WindowForTests.node(root, "inclusions-tree", TreeView.class);
+        List<String> drawn = tree.getRoot() == null ? List.of()
+                : tree.getRoot().getChildren().stream().map(TreeItem::getValue).toList();
+        NotRelevantList listed = notRelevant(root);
+        return new FoldersDrawn(drawn, listed.folders(), tree.isDisabled(),
+                WindowForTests.node(root, "inclusions-save", Button.class).isDisabled(), listed.disabled(),
+                WindowForTests.node(root, "not-relevant-remove", Button.class).isDisabled());
+    }
+
+    /** What {@code working}'s profile and file of folders not relevant hold, as text; empty where a file is not there. */
+    private static Saved saved(Path working) throws Exception {
+        return new Saved(textOf(working.resolve(ProfileEdit.FILE_NAME)),
+                textOf(working.resolve(NotRelevantFolders.FILE_NAME)));
+    }
+
+    private static String textOf(Path file) throws Exception {
+        return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
     }
 
     /** The folders the list of folders not relevant draws, in order, and whether the list is disabled. */

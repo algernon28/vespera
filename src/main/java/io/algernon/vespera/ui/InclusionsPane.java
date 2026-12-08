@@ -27,6 +27,7 @@ final class InclusionsPane {
     private final NotRelevantPane notRelevant;
     private final InclusionsTree inclusions = new InclusionsTree();
     private final SelectableText.Wrapping inclusionsOutcome = SelectableText.wrapping("");
+    private final List<Node> controls = new java.util.ArrayList<>();
     private List<String> notWalkedListed = List.of();
     /** What the snapshot last drawn read, which the tree's Reset draws again. */
     private Snapshot.WorkingFiles lastFiles = Snapshot.WorkingFiles.NONE;
@@ -57,9 +58,26 @@ final class InclusionsPane {
         inclusions.captionedBy(Captions.on(inclusions.view(),
                 "Untick a folder holding nothing you want. An unticked folder is never read,"
                         + " and a change makes the next walk another, so every run after it is new."));
+        controls.addAll(List.of(inclusions.view(), save, reset));
         VBox content = new VBox(inclusions.view(), inclusionsOutcome, row(save, reset), notRelevant.pane());
         content.getStyleClass().add("inclusions");
         return content;
+    }
+
+    /** Draws no folder and no folder not relevant, and says nothing, as another working directory is chosen (ADR-469 §8). */
+    void clear() {
+        lastFiles = Snapshot.WorkingFiles.NONE;
+        lastCorpus = Snapshot.CorpusFolders.NONE;
+        notWalkedListed = List.of();
+        inclusions.draw(Snapshot.CorpusFolders.NONE, List.of());
+        inclusionsOutcome.setText("");
+        notRelevant.clear();
+    }
+
+    /** Disables the tree, Save, Reset and the folders not relevant, or enables them as a snapshot of the act is drawn. */
+    void disable(boolean disabled) {
+        controls.forEach(control -> control.setDisable(disabled));
+        notRelevant.disable(disabled);
     }
 
     /**

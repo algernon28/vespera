@@ -28,6 +28,7 @@ final class NotRelevantPane {
     private final ListView<String> notRelevantList = new ListView<>();
     private final TextField notRelevantFolder = new TextField();
     private final SelectableText.Wrapping notRelevantOutcome = SelectableText.wrapping("");
+    private final List<Node> controls = new ArrayList<>();
 
     /** {@code reload} asks the working directory's files again, as every save does (ADR-469 §10). */
     NotRelevantPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders, Runnable reload) {
@@ -55,6 +56,7 @@ final class NotRelevantPane {
         remove.setId("not-relevant-remove");
         remove.setOnAction(event -> changeNotRelevant(false, notRelevantList.getSelectionModel().getSelectedItem()));
         notRelevantOutcome.setId("not-relevant-outcome");
+        controls.addAll(List.of(notRelevantList, notRelevantFolder, browse, add, remove));
         Captions.on(notRelevantList, "Folders not relevant are still read: the documents of relevance-labels.yaml below them are"
                 + " labelled not relevant, and no run changes.");
         VBox pane = new VBox(SelectableText.line("Folders not relevant"), notRelevantList,
@@ -72,6 +74,18 @@ final class NotRelevantPane {
             return root.get().toAbsolutePath().normalize().relativize(absolute).toString().replace('\\', '/');
         }
         return absolute.toString().replace('\\', '/');
+    }
+
+    /** Holds no folder not relevant and says nothing, as another working directory is chosen (ADR-469 §8). */
+    void clear() {
+        notRelevantList.getItems().clear();
+        notRelevantFolder.clear();
+        notRelevantOutcome.setText("");
+    }
+
+    /** Disables the list, its field, Browse, Add and Remove, or enables them as a snapshot of the act is drawn. */
+    void disable(boolean disabled) {
+        controls.forEach(control -> control.setDisable(disabled));
     }
 
     /** Draws the list the working directory's file holds as the snapshot read it, or says why it could not be read. */

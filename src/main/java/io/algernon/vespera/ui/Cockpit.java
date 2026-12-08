@@ -1865,8 +1865,8 @@ final class Cockpit {
      * As another working directory is chosen, the panes bound to it are cleared and disabled until a snapshot of that
      * act is drawn (ADR-469 §8): the Profile section's content, the rows of what the next invocation wants, the Seed
      * folder's, Topics', Labels', Code sets', Outputs' and Reports' sections' content and the Profile window's form. So no
-     * save is made into the working directory chosen from the form of the one before it. The list, its buttons and the
-     * Folders section stay as they are.
+     * save is made into the working directory chosen from the form of the one before it. The Folders section's tree
+     * and folders not relevant are cleared and disabled too; the list, its buttons and the three fields stay as they are.
      */
     private void clearTheWorkingDirectorysPanes() {
         wanted.draw(Optional.empty(), Map.of());
@@ -1878,6 +1878,7 @@ final class Cockpit {
         outputs.load(Map.of());
         reports.draw(Map.of());
         charts.show(Map.of());
+        inclusions.clear();
         // the ending panel's tab is not there; the snapshot of this act draws each part again (ADR-469 §8)
         takeTheEndingPanelAway();
         drawnNext = -1;
@@ -1898,6 +1899,7 @@ final class Cockpit {
         }
         wanted.node().setDisable(disabled);
         profile.disable(disabled);
+        inclusions.disable(disabled);
     }
 
     /**
