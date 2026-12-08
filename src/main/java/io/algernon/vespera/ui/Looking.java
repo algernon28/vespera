@@ -76,6 +76,9 @@ final class Looking implements Reader {
         if (plan.readsTheCorpusFolders()) {
             corpusFolders = listCorpusFolders(asked.corpusRoot(), InclusionsTree.listedIn(files.stated()));
         }
+        if (!plan.readsTheCorpusFolders()) {
+            corpusFolders = listTheFoldersOpened(asked, corpusFolders);
+        }
         if (plan.readsTheFiles() || plan.readsTheRows()) {
             written = new Snapshot.Written(look, WorkingFolders.writtenReports(folder));
         }
@@ -90,6 +93,8 @@ final class Looking implements Reader {
         Snapshot.Rows rows = before.rows();
         if (first || plan.readsTheRows()) {
             rows = new Snapshot.Rows(look, readRows());
+        } else {
+            rows = carryTheRows(rows);
         }
         Snapshot.Charts charts = before.charts();
         if (plan.readsTheFiles() || plan.readsTheReport()) {
@@ -244,7 +249,7 @@ final class Looking implements Reader {
     private Snapshot.CorpusFolders listCorpusFolders(Optional<Path> corpusRoot, List<String> notWalked) {
         Map<String, List<String>> subfolders = new LinkedHashMap<>();
         if (corpusRoot.isEmpty() || !Files.isDirectory(corpusRoot.get())) {
-            return new Snapshot.CorpusFolders(look, corpusRoot, false, subfolders);
+            return new Snapshot.CorpusFolders(look, corpusRoot, false, subfolders, 0);
         }
         subfolders.put("", InclusionsTree.subfoldersOf(corpusRoot.get()));
         for (String listed : notWalked) {
@@ -263,7 +268,7 @@ final class Looking implements Reader {
                 }
             }
         }
-        return new Snapshot.CorpusFolders(look, corpusRoot, true, subfolders);
+        return new Snapshot.CorpusFolders(look, corpusRoot, true, subfolders, 0);
     }
 
     private Snapshot.Statuses statuses(Snapshot.Asked asked) {
@@ -310,6 +315,53 @@ final class Looking implements Reader {
         } catch (IOException | IllegalArgumentException unreadable) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * The rows of the folders the list holds: those {@code held} has are carried, the others read, the unlisted dropped;
+     * {@code held} itself where nothing was read or dropped (ADR-471 §1).
+     */
+    private Snapshot.Rows carryTheRows(Snapshot.Rows held) {
+        Map<Path, WorkingDirectoryRow> rows = new LinkedHashMap<>();
+        boolean changed = false;
+        List<Path> listed = state.workingDirectories().rows();
+        for (Path folder : listed) {
+            WorkingDirectoryRow carried = held.rows().get(folder);
+            if (carried == null) {
+                carried = WorkingDirectoryRow.read(folder, ZoneId.systemDefault());
+                changed = true;
+            }
+            rows.put(folder, carried);
+        }
+        if (held.rows().size() != rows.size() && !changed) {
+            changed = !rows.keySet().containsAll(held.rows().keySet()) || held.rows().size() > rows.size();
+        }
+        return changed ? new Snapshot.Rows(look, rows) : held;
+    }
+
+    /**
+     * Lists each folder {@code asked} says the operator opened that {@code listing} does not hold, where the listing is the
+     * one the tree was drawn from (ADR-471 §2); {@code listing} itself where none was listed.
+     */
+    private Snapshot.CorpusFolders listTheFoldersOpened(Snapshot.Asked asked, Snapshot.CorpusFolders listing) {
+        if (asked.opened().folders().isEmpty() || asked.opened().listing() != listing.read() || !listing.isFolder()
+                || listing.corpusRoot().isEmpty()) {
+            return listing;
+        }
+        Map<String, List<String>> subfolders = new LinkedHashMap<>(listing.subfolders());
+        boolean gained = false;
+        for (String opened : asked.opened().folders()) {
+            if (subfolders.containsKey(opened)) {
+                continue;
+            }
+            Path path = listing.corpusRoot().get();
+            for (String name : opened.split("/")) {
+                path = path.resolve(name);
+            }
+            subfolders.put(opened, InclusionsTree.subfoldersOf(path));
+            gained = true;
+        }
+        return gained ? new Snapshot.CorpusFolders(listing.read(), listing.corpusRoot(), true, subfolders, look) : listing;
     }
 
     /** Every listed folder's row, read again (ADR-393 §5). */

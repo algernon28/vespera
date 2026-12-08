@@ -150,7 +150,7 @@ class TheLookRulesTest {
     private static Snapshot.Asked asked(Path folder, long act, Path working, long filesAsked, long choices) {
         Path corpus = folder.resolve("corpus");
         return new Snapshot.Asked(act, Optional.of(working), Optional.of(corpus), corpus.toString(), working.toString(),
-                "", INTERVAL, filesAsked, choices);
+                "", INTERVAL, filesAsked, choices, Snapshot.Opened.NONE);
     }
 
     /** The look at the window's child {@code pid}, started and running. */

@@ -25,7 +25,7 @@ final class InclusionsPane {
     private final WorkingFolders folders;
     private final Runnable saved;
     private final NotRelevantPane notRelevant;
-    private final InclusionsTree inclusions = new InclusionsTree();
+    private final InclusionsTree inclusions;
     private final SelectableText.Wrapping inclusionsOutcome = SelectableText.wrapping("");
     private final List<Node> controls = new java.util.ArrayList<>();
     private List<String> notWalkedListed = List.of();
@@ -34,7 +34,9 @@ final class InclusionsPane {
     private Snapshot.CorpusFolders lastCorpus = Snapshot.CorpusFolders.NONE;
 
     /** {@code saved} runs after a Save has written the profile. */
-    InclusionsPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders, Runnable saved) {
+    InclusionsPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders, Runnable saved,
+            java.util.function.Consumer<String> waiting) {
+        this.inclusions = new InclusionsTree(waiting);
         this.state = state;
         this.folders = folders;
         this.saved = saved;
@@ -99,6 +101,15 @@ final class InclusionsPane {
         notWalkedListed = listed;
         inclusions.draw(corpus, listed);
         notRelevant.draw(files);
+    }
+
+    /**
+     * Gives the tree the listing the reader made of the folders opened, and keeps it for Reset to draw again (ADR-471
+     * §2); nothing is drawn again.
+     */
+    void listed(Snapshot.CorpusFolders listing) {
+        lastCorpus = listing;
+        inclusions.listed(listing);
     }
 
     /**
