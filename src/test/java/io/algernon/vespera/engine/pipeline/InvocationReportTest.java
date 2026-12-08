@@ -40,13 +40,16 @@ import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.step.StepExecution;
 import tools.jackson.databind.JsonNode;
 
 /**
  * The invocation report, driven as Spring Batch drives its listener, with executions built by hand on a fixed clock
- * (ADR-362 section 3, section 4): a write that fails, two ids of one second, and each leg's state and whether it is open
- * in six jobs.
+ * (ADR-362 section 3, section 4): a write that fails, two ids of one second, a job that goes on once more from embedding
+ * scoring, running again as the same invocation under its id, start and output, its outcome, exit code and end cleared
+ * until it ends once more (ADR-461 section 3.5, ADR-364 section 3), and each leg's state and whether it is open in six
+ * jobs.
  */
 @Epic("Pipeline")
 @Feature("The invocation report")
@@ -54,6 +57,8 @@ import tools.jackson.databind.JsonNode;
 @Link(name = "ADR-362", url = Adr.AN_INVOCATIONS_REPORT_IS_ONE_JSON_FILE, type = "adr")
 @Link(name = "ADR-324", url = Adr.THE_TIMELINE_FOLDS_INTO_FOUR_LEGS, type = "adr")
 @Link(name = "ADR-394", url = Adr.THE_RELEVANCE_LEG_RUNS_THROUGH_THE_RELEVANCE_FLOOR, type = "adr")
+@Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-364", url = Adr.THE_OUTPUT_PANEL_IS_COPYABLE_TEXT_AND_EVERY_LINE_GOES_THROUGH_LOGBACK, type = "adr")
 class InvocationReportTest {
 
     /**
@@ -151,6 +156,82 @@ class InvocationReportTest {
         claim("a copy is not rewritten by a later invocation: the first's, begun and written once, is the first's alone",
                 () -> assertThat(Files.readString(workingDirectory.resolve("logs").resolve("report-20261106T080140Z.json")))
                         .contains("\"id\":\"20261106T080140Z\""));
+    }
+
+    @Test
+    @Story("An invocation that goes on once more is one invocation")
+    @DisplayName("A run whose second job goes on once more from embedding scoring keeps one id and begins its output once")
+    void aJobThatGoesOnOnceMoreIsTheSameInvocation() throws IOException {
+        List<String> begun = new ArrayList<>();
+        InvocationReport report = SixJobsForTests.aReport(workingDirectory, invocation -> {
+            if (!begun.isEmpty()) {
+                throw new IllegalStateException("the output file has already begun");
+            }
+            begun.add(invocation);
+        });
+        JobSampler page = new JobSampler(workingDirectory, NO_SCHEDULED_WRITE_MEANWHILE, aClock());
+        page.handTo(report);
+
+        report.begins(InvocationReport.RUN);
+        JobExecution first = aJob();
+        aStep(first, StepNames.CENSUS, BatchStatus.COMPLETED, 0, 1L);
+        page.beforeJob(first);
+        first.setStatus(BatchStatus.COMPLETED);
+        page.afterJob(first);
+        String firstStarted = TheReportFile.in(workingDirectory).get("invocation").get("started").asString();
+
+        JobExecution onceMore = new JobExecution(2L, new JobInstance(2L, VesperaJobConfiguration.JOB_NAME),
+                new JobParametersBuilder()
+                        .addString(VesperaCommand.Run.ONCE_MORE, "true")
+                        .toJobParameters());
+        onceMore.setStartTime(SixJobsForTests.at(2));
+        onceMore.setStatus(BatchStatus.STARTED);
+        aStep(onceMore, StepNames.CENSUS, BatchStatus.COMPLETED, 2, 3L);
+        page.beforeJob(onceMore);
+        JsonNode goingOn = TheReportFile.in(workingDirectory).get("invocation");
+        claim("once the job going on once more has started, the invocation it takes up again is running, with no outcome,"
+                        + " exit code or end, and the start the first job gave it (ADR-362 section 3, ADR-461 section 3.5)",
+                () -> {
+                    assertThat(goingOn.get("state").asString())
+                            .as("the invocation's state once the job going on once more has started")
+                            .isEqualTo("running");
+                    assertThat(goingOn.get("outcome").isNull())
+                            .as("the invocation running again has no outcome, but report.json says %s", goingOn.get("outcome"))
+                            .isTrue();
+                    assertThat(goingOn.get("exitCode").isNull())
+                            .as("the invocation running again has no exit code, but report.json says %s", goingOn.get("exitCode"))
+                            .isTrue();
+                    assertThat(goingOn.get("ended").isNull())
+                            .as("the invocation running again has no end, but report.json says %s", goingOn.get("ended"))
+                            .isTrue();
+                    assertThat(goingOn.get("started").asString())
+                            .as("the invocation going on once more keeps the start the first job gave it")
+                            .isEqualTo(firstStarted);
+                });
+        onceMore.setStatus(BatchStatus.COMPLETED);
+        page.afterJob(onceMore);
+        report.runEnds(0, null, null);
+
+        JsonNode written = TheReportFile.in(workingDirectory);
+        JsonNode invocation = written.get("invocation");
+        claim("the output is begun once, under the one id the invocation was minted (ADR-364 section 3, ADR-461 section 3.5)",
+                () -> assertThat(begun).containsExactly("20261106T080140Z"));
+        claim("the report names that id, and logs holds one copy of it, not a second invocation's",
+                () -> {
+                    assertThat(invocation.get("id").asString()).isEqualTo("20261106T080140Z");
+                    assertThat(TheReportFile.copiesIn(workingDirectory)).hasSize(1);
+                });
+        claim("once the run ends, the invocation has ended, completed, with exit code 0",
+                () -> {
+                    assertThat(invocation.get("state").asString())
+                            .as("the invocation's state once the run ends").isEqualTo("ended");
+                    assertThat(invocation.get("outcome").asString())
+                            .as("the invocation's outcome once the run ends").isEqualTo("completed");
+                    assertThat(invocation.get("exitCode").asLong())
+                            .as("the invocation's exit code once the run ends").isZero();
+                    assertThat(invocation.get("ended").isNull())
+                            .as("the invocation that has ended names its end").isFalse();
+                });
     }
 
     @Test
