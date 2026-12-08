@@ -873,13 +873,14 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
                 temporary.resolve("corpus-root-locks"),
                 "tester");
         return HeadlessToolkit.onTheToolkit(() -> {
-            Parent root = ControlPanelWindow.drawn(state);
+            Cockpit cockpit = ControlPanelWindow.drawn(state);
+            Parent root = cockpit.root();
             Stage stage = new Stage();
             stage.setScene(new Scene(root, WIDTH, HEIGHT));
             stage.show();
             root.applyCss();
             root.layout();
-            try {
+            try (cockpit) {
                 return reading.apply(root);
             } finally {
                 stage.close();
@@ -892,7 +893,7 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
      * reading is a turn of its own and none outlasts the toolkit's bound on a loaded machine, while what the operator
      * folds carries from one reading to the next.
      */
-    private record OpenWindow(Stage stage, Parent root) implements AutoCloseable {
+    private record OpenWindow(Cockpit cockpit, Stage stage, Parent root) implements AutoCloseable {
 
         static OpenWindow drawn() throws Exception {
             ControlPanelState state = new ControlPanelState(
@@ -901,13 +902,14 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
                     temporary.resolve("corpus-root-locks"),
                     "tester");
             return HeadlessToolkit.onTheToolkit(() -> {
-                Parent root = ControlPanelWindow.drawn(state);
+                Cockpit cockpit = ControlPanelWindow.drawn(state);
+                Parent root = cockpit.root();
                 Stage stage = new Stage();
                 stage.setScene(new Scene(root, WIDTH, HEIGHT));
                 stage.show();
                 root.applyCss();
                 root.layout();
-                return new OpenWindow(stage, root);
+                return new OpenWindow(cockpit, stage, root);
             });
         }
 
@@ -919,7 +921,9 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
         @Override
         public void close() throws Exception {
             HeadlessToolkit.onTheToolkit(() -> {
-                stage.close();
+                try (cockpit) {
+                    stage.close();
+                }
                 return null;
             });
         }

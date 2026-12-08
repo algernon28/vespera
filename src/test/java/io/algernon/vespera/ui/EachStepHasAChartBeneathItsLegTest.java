@@ -883,13 +883,14 @@ class EachStepHasAChartBeneathItsLegTest {
      */
     private static Column columnOf(ControlPanelState state) throws Exception {
         return HeadlessToolkit.onTheToolkit(() -> {
-            Parent root = ControlPanelWindow.drawn(state);
+            Cockpit cockpit = ControlPanelWindow.drawn(state);
+            Parent root = cockpit.root();
             Stage stage = new Stage();
             stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
             stage.show();
             root.applyCss();
             root.layout();
-            try {
+            try (cockpit) {
                 SplitPane split = WindowForTests.node(root, "output-and-legs", SplitPane.class);
                 Region output = WindowForTests.node(root, "output-and-ending", Region.class);
                 Region legs = WindowForTests.node(root, "legs-area", Region.class);
@@ -981,13 +982,14 @@ class EachStepHasAChartBeneathItsLegTest {
     /** Each leg's grid of charts, by leg, the window of {@code state} drawn at its opening size with every leg open. */
     private static Map<String, Grid> gridsOf(ControlPanelState state) throws Exception {
         return HeadlessToolkit.onTheToolkit(() -> {
-            Parent root = ControlPanelWindow.drawn(state);
+            Cockpit cockpit = ControlPanelWindow.drawn(state);
+            Parent root = cockpit.root();
             Stage stage = new Stage();
             stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
             stage.show();
             root.applyCss();
             root.layout();
-            try {
+            try (cockpit) {
                 openEveryLeg(root);
                 root.applyCss();
                 root.layout();
