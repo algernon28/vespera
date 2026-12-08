@@ -97,7 +97,7 @@ final class JobSampler implements JobExecutionListener {
     /** The runs a working directory holds, as one reading of the ledger made them (ADR-269 section 5). */
     record RunsRead(List<Runs.Listed> listed, Map<String, Set<String>> finished, Map<String, Map<String, Long>> kinds) {}
 
-    /** What the job thread holds of the runs: which reading (1 as the invocation started, 2 as it ended) and its outcome. */
+    /** What the job thread holds of the runs: which reading (1 as the job started, 2 as it ended) and its outcome. */
     private record HeldRuns(int reading, RunsRead read) {}
 
 
@@ -198,10 +198,10 @@ final class JobSampler implements JobExecutionListener {
     /** The verdicts this process has discarded by kind, read as {@link #recorded} is (ADR-382 section 5). */
     private final Supplier<Map<String, Long>> discarded;
 
-    /** Guarded by {@link #writing}: {@link #discarded} when the invocation began. */
+    /** Guarded by {@link #writing}: {@link #discarded} when the job began. */
     private Map<String, Long> discardedBaseline = Map.of();
 
-    /** Guarded by {@link #writing}: {@link #recorded} when the invocation began, so the report counts its own. */
+    /** Guarded by {@link #writing}: {@link #recorded} when the job began, so the report counts its own. */
     private Map<String, Long> baseline = Map.of();
 
     private volatile JobExecution jobExecution;
@@ -226,7 +226,7 @@ final class JobSampler implements JobExecutionListener {
     /** The reading of the runs the report shows, set on the job's thread and read by the writer; null before the first. */
     private volatile HeldRuns heldRuns;
 
-    /** The reading of the runs made as the invocation started, kept where the second overwrites {@link #heldRuns}. */
+    /** The reading of the runs made as the job started, kept where the second overwrites {@link #heldRuns}. */
     private volatile HeldRuns startRuns;
 
     /** Whether the failure of a reading was logged in this invocation. */

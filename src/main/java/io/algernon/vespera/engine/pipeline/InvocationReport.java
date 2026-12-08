@@ -35,7 +35,8 @@ import org.slf4j.LoggerFactory;
  * cache key, cluster or text of the deliverable.
  *
  * <p>A write that fails fails nothing: it is warned of once, until a write succeeds again (ADR-265 section 4).
- * Every write is made under one lock, and none after the invocation has ended is a running one.
+ * Every write is made under one lock. A write after the invocation has ended is an ended one, unless a job going on
+ * once more (ADR-461 section 3.5) takes the ended invocation up again under its id: its writes are then running ones.
  */
 final class InvocationReport {
 
@@ -307,11 +308,6 @@ final class InvocationReport {
             mintTheId();
             beginning.begin(id);
         }
-    }
-
-    /** A job starts that is not the invocation going on once more: as {@link #jobStarts(boolean)} with {@code false}. */
-    void jobStarts() {
-        jobStarts(false);
     }
 
     /**
