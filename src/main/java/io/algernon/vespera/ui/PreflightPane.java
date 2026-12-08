@@ -68,14 +68,15 @@ final class PreflightPane {
         return pane;
     }
 
-    /** Draws §1's rows, the clock drawing them each second. */
-    void draw() {
-        ControlPanelState.Holders holders = state.holders(folders.workingDirectory(), folders.corpusRoot());
-        String corpus = fieldText.apply("vespera.corpus-root");
-        String working = fieldText.apply("vespera.working-dir");
+    /**
+     * Draws §1's rows from {@code snapshot}, the holder lines and the folders' statuses it read, each snapshot drawn
+     * drawing them (ADR-469 §4, §9); it reads no file.
+     */
+    void draw(Snapshot snapshot) {
+        ControlPanelState.Holders holders = snapshot.holders().holders();
         ZonedDateTime now = ZonedDateTime.now();
-        FolderStatus corpusStatus = FolderStatus.of(corpus, false);
-        FolderStatus workingStatus = FolderStatus.of(working, false);
+        FolderStatus corpusStatus = snapshot.statuses().corpusRoot();
+        FolderStatus workingStatus = snapshot.statuses().workingDirectory();
         List<Row> rows = new ArrayList<>();
         rows.add(new Row("corpus-root", "Corpus root", found(corpusStatus), corpusStatus.words(), ""));
         Optional<String> rootLine = holders.corpusRoot();

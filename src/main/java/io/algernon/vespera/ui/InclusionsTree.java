@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import javafx.scene.control.CheckBoxTreeItem;
 import javafx.scene.control.Tooltip;
@@ -41,12 +42,14 @@ final class InclusionsTree {
 
         private final Path path;
         private final String relative;
+        private final Map<String, List<String>> listed;
         private boolean loaded;
 
-        Folder(Path path, String relative, boolean selected) {
+        Folder(Path path, String relative, boolean selected, Map<String, List<String>> listed) {
             super(path.getFileName() == null ? path.toString() : path.getFileName().toString());
             this.path = path;
             this.relative = relative;
+            this.listed = listed;
             setIndependent(true);
             setSelected(selected);
             selectedProperty().addListener((observed, was, now) -> ticked(now));
@@ -95,24 +98,71 @@ final class InclusionsTree {
             return loaded && super.isLeaf();
         }
 
-        /** Lists the subfolders once, each ticked as this folder is. */
+        /**
+         * Gives the subfolders once, each ticked as this folder is: from what the snapshot listed where it lists this
+         * folder, else by listing it, as a folder the operator opens deeper is (ADR-469 Known limits).
+         */
         void load() {
             if (loaded) {
                 return;
             }
             loaded = true;
-            List<Folder> found = new ArrayList<>();
-            try (DirectoryStream<Path> entries = Files.newDirectoryStream(path, Files::isDirectory)) {
-                for (Path entry : entries) {
-                    found.add(new Folder(entry, relative.isEmpty() ? entry.getFileName().toString()
-                            : relative + "/" + entry.getFileName(), isSelected() && !isIndeterminate()));
-                }
-            } catch (IOException | RuntimeException unreadable) {
-                // a folder that cannot be listed has none to show
+            List<String> names = listed.get(relative);
+            if (names == null) {
+                names = subfoldersOf(path);
             }
-            found.sort((a, b) -> a.getValue().compareToIgnoreCase(b.getValue()));
+            List<Folder> found = new ArrayList<>();
+            for (String name : names) {
+                found.add(new Folder(path.resolve(name), relative.isEmpty() ? name : relative + "/" + name,
+                        isSelected() && !isIndeterminate(), listed));
+            }
             getChildren().setAll(found);
         }
+    }
+
+    /** The names of the folders directly under {@code path}, sorted as the tree sorts them; none where it cannot be listed. */
+    static List<String> subfoldersOf(Path path) {
+        List<String> found = new ArrayList<>();
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(path, Files::isDirectory)) {
+            for (Path entry : entries) {
+                found.add(entry.getFileName().toString());
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            // a folder that cannot be listed has none to show
+        }
+        found.sort(String::compareToIgnoreCase);
+        return found;
+    }
+
+    /** The name among {@code names} that {@code element} spells, without regard to case on Windows; null where none. */
+    static String matching(List<String> names, String element) {
+        if (names == null) {
+            return null;
+        }
+        for (String name : names) {
+            if (NAMES_IGNORE_CASE ? name.equalsIgnoreCase(element) : name.equals(element)) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /** The folders {@code stated} lists as not walked, none where it lists none or the value cannot be read (ADR-345 §2). */
+    static List<String> listedIn(Map<ProfileKey, ProfileEdit.Stated> stated) {
+        ProfileEdit.Stated value = stated.get(ProfileKey.FOLDERS_NOT_WALKED);
+        if (value == null || value.value() == null || value.value().isBlank()
+                || !ProfileEdit.isReadable(ProfileKey.FOLDERS_NOT_WALKED, value.value())) {
+            return List.of();
+        }
+        return List.of(value.value().split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))).stream()
+                .map(String::strip).filter(piece -> !piece.isEmpty()).toList();
+    }
+
+    /** Whether {@code stated} gives a value of the folders not walked that the walk cannot read. */
+    static boolean unreadableIn(Map<ProfileKey, ProfileEdit.Stated> stated) {
+        ProfileEdit.Stated value = stated.get(ProfileKey.FOLDERS_NOT_WALKED);
+        return value != null && value.value() != null && !value.value().isBlank()
+                && !ProfileEdit.isReadable(ProfileKey.FOLDERS_NOT_WALKED, value.value());
     }
 
     private final TreeView<String> view = new TreeView<>();
@@ -144,24 +194,25 @@ final class InclusionsTree {
     }
 
     /**
-     * Draws the tree of {@code corpusRoot} with each folder of {@code notWalked} unticked. A folder listed that is no
-     * longer there, or where no tree can be drawn, is kept for the next save as it stands.
+     * Draws the tree of the corpus root {@code listed} holds, with each folder of {@code notWalked} unticked, listing
+     * nothing itself. A folder listed that is no longer there, or where no tree can be drawn, is kept for the next save as
+     * it stands.
      */
-    void draw(Optional<Path> corpusRoot, List<String> notWalked) {
+    void draw(Snapshot.CorpusFolders listed, List<String> notWalked) {
         root = null;
         unresolved = List.of();
         view.setRoot(null);
-        if (corpusRoot.isEmpty() || !Files.isDirectory(corpusRoot.get())) {
+        if (listed.corpusRoot().isEmpty() || !listed.isFolder()) {
             unresolved = List.copyOf(notWalked);
             return;
         }
-        root = new Folder(corpusRoot.get(), "", true);
+        root = new Folder(listed.corpusRoot().get(), "", true, listed.subfolders());
         root.load();
         root.setExpanded(true);
         List<String> missing = new ArrayList<>();
-        for (String listed : notWalked) {
-            if (!untick(root, listed.split("/"), 0)) {
-                missing.add(listed);
+        for (String piece : notWalked) {
+            if (!untick(root, piece.split("/"), 0)) {
+                missing.add(piece);
             }
         }
         unresolved = missing;

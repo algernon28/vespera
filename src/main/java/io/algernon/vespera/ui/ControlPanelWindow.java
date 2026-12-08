@@ -2,6 +2,7 @@ package io.algernon.vespera.ui;
 
 import java.net.URL;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
@@ -32,11 +33,11 @@ public final class ControlPanelWindow extends Application {
 
     /** The window's root drawn from {@code state}, its folder dialogs and its reports opened by nothing: for a test, and the base of {@link #start}. */
     public static Parent drawn(ControlPanelState state) {
-        return drawn(state, Dialogs.NONE).root();
+        return drawn(state, Dialogs.NONE, new Looking(state)).root();
     }
 
-    private static Cockpit drawn(ControlPanelState state, Dialogs dialogs) {
-        Cockpit cockpit = new Cockpit(state, dialogs);
+    private static Cockpit drawn(ControlPanelState state, Dialogs dialogs, Reader reader) {
+        Cockpit cockpit = new Cockpit(state, dialogs, reader, Platform::runLater);
         URL stylesheet = ControlPanelWindow.class.getResource(STYLESHEET);
         if (stylesheet != null) {
             cockpit.root().getStylesheets().add(stylesheet.toExternalForm());
@@ -58,7 +59,15 @@ public final class ControlPanelWindow extends Application {
 
     /** Draws {@code state} on {@code stage}, asks through {@code dialogs} and shows it: what {@link #start} does, for a test to do too. */
     static void shownOn(Stage stage, ControlPanelState state, Dialogs dialogs) {
-        Cockpit cockpit = drawn(state, dialogs);
+        shownOn(stage, state, dialogs, new Looking(state));
+    }
+
+    /**
+     * As the three-argument form, the window reading through {@code reader}, which takes each look at the working
+     * directory (ADR-469 §11): a test gives one that wraps {@link Looking}, holding a look or acting as one begins.
+     */
+    static void shownOn(Stage stage, ControlPanelState state, Dialogs dialogs, Reader reader) {
+        Cockpit cockpit = drawn(state, dialogs, reader);
         stage.setTitle("Vespera control panel " + releaseVersion());
         stage.setScene(new Scene(cockpit.root(), WIDTH, HEIGHT));
         java.util.concurrent.atomic.AtomicBoolean closing = new java.util.concurrent.atomic.AtomicBoolean();
