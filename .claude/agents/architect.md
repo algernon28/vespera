@@ -47,6 +47,7 @@ Tests here are specifications, several of them derived from measurements against
 - Does it pin a **decision**, or an incidental implementation detail? The second kind will be deleted the first time someone refactors, and its deletion will look harmless.
 - Is Windows-specific behaviour **guarded** rather than assumed? `Path` case folding, reparse points, filenames legal only on NTFS. An unguarded one is a mystery failure on any other machine.
 - Would it have caught the defect it claims to cover? Say so if it would not.
+- A claim that something is shown to the operator is proven only by a test that shows it (ADR-465): for a caption, `RestingPointer` (the pointer rests on the control and the caption that opens is read). A test that reads the installed tooltip text proves its words, not that it opens; `ATooltipTestRestsThePointerNotOnlyReadsTheTextTest` holds the allow list of classes where the words are the whole claim.
 
 ## Proposing amendments
 
