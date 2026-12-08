@@ -130,6 +130,11 @@ final class ComputedValues {
         return job.containsKey(ONCE_MORE_KEY);
     }
 
+    /** Whether the invocation goes on once more after {@code execution}: it was not unsuccessful and its context carries the mark (ADR-470). */
+    static boolean goesOnOnceMore(org.springframework.batch.core.job.JobExecution execution) {
+        return !execution.getStatus().isUnsuccessful() && goesOnOnceMore(execution.getExecutionContext());
+    }
+
     /** The keys named by the {@value #COMPUTED_EARLIER} job parameter's text, none where it is null or blank. */
     static Set<String> computedEarlier(String parameter) {
         Set<String> keys = new TreeSet<>();

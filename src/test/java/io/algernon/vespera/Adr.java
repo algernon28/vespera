@@ -3564,6 +3564,18 @@ public final class Adr {
             + "0469-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
 
     /**
+     * ADR-470 -- going on once more is a second job of the one invocation; where the first job's execution did not end
+     * unsuccessful and carries the once-more mark, its last reading is handed to the report as a running write, so the
+     * report says running between the two jobs and only the last job's last write or runEnds ends the invocation; an
+     * ended invocation is never taken up again; a second job that cannot be started ends it failed, exit code 1; and
+     * everything JobSampler holds is the job's, a step the first job finished drawn by the second from the chart kept
+     * under its run (settles ADR-461's open question; amends ADR-265 section 2 and the invocation-scoped wording of
+     * ADR-268, ADR-269, ADR-382, ADR-418, ADR-432 and ADR-438).
+     */
+    public static final String AN_INVOCATION_THAT_GOES_ON_ONCE_MORE_RUNS_A_SECOND_JOB = FILE
+            + "0470-an-invocation-going-on-once-more-runs-a-second-job-its-report-running-between-the-two-the-sampler-holding-each-jobs-own.md";
+
+    /**
      * ADR-471 -- each look reads the row of every folder the list of working directories holds whose row its last
      * snapshot does not, the drawing drawing a row not yet read by its folder's name alone; a folder opened in the
      * Folders section's tree that the listing does not hold is listed by the reader and filled in place; the parent's
