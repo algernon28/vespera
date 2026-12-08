@@ -56,7 +56,7 @@ import javafx.scene.layout.VBox;
  * thread of the window's own, {@link ReadingClock}, takes a look a second through the {@link Reader} and builds a
  * {@link Snapshot}, which {@link Handover} gives to the toolkit's thread, and each snapshot drawn is the window's tick.
  */
-final class Cockpit {
+final class Cockpit implements AutoCloseable {
 
     private static final System.Logger log = System.getLogger(Cockpit.class.getName());
 
@@ -2294,8 +2294,9 @@ final class Cockpit {
         return profileWindow.mayClose(dialogs);
     }
 
-    /** Where the window is closed: the clock stops with it. */
-    void closed() {
+    /** Shuts down what the cockpit holds: the reader thread, the check clock and the three secondary windows. */
+    @Override
+    public void close() {
         reading.stop();
         clock.stop();
         profileWindow.close();

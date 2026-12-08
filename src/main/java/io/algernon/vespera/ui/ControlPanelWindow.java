@@ -3,7 +3,6 @@ package io.algernon.vespera.ui;
 import java.net.URL;
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
@@ -31,9 +30,12 @@ public final class ControlPanelWindow extends Application {
         opening = state;
     }
 
-    /** The window's root drawn from {@code state}, its folder dialogs and its reports opened by nothing: for a test, and the base of {@link #start}. */
-    public static Parent drawn(ControlPanelState state) {
-        return drawn(state, Dialogs.NONE, new Looking(state)).root();
+    /**
+     * The window's cockpit drawn from {@code state}, its folder dialogs and its reports opened by nothing, on no stage: for
+     * a test that looks at the layout. It holds a reader thread and a check clock, so the test closes it.
+     */
+    static Cockpit drawn(ControlPanelState state) {
+        return drawn(state, Dialogs.NONE, new Looking(state));
     }
 
     private static Cockpit drawn(ControlPanelState state, Dialogs dialogs, Reader reader) {
@@ -87,7 +89,7 @@ public final class ControlPanelWindow extends Application {
             }
             cockpit.stopTheChildAndTheContainersThen(stage::close);
         });
-        stage.setOnHidden(event -> cockpit.closed());
+        stage.setOnHidden(event -> cockpit.close());
         stage.show();
         // nothing is started as the window opens: it checks Docker, the containers and the models (ADR-430 §1)
         cockpit.checkAsItOpens();

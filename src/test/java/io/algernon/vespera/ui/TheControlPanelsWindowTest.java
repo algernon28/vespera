@@ -408,13 +408,14 @@ class TheControlPanelsWindowTest {
                 temporary.resolve("corpus-root-locks"),
                 "tester");
         return HeadlessToolkit.onTheToolkit(() -> {
-            Parent root = ControlPanelWindow.drawn(state);
+            Cockpit cockpit = ControlPanelWindow.drawn(state);
+            Parent root = cockpit.root();
             Stage stage = new Stage();
             stage.setScene(new Scene(root, WIDTH, HEIGHT));
             stage.show();
             root.applyCss();
             root.layout();
-            try {
+            try (cockpit) {
                 return reading.apply(root);
             } finally {
                 stage.close();
