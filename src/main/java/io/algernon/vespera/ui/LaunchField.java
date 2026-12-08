@@ -31,7 +31,7 @@ final class LaunchField {
         startingLine.getStyleClass().add("small");
         status.setId("status-" + property);
         status.getStyleClass().add("small");
-        // a folder's status is read by the window's reader and drawn from its snapshot (ADR-467 §2, §9)
+        // a folder's status is read by the window's reader and drawn from its snapshot (ADR-468 §2, §9)
         input.textProperty().addListener((observed, was, now) -> edited.run());
     }
 

@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 /**
- * The clock of the window's reader (ADR-467 §1): one platform daemon thread, {@link #THREAD}, that takes one look, the
+ * The clock of the window's reader (ADR-468 §1): one platform daemon thread, {@link #THREAD}, that takes one look, the
  * next begun {@link #EVERY} after the last ended, so a slow look delays the next and two never overlap; {@link #now}
  * asks for a look at once; {@link #stop} ends the thread, a look under way finishing and its snapshot drawn by nothing.
  * Built as {@link CheckClock} is.

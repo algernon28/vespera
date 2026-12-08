@@ -1,4 +1,4 @@
-# ADR-467 — The window reads on a thread of its own, and its toolkit's thread only draws
+# ADR-468 — The window reads on a thread of its own, and its toolkit's thread only draws
 
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.

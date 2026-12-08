@@ -134,7 +134,7 @@ final class WindowForTests implements AutoCloseable {
 
     /**
      * The window of {@code state}, shown as {@link #shown(ControlPanelState)} shows it, reading through {@code reader}
-     * where the window reads through its own (ADR-467 §11).
+     * where the window reads through its own (ADR-468 §11).
      */
     static WindowForTests shown(ControlPanelState state, Reader reader) throws Exception {
         AnsweringDialogs dialogs = new AnsweringDialogs();

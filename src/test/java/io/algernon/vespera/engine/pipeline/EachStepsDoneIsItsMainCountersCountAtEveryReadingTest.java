@@ -61,7 +61,7 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code StageProgress} logged.
  *
  * <p>The job's listener is driven as {@code EachStepsDoneFollowsItsMainCounterAloneTest} drives it, whose table of the
- * thirteen steps' labels it shares: executions built by hand, counters made and counted on the test's thread with the
+ * twelve steps' labels it shares: executions built by hand, counters made and counted on the test's thread with the
  * step bound to it, as the step's own thread makes and counts them, and the reading the sampler's own thread makes at
  * each interval made on the test's thread, on a clock the test moves on.
  */
@@ -194,12 +194,14 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
     }
 
     /**
-     * ADR-459 §1, §2: each of the thirteen steps' main counter counts, and then its other counter where the shipped step
-     * says one, neither saying a line; a reading falls while it runs, and the next freezes its chart.
+     * ADR-459 §1, §2, with ADR-467 §1: each of the twelve steps' main counter counts, and then its other counter where the
+     * shipped step says one, neither saying a line; a reading falls while it runs, and the next freezes its chart.
+     * Embedding scoring, whose {@code done} is the characters it has embedded, is not among them.
      */
     @Test
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
     @Story("The window shows how each step has gone")
-    @DisplayName("Each step's chart counts done from its main counter before it says any line, whatever another of its counters has counted")
+    @DisplayName("Each step whose done counts its main loop's items draws it from its main counter before it says any line, whatever another of its counters has counted")
     void everyStepsDoneIsItsMainCountersCountBeforeEitherOfItsCountersSaysALine() throws IOException {
         MovingClock clock = new MovingClock();
         JobSampler sampler = aSampler(clock, noRuns());
@@ -234,9 +236,9 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
         for (EachStepsDoneFollowsItsMainCounterAloneTest.Counted counted : THE_TABLE) {
             drawn.put(counted.step(), doneOf(Chart.in(fileOf(counted.step()))).values());
         }
-        claim("no counter of the thirteen steps said a line, none having counted 1,000 of its 20,000",
+        claim("no counter of the twelve steps said a line, none having counted 1,000 of its 20,000",
                 () -> assertThat(linesSaid()).isEmpty());
-        claim("each of the thirteen steps' done is its main counter's count, 1 to 13 in job order, at the reading while it"
+        claim("each of the twelve steps' done is its main counter's count, 1 to 12 in job order, at the reading while it"
                         + " ran and at the one that froze it, and never the 17 its other counter counted",
                 () -> assertThat(drawn).isEqualTo(expected));
     }

@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * One look of the window's reader, immutable (ADR-467 §2): the number of the look, what it was asked (§3), the look at
+ * One look of the window's reader, immutable (ADR-468 §2): the number of the look, what it was asked (§3), the look at
  * the child and the holder lines (§4), and what the reader read of the working directory. Every part but the output's text
  * is the state as last read, carried from look to look; a part read again carries the number of the look that read it,
  * and the drawing draws it again only where that number is not the one it drew. The output's text is what this look read,
@@ -41,7 +41,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
         Output output) {
 
     /**
-     * What the toolkit's thread asks the reader to read (ADR-467 §3), taken from the window's fields as they stand.
+     * What the toolkit's thread asks the reader to read (ADR-468 §3), taken from the window's fields as they stand.
      *
      * @param act the act's number (§7)
      * @param workingDirectory the working directory as a path
@@ -56,7 +56,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
             String workingDirectoryText, String deliverableRoot, int intervalSeconds, long filesAsked) {
     }
 
-    /** The statuses of the folders as the Preflight section and the fields show them (ADR-467 §2). */
+    /** The statuses of the folders as the Preflight section and the fields show them (ADR-468 §2). */
     record Statuses(FolderStatus corpusRoot, FolderStatus workingDirectory, String corpusRootField,
             String workingDirectoryField, String deliverableRootField) {
 
@@ -114,7 +114,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     }
 
     /**
-     * What the ending panel shows, decided whole by the reader (ADR-467 §2): that no working directory is chosen, that the
+     * What the ending panel shows, decided whole by the reader (ADR-468 §2): that no working directory is chosen, that the
      * panel is cleared for the working directory {@code folder} held or run in, or the ending read for {@code folder} as
      * {@code said}, built on the reader's thread, empty where nothing was read; {@code logsThere} whether
      * {@code <folder>/logs} is a folder. {@code read} is the number of the look at which what it says last changed.
@@ -130,7 +130,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     }
 
     /**
-     * The output's text this look read (ADR-467 §2, §6): the file it was read from, whether it is the file's first
+     * The output's text this look read (ADR-468 §2, §6): the file it was read from, whether it is the file's first
      * load, the text, and how many of the file's lines it does not hold.
      */
     record Output(Optional<Path> file, boolean firstLoad, String text, long notShown) {
@@ -141,7 +141,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
         /**
          * This text followed by {@code later}, where both are of the same file and the later is no first load: the counts
          * of the lines not held are added, and where the text holds more than {@link Child#HELD_LINES} lines, those
-         * before the last ones are taken from its head and counted with those not held (ADR-467 §6). Otherwise the later
+         * before the last ones are taken from its head and counted with those not held (ADR-468 §6). Otherwise the later
          * alone: the earlier lines were of a source the panel no longer shows.
          */
         Output then(Output later) {

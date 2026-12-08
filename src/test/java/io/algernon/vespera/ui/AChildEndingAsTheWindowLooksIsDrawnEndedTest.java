@@ -25,12 +25,12 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The window draws its child, at each snapshot it draws, from one look at it: the child's line says how the child
  * ended on the snapshot the ending panel first says so (ADR-278 section 5, ADR-362 section 8, ADR-417 and ADR-432 section 8,
- * the Report tab that said so before being gone, and ADR-467 section 4, one look per snapshot). A child that ended between
+ * the Report tab that said so before being gone, and ADR-468 section 4, one look per snapshot). A child that ended between
  * the window asking whether it runs and asking how it ended was drawn running beside its own ending for a whole tick.
  *
  * <p>The test makes that ending land inside one of the window's readings: its child, {@link PrintingJars#printing()},
  * runs until it is killed, and is killed as one of the reader's looks begins, by {@link ReaderForTests} on the thread
- * that takes the look, before the look reads anything (ADR-467 section 11). The look at the child waits for nothing
+ * that takes the look, before the look reads anything (ADR-468 section 11). The look at the child waits for nothing
  * (ADR-456 section 6), so the look finds the child running or ended, as its process and its output's reading stand; a
  * look that looked at its child twice could find it running at the first and ended at the second.
  */
@@ -39,7 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Issue("896")
 @Link(name = "ADR-278", url = Adr.THE_CONTROL_PANEL_STARTS_THE_JAR_AS_ITS_CHILD_AND_STOPS_ONLY_ITS_OWN, type = "adr")
 @Link(name = "ADR-456", url = Adr.THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD, type = "adr")
-@Link(name = "ADR-467", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
 
     /** How long the test waits for the reader's look it armed to begin: the reader looks once a second. */

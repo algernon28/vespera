@@ -64,7 +64,7 @@ public final class ControlPanelWindow extends Application {
 
     /**
      * As the three-argument form, the window reading through {@code reader}, which takes each look at the working
-     * directory (ADR-467 §11): a test gives one that wraps {@link Looking}, holding a look or acting as one begins.
+     * directory (ADR-468 §11): a test gives one that wraps {@link Looking}, holding a look or acting as one begins.
      */
     static void shownOn(Stage stage, ControlPanelState state, Dialogs dialogs, Reader reader) {
         Cockpit cockpit = drawn(state, dialogs, reader);

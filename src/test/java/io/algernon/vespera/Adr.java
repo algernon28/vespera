@@ -3527,13 +3527,20 @@ public final class Adr {
             + "0465-a-test-of-a-caption-rests-the-pointer-and-does-not-only-read-its-text.md";
 
     /**
-     * ADR-467 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
+     * ADR-467 -- embedding scoring's chart {@code done}, and its {@code done} and {@code total} in the report, are the
+     * letters and digits it has embedded and embeds in all, moving with each chunk of the occurrence being embedded;
+     * its chart's file names them with {@code doneUnit}, the value axis says characters, and a step run again counts
+     * from 0 (amends ADR-446 section 1's row of embedding scoring, ADR-459 section 2 and ADR-432 sections 2 and 4).
+     */
+    public static final String EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED = FILE
+            + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
+     * ADR-468 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
      * toolkit's thread with never more than one post pending, a snapshot passed over giving its output's lines to the
      * next; a snapshot read before the operator's latest act is not drawn; the toolkit's thread only draws (amends ADR-456
      * section 2; keeps ADR-278 section 5 as one look per snapshot, ADR-362 section 8 and ADR-417 section 2).
      */
     public static final String THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS = FILE
-            + "0467-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
+            + "0468-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
 
     private Adr() {
     }

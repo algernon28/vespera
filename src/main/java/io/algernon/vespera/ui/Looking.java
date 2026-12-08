@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The window's {@link Reader} (ADR-467 §5): holds a {@link LookRules} and an output file's reading (§9), reads what the
+ * The window's {@link Reader} (ADR-468 §5): holds a {@link LookRules} and an output file's reading (§9), reads what the
  * plan of each look says, carries the rest from its last snapshot and builds the next. Every file system call the
  * window's tick once made on the toolkit's thread is made here, on the reader's: the sizes of {@code vespera.db} and its
  * write-ahead log, the holder lines, {@code profile.yaml} for the models in force, the renderings drawn, the folders'

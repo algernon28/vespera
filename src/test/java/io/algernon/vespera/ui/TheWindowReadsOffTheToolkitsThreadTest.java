@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The window reads on a thread of its own and its toolkit's thread only draws (ADR-467): while a look of the reader's
+ * The window reads on a thread of its own and its toolkit's thread only draws (ADR-468): while a look of the reader's
  * is held, the toolkit's thread answers and the window shows the last snapshot drawn; once the look goes on, the window
  * draws what it read (§1, §9). As another working directory is chosen, the panes bound to it are cleared and disabled
  * until the look that reads it is drawn (§8, §10).
@@ -37,7 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("958")
-@Link(name = "ADR-467", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class TheWindowReadsOffTheToolkitsThreadTest {
 
     private static final String USER = System.getProperty("user.name");

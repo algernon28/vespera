@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The rules of the reader's looks (ADR-467 §5), driven look by look with no toolkit: {@link LookRules#next} is given what
+ * The rules of the reader's looks (ADR-468 §5), driven look by look with no toolkit: {@link LookRules#next} is given what
  * each look is asked, the look at the child and the holder lines, and its plan says what that look reads. The report is
  * read as an invocation is first watched, then once every interval of looks, and at once as the window's own child ends
  * (ADR-362 §8); the ending is read only where what it is read for changed (ADR-417 §2, ADR-460).
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("958")
-@Link(name = "ADR-467", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class TheLookRulesTest {
 
     /** The progress interval Command options holds, in seconds: the reader reads the report every this many looks. */

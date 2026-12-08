@@ -1,7 +1,7 @@
 package io.algernon.vespera.ui;
 
 /**
- * What takes one look at the working directory for the window (ADR-467 §11): given what the window asks, it reads and
+ * What takes one look at the working directory for the window (ADR-468 §11): given what the window asks, it reads and
  * gives the snapshot. The window's own is {@link Looking}; a test gives the window one that wraps it.
  */
 @FunctionalInterface

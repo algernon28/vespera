@@ -34,7 +34,7 @@ final class ReportsPane {
         draw(folders.writtenReports());
     }
 
-    /** Draws a link for each report {@code written} says is, and a grey line for each not (ADR-467 §9). */
+    /** Draws a link for each report {@code written} says is, and a grey line for each not (ADR-468 §9). */
     void draw(Map<String, Boolean> written) {
         reportsList.getChildren().clear();
         for (String report : Reports.ALL) {

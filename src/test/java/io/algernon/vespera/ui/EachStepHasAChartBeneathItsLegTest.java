@@ -153,7 +153,8 @@ class EachStepHasAChartBeneathItsLegTest {
     private static final Map<String, String> RUN_STAGES = Map.of("census", "walk",
             "byte-level-reduction", "byte-level-reduction", "extraction", "extraction",
             "content-census", "content-census", "redundancy-signature", "content-redundancy",
-            "content-redundancy", "content-redundancy", "seed-extraction", "seed-measurement");
+            "content-redundancy", "content-redundancy", "seed-extraction", "seed-measurement",
+            "embedding-scoring", "embedding-scoring");
 
     /** Byte-level reduction's lines as its file holds them: done, then its five kinds, each with its seconds and values. */
     private static final List<Line> BYTE_LEVEL_REDUCTIONS_LINES = List.of(
@@ -242,6 +243,15 @@ class EachStepHasAChartBeneathItsLegTest {
 
     /** The redundancy signatures run with a count: done at two samples. */
     private static final List<Line> A_COUNT = List.of(new Line("done", List.of(0.0, 5.0), List.of(10.0, 20.0)));
+
+    /** Embedding scoring running, the letters and digits it has embedded at two samples (ADR-467). */
+    private static final List<Line> CHARACTERS = List.of(
+            new Line("done", List.of(0.0, 5.0), List.of(1_000.0, 49_000.0)));
+
+    /** The value axis's title on a chart whose file names its done in characters, and on one naming no unit. */
+    private static final String DONE_IN_CHARACTERS = "Done (characters)";
+
+    private static final String DONE_COUNTED = "Done (count)";
 
     @TempDir
     Path folder;
@@ -602,6 +612,44 @@ class EachStepHasAChartBeneathItsLegTest {
                 () -> assertThat(after).isEqualTo(FINISHED_EARLIER));
         claim("and its words span its plot, 8 px in from either side",
                 () -> assertThat(spansThePlot).as("whether the words span the plot").isTrue());
+    }
+
+    /**
+     * ADR-467 §4: embedding scoring's file names its done in characters, and its chart's value axis says so; written
+     * again without the unit, as a chart its run kept before the record is, and drawn again, the axis says count. The
+     * step is the same in both, so that the title is seen to follow the file and not the step.
+     */
+    @Test
+    @Issue("975")
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A chart whose file counts its done in characters titles its value axis with characters, and the same step's chart whose file names no unit titles it with a count")
+    void aChartWhoseFileCountsItsDoneInCharactersTitlesItsValueAxisSo() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path other = Files.createDirectories(folder.resolve("other"));
+        String inCharacters = aStepsFile("embedding-scoring", null, CHARACTERS)
+                .replace(",\"lines\":", ",\"doneUnit\":\"characters\",\"lines\":");
+        Files.writeString(working.resolve("chart-step-embedding-scoring.json"), inCharacters, UTF_8);
+
+        String first;
+        String second;
+        try (WindowForTests window = WindowForTests.shown(listing(working, other))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            first = window.read(root -> valueAxisTitleOf(root, "embedding-scoring"));
+            Files.writeString(working.resolve("chart-step-embedding-scoring.json"),
+                    aStepsFile("embedding-scoring", null, CHARACTERS), UTF_8);
+            chooseWorkingDirectory(window, other);
+            window.read(root -> null);
+            chooseWorkingDirectory(window, working);
+            window.read(root -> null);
+            second = window.read(root -> valueAxisTitleOf(root, "embedding-scoring"));
+        }
+
+        claim("embedding scoring's chart, its file naming its done in characters, titles its value axis Done (characters)",
+                () -> assertThat(first).isEqualTo(DONE_IN_CHARACTERS));
+        claim("drawn again from its file written without the unit, it titles its value axis Done (count)",
+                () -> assertThat(second).isEqualTo(DONE_COUNTED));
     }
 
     /**
@@ -1197,6 +1245,12 @@ class EachStepHasAChartBeneathItsLegTest {
                 chart.lookupAll(".chart-legend-item-symbol").stream().map(Node::getOpacity).toList(),
                 seriesLines.stream().map(line -> ((Shape) line).getStrokeWidth()).toList(), chart.isLegendVisible(),
                 wordsOf(root, step), plotShownOf(chart));
+    }
+
+    /** The title of the value axis of {@code step}'s chart as drawn. */
+    private static String valueAxisTitleOf(Parent root, String step) {
+        LineChart<?, ?> chart = WindowForTests.node(root, "step-chart-" + step, LineChart.class);
+        return chart.getYAxis().getLabel();
     }
 
     /** Whether {@code chart} shows its two axes, its grid lines and its zero lines; false where it shows none of them. */

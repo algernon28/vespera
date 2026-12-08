@@ -154,7 +154,7 @@ class TheProvenanceSavedWithAValueTest {
                 WindowForTests.node(root, "profile-" + EMPTIED.key() + ".set", CheckBox.class).setSelected(false);
                 WindowForTests.node(root, "profile-save", Button.class).fire();
             });
-            // the files are read again by the window's next reading, a look after the Save (ADR-467 section 10)
+            // the files are read again by the window's next reading, a look after the Save (ADR-468 section 10)
             String[] read = window.awaitingProfile(root -> new String[] {
                     tooltipOf(root, "profile-" + A_FLOOR.key() + ".title"),
                     tooltipOf(root, "profile-" + EMPTIED.key() + ".title")},

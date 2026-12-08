@@ -53,7 +53,7 @@ final class OutputPanel {
     private Path file;
     /** The reading of the output file where the panel reads it itself, at its tick (ADR-456 §2). */
     private final OutputFile source;
-    /** Whether the file shown was drawn from what the window's reader read, which no tick reads again (ADR-467 §9). */
+    /** Whether the file shown was drawn from what the window's reader read, which no tick reads again (ADR-468 §9). */
     private boolean fedByTheReader;
     /** Whether the panel shows a press's lines (ADR-437 §4). */
     private boolean showsAPress;
@@ -277,7 +277,7 @@ final class OutputPanel {
     }
 
     /**
-     * Draws what the window's reader read of the output file (ADR-467 §9): a first load as {@link #fileNamedBy} replaced
+     * Draws what the window's reader read of the output file (ADR-468 §9): a first load as {@link #fileNamedBy} replaced
      * the text, and a growth as {@link #tick} appended it, under ADR-456 §1, §3 and §4; a first load enables <i>Open the
      * output file</i>. A file drawn here is read by no {@link #tick}. Nothing is drawn while a press's lines are shown, nor
      * a growth of a file other than the one shown.

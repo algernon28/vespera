@@ -70,7 +70,7 @@ final class PreflightPane {
 
     /**
      * Draws §1's rows from {@code snapshot}, the holder lines and the folders' statuses it read, each snapshot drawn
-     * drawing them (ADR-467 §4, §9); it reads no file.
+     * drawing them (ADR-468 §4, §9); it reads no file.
      */
     void draw(Snapshot snapshot) {
         ControlPanelState.Holders holders = snapshot.holders().holders();

@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The rules of the reader's looks (ADR-467 §5): look by look, what a look reads, from what it is asked and what the look
+ * The rules of the reader's looks (ADR-468 §5): look by look, what a look reads, from what it is asked and what the look
  * at the child and the holder lines found, holding what it must remember between looks. It names no JavaFX type and
  * reads no file: the folders it compares, it compares as text, as {@code Cockpit.sameFolder} does. The report is read as
  * an invocation is first watched, as the window's own child is seen ended, and otherwise once every
@@ -36,7 +36,7 @@ final class LookRules {
     }
 
     /**
-     * What the ending panel shows, as {@code Cockpit.showTheEnding} once decided it (ADR-467 §2): its kind, the working
+     * What the ending panel shows, as {@code Cockpit.showTheEnding} once decided it (ADR-468 §2): its kind, the working
      * directory it is for, whether that is a change from what the last look decided, the window's own child's ending
      * where it is the one to show, and the instant the window saw the child end.
      */

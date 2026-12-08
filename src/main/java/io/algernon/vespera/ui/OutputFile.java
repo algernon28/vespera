@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The reading of an invocation's output file (ADR-456 §2, as ADR-467 §9 moves it): its first load, which reads the file
+ * The reading of an invocation's output file (ADR-456 §2, as ADR-468 §9 moves it): its first load, which reads the file
  * backwards from its end and keeps the last {@link Child#HELD_LINES} whole lines, counting the lines before them, and each
  * growth after it, the whole lines the file has gained, a line not yet ended waiting for the next. It has no JavaFX type
  * and gives each reading as a {@link Snapshot.Output}: the reader reads through it, and the panel, driven without a

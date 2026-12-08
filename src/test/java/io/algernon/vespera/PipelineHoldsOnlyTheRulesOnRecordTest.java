@@ -100,6 +100,9 @@ class PipelineHoldsOnlyTheRulesOnRecordTest {
             "BoilerplateFloorKnee",
             "ByteLevelReductionTasklet",
             "CensusTasklet",
+            // ADR-467 section 7: the characters embedding scoring has embedded, read by the sampler for its chart and its
+            // bar; it decides no verdict, cache key, cluster or text of the deliverable.
+            "CharactersEmbedded",
             "ClusterSizeReport",
             // ADR-303: reads the page ceiling the profile holds and hands the tree a plain value; drawing is no stage's output.
             "ClusterPageByteCeiling",
@@ -469,6 +472,9 @@ class PipelineHoldsOnlyTheRulesOnRecordTest {
                             "extraction.DoclingExtractor",
                             "extraction.DoclingResponse",
                             "extraction.ExtractionCacheKeys",
+                            // ADR-467 section 2: each occurrence's letters and digits, summed for the total and asked
+                            // as it is chunked, for embedding scoring's chart and bar alone.
+                            "extraction.ExtractionMetrics",
                             "extraction.ExtractorIdentity",
                             "extraction.HybridChunker")),
             Map.entry(

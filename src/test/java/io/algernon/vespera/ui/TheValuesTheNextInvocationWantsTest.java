@@ -80,7 +80,7 @@ class TheValuesTheNextInvocationWantsTest {
                 firstOutcome[0] = WindowForTests.node(root, "outcome", TextInputControl.class).getText();
             });
             first = savedIn(working);
-            // the files are read again by the window's next reading, a look after the Save (ADR-467 section 10)
+            // the files are read again by the window's next reading, a look after the Save (ADR-468 section 10)
             tooltip[0] = window.awaiting(root -> {
                 Tooltip tip = WindowForTests.node(root, id + ".title", Control.class).getTooltip();
                 return tip == null ? null : tip.getText();
