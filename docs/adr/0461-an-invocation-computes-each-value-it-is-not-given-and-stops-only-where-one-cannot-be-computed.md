@@ -1,5 +1,7 @@
 # ADR-461 — An invocation computes each value it is not given, and stops only where one cannot be computed
 
+> **Partly amended — see [ADR-470](0470-an-invocation-going-on-once-more-runs-a-second-job-its-report-running-between-the-two-the-sampler-holding-each-jobs-own.md).** Of *What this does not decide*, its first bullet: going on once more is a second job of the one invocation, its report running between the two jobs. The rest of this record stands.
+
 - **Date**: 2026-12-05
 - **Status**: accepted on 2026-12-05.
 - **Release**: minor

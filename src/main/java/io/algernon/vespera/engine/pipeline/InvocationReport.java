@@ -35,8 +35,7 @@ import org.slf4j.LoggerFactory;
  * cache key, cluster or text of the deliverable.
  *
  * <p>A write that fails fails nothing: it is warned of once, until a write succeeds again (ADR-265 section 4).
- * Every write is made under one lock. A write after the invocation has ended is an ended one, unless a job going on
- * once more (ADR-461 section 3.5) takes the ended invocation up again under its id: its writes are then running ones.
+ * Every write is made under one lock. A write after the invocation has ended is an ended one.
  */
 final class InvocationReport {
 
@@ -311,24 +310,14 @@ final class InvocationReport {
     }
 
     /**
-     * A job starts: an invocation the command has not begun is begun here, and one that has ended is a new one, unless
-     * {@code onceMore}: the job is the same invocation going on once more from embedding scoring (ADR-461 section 3.5),
-     * so the invocation the first job ended is running again under the same id, start and output file, and nothing is
-     * minted or begun a second time.
+     * A job starts: an invocation the command has not begun is begun here, and one that has ended is a new one. The
+     * second job of an invocation going on once more (ADR-461 section 3.5) finds it running, the first job not having
+     * ended it (ADR-470), and begins nothing.
      */
-    void jobStarts(boolean onceMore) {
+    void jobStarts() {
         synchronized (writing) {
-            if (!begun) {
+            if (!begun || "ended".equals(state)) {
                 begins(RUN);
-            } else if ("ended".equals(state)) {
-                if (onceMore) {
-                    state = "running";
-                    ended = null;
-                    outcome = null;
-                    exitCode = null;
-                } else {
-                    begins(RUN);
-                }
             }
         }
     }

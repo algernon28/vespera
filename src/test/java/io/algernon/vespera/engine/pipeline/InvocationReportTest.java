@@ -47,9 +47,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * The invocation report, driven as Spring Batch drives its listener, with executions built by hand on a fixed clock
  * (ADR-362 section 3, section 4): a write that fails, two ids of one second, a job that goes on once more from embedding
- * scoring, running again as the same invocation under its id, start and output, its outcome, exit code and end cleared
- * until it ends once more (ADR-461 section 3.5, ADR-364 section 3), and each leg's state and whether it is open in six
- * jobs.
+ * scoring, continuing the invocation its first job did not end under its id, start and output, with no outcome, exit
+ * code or end until it ends (ADR-461 section 3.5, ADR-470 sections 2 and 3, ADR-364 section 3), and each leg's state and
+ * whether it is open in six jobs.
  */
 @Epic("Pipeline")
 @Feature("The invocation report")
@@ -58,6 +58,7 @@ import tools.jackson.databind.JsonNode;
 @Link(name = "ADR-324", url = Adr.THE_TIMELINE_FOLDS_INTO_FOUR_LEGS, type = "adr")
 @Link(name = "ADR-394", url = Adr.THE_RELEVANCE_LEG_RUNS_THROUGH_THE_RELEVANCE_FLOOR, type = "adr")
 @Link(name = "ADR-461", url = Adr.AN_INVOCATION_COMPUTES_EACH_VALUE_IT_IS_NOT_GIVEN, type = "adr")
+@Link(name = "ADR-470", url = Adr.AN_INVOCATION_THAT_GOES_ON_ONCE_MORE_RUNS_A_SECOND_JOB, type = "adr")
 @Link(name = "ADR-364", url = Adr.THE_OUTPUT_PANEL_IS_COPYABLE_TEXT_AND_EVERY_LINE_GOES_THROUGH_LOGBACK, type = "adr")
 class InvocationReportTest {
 
@@ -176,6 +177,8 @@ class InvocationReportTest {
         JobExecution first = aJob();
         aStep(first, StepNames.CENSUS, BatchStatus.COMPLETED, 0, 1L);
         page.beforeJob(first);
+        // the relevance report's mark: the floor written is not the one the scoring run was minted under (ADR-470 section 2)
+        ComputedValues.goOnOnceMore(first.getExecutionContext());
         first.setStatus(BatchStatus.COMPLETED);
         page.afterJob(first);
         String firstStarted = TheReportFile.in(workingDirectory).get("invocation").get("started").asString();
@@ -189,7 +192,7 @@ class InvocationReportTest {
         aStep(onceMore, StepNames.CENSUS, BatchStatus.COMPLETED, 2, 3L);
         page.beforeJob(onceMore);
         JsonNode goingOn = TheReportFile.in(workingDirectory).get("invocation");
-        claim("once the job going on once more has started, the invocation it takes up again is running, with no outcome,"
+        claim("once the job going on once more has started, the invocation it continues is running, with no outcome,"
                         + " exit code or end, and the start the first job gave it (ADR-362 section 3, ADR-461 section 3.5)",
                 () -> {
                     assertThat(goingOn.get("state").asString())

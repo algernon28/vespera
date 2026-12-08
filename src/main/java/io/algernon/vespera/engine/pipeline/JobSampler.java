@@ -57,7 +57,7 @@ import org.springframework.batch.core.step.StepExecution;
  *
  * <p>It also builds and writes each step's chart, {@code chart-step-<step>.json} beside the report, from the same
  * readings (ADR-432 section 3 to 6, which amends ADR-382 and ADR-418: all fifteen files are written empty as the job
- * begins, none is read, each chart is started once in its invocation, at its step's first sample, a step finished in an
+ * begins, none is read, each chart is started once in the job, at its step's first sample, a step finished in an
  * earlier invocation is frozen holding no sample, and the census's is written as it walks). No stage's file is written.
  *
  * <p>ADR-438 amends that: a chart of one of {@code InvocationReport.STEPS_OF_A_STAGE}'s steps that freezes having run
@@ -229,8 +229,11 @@ final class JobSampler implements JobExecutionListener {
     /** The reading of the runs made as the job started, kept where the second overwrites {@link #heldRuns}. */
     private volatile HeldRuns startRuns;
 
-    /** Whether the failure of a reading was logged in this invocation. */
+    /** Whether the failure of a reading was logged in this job. */
     private volatile boolean warnedOfRuns;
+
+    /** Guarded by {@link #writing}: whether the last reading of this job is one of an invocation that goes on once more (ADR-470). */
+    private boolean goesOnOnceMore;
 
     /** Guarded by {@link #writing}: the instant of the first write, the start of a job that holds none. */
     private Instant firstWrite;
@@ -283,7 +286,7 @@ final class JobSampler implements JobExecutionListener {
 
     /**
      * Reads the runs on the thread that runs the job (ADR-269 section 5); whatever it throws is logged once in the
-     * invocation, as the exception class's name only, and the report says the runs could not be read.
+     * job, as the exception class's name only, and the report says the runs could not be read.
      */
     private void readTheRuns(int reading) {
         RunsRead read = null;
@@ -336,8 +339,7 @@ final class JobSampler implements JobExecutionListener {
             }
         }
         if (report != null) {
-            report.jobStarts("true".equals(
-                    jobExecution.getJobParameters().getString(VesperaCommand.Run.ONCE_MORE)));
+            report.jobStarts();
         }
         synchronized (writing) {
             ended = false;
@@ -388,7 +390,12 @@ final class JobSampler implements JobExecutionListener {
         synchronized (writing) {
             ended = true;
             this.jobExecution = jobExecution;
-            write(true);
+            goesOnOnceMore = ComputedValues.goesOnOnceMore(jobExecution);
+            try {
+                write(true);
+            } finally {
+                goesOnOnceMore = false;
+            }
         }
     }
 
@@ -597,12 +604,13 @@ final class JobSampler implements JobExecutionListener {
                 arrivedAt.put(stage, run);
             }
         });
-        String outcome = !last ? null
+        boolean lastOfInvocation = last && !goesOnOnceMore;
+        String outcome = !lastOfInvocation ? null
                 : job.getStatus() == BatchStatus.COMPLETED ? "completed"
                 : job.getStatus() == BatchStatus.STOPPED || job.getStatus() == BatchStatus.STOPPING ? "stopped"
                 : "failed";
         return new InvocationReport.Reading(
-                last, outcome, steps, gateKeys, bytes, removing, charts, runsOf(job), arrivedAt, faults);
+                lastOfInvocation, outcome, steps, gateKeys, bytes, removing, charts, runsOf(job), arrivedAt, faults);
     }
 
     /** The runs as the held reading shows them, in the order the tab of runs lists them (ADR-269 section 5). */
@@ -868,7 +876,7 @@ final class JobSampler implements JobExecutionListener {
         private String keptDoneUnit;
         private List<Point> points = new ArrayList<>();
 
-        /** The instant of the chart's first sample in this invocation, which stands at second 0. */
+        /** The instant of the chart's first sample in this job, which stands at second 0. */
         private Instant firstSampleAt;
     }
 
@@ -888,21 +896,21 @@ final class JobSampler implements JobExecutionListener {
     /** Guarded by the writing lock: whether the census's file was written empty as its step ended with no walk handed. */
     private boolean censusEmptied;
 
-    /** Guarded by {@link #writing}: each stage's chart of this invocation, started with no point (ADR-418 section 1). */
+    /** Guarded by {@link #writing}: each stage's chart of this job, started with no point (ADR-418 section 1). */
     private final Map<String, KeptChart> keptCharts = new HashMap<>();
 
-    /** Guarded by {@link #writing}: whether a file that could not be written was warned of in this invocation. */
+    /** Guarded by {@link #writing}: whether a file that could not be written was warned of in this job. */
     private boolean chartsWarned;
 
     /**
      * Takes, at one reading, the samples of the stages' charts and writes the files that changed (ADR-382 section 4 to
      * 7, as ADR-412 and ADR-418 amend them): a chart not frozen takes a sample at a reading at which a step of its
      * stage runs, at the one at which it freezes and at the last where a step of its stage ran; a frozen chart is not
-     * written again in its invocation, and a chart is frozen only once its file holding it frozen is written, a reading
+     * written again in its job, and a chart is frozen only once its file holding it frozen is written, a reading
      * whose freezing write fails leaving the chart unfrozen, to be frozen at the next, and keeping no chart under its
      * run until then (ADR-265 section 4, ADR-448); a chart is started once, its key added to as the invocation
      * reaches it; the census's chart is written as it walks, its key moving to the walk handed, and is left empty
-     * where no walk is handed (ADR-418 section 4). A file that cannot be written is warned of once in the invocation
+     * where no walk is handed (ADR-418 section 4). A file that cannot be written is warned of once in the job
      * and fails nothing (ADR-265 section 4).
      */
     private void keepTheCharts(
@@ -960,7 +968,7 @@ final class JobSampler implements JobExecutionListener {
             censusHandedOver = true;
         }
         boolean finishes = "finished".equals(states.get(step.step()));
-        if (finishes && finishedInAnEarlierInvocation(step, key)) {
+        if (finishes && finishedBeforeThisJob(step, key)) {
             // frozen holding the chart kept under its run (ADR-438 section 2), else no sample and no instant (ADR-432 section 5)
             chart.key.clear();
             chart.key.putAll(key);
@@ -1089,8 +1097,8 @@ final class JobSampler implements JobExecutionListener {
         return numbers;
     }
 
-    /** Whether the runs reading made as the invocation started lists the step finished under the run reached (ADR-432 section 5). */
-    private boolean finishedInAnEarlierInvocation(StepOfChart step, Map<String, String> key) {
+    /** Whether the runs reading made as the job started lists the step finished under the run reached (ADR-432 section 5). */
+    private boolean finishedBeforeThisJob(StepOfChart step, Map<String, String> key) {
         HeldRuns start = startRuns;
         if (step.runStage() == null || start == null || start.read() == null) {
             return false;
@@ -1131,7 +1139,7 @@ final class JobSampler implements JobExecutionListener {
         writeTheChart(stage, chart);
     }
 
-    /** The chart's own second for a sample taken at the instant given, the first of the invocation being second 0. */
+    /** The chart's own second for a sample taken at the instant given, the first of the job being second 0. */
     private long secondOf(KeptChart chart, Instant at) {
         if (chart.firstSampleAt == null) {
             chart.firstSampleAt = at;
