@@ -1,13 +1,8 @@
 package io.algernon.vespera.ui;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -17,7 +12,6 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.regex.Pattern;
 import javafx.scene.control.Button;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
@@ -40,12 +34,6 @@ import javafx.scene.layout.Region;
  */
 final class OutputPanel {
 
-    /**
-     * The form of an invocation id, ADR-362 section 3's, read as the jar's {@code InvocationOutput} reads it; written
-     * here because the control panel links no class of the jar but {@code DockerEngine} (ADR-390 §4; ADR-285). An id of any other form names no file.
-     */
-    private static final Pattern ID = Pattern.compile("\\d{8}T\\d{6}Z(?:-[1-9]\\d*)?");
-
     /** The bound: the child's held lines' own (ADR-456 §1). */
     private static final int BOUND = Child.HELD_LINES;
 
@@ -55,8 +43,6 @@ final class OutputPanel {
     /** What a press's head line says after its count: a press is logged on the console alone (ADR-456 §1). */
     private static final String HEAD_OF_A_PRESS = " lines are not shown here\n";
 
-    private static final int BLOCK = 64 * 1024;
-
     private final TextArea area;
     private final Button openTheFile;
     private final Consumer<URI> handToTheSystem;
@@ -65,8 +51,10 @@ final class OutputPanel {
     private long shown;
     private boolean childsLines;
     private Path file;
-    private long read;
-    private final ByteArrayOutputStream partial = new ByteArrayOutputStream();
+    /** The reading of the output file where the panel reads it itself, at its tick (ADR-456 §2). */
+    private final OutputFile source;
+    /** Whether the file shown was drawn from what the window's reader read, which no tick reads again (ADR-469 §9). */
+    private boolean fedByTheReader;
     /** Whether the panel shows a press's lines (ADR-437 §4). */
     private boolean showsAPress;
     /** Which press the lines told belong to; a line told by an earlier press is dropped. */
@@ -106,6 +94,7 @@ final class OutputPanel {
     OutputPanel(TextArea area, Button openTheFile, Consumer<URI> handToTheSystem, Consumer<String> say,
             Opening opening) {
         this.opening = opening;
+        this.source = new OutputFile(opening);
         this.area = area;
         this.openTheFile = openTheFile;
         this.handToTheSystem = handToTheSystem;
@@ -212,8 +201,8 @@ final class OutputPanel {
         shown = 0;
         childsLines = child;
         file = null;
-        read = 0;
-        partial.reset();
+        fedByTheReader = false;
+        source.reset();
         notShown = 0;
         headLength = 0;
         bodyLines = 0;
@@ -235,7 +224,9 @@ final class OutputPanel {
             return;
         }
         if (file != null) {
-            change(gained(), 0);
+            if (!fedByTheReader) {
+                change(source.grown().text(), 0);
+            }
             return;
         }
         if (!childsLines) {
@@ -268,25 +259,46 @@ final class OutputPanel {
      * backwards from its end and is never held whole (ADR-456 §2).
      */
     void fileNamedBy(Path workingDirectory, String id, Runnable letGo) {
-        if (showsAPress || file != null || id == null || !ID.matcher(id).matches()) {
+        if (showsAPress || file != null) {
             return;
         }
-        Path named = workingDirectory.resolve("logs").resolve("output-" + id + ".log");
-        if (!Files.isRegularFile(named)) {
+        Optional<Path> named = OutputFile.named(workingDirectory, id);
+        if (named.isEmpty()) {
             return;
         }
-        read = 0;
-        partial.reset();
-        Optional<String> loaded = firstLoad(named);
-        if (loaded.isEmpty()) {
+        Snapshot.Output loaded = source.load(named.get());
+        if (loaded.file().isEmpty()) {
             // refused or unreadable: no file is shown and the next reading that names it tries again (ADR-456 §2)
-            read = 0;
-            partial.reset();
             return;
         }
-        file = named;
-        String last = loaded.get();
-        notShown = notShownByTheFirstLoad;
+        fedByTheReader = false;
+        shows(loaded);
+        letGo.run();
+    }
+
+    /**
+     * Draws what the window's reader read of the output file (ADR-469 §9): a first load as {@link #fileNamedBy} replaced
+     * the text, and a growth as {@link #tick} appended it, under ADR-456 §1, §3 and §4; a first load enables <i>Open the
+     * output file</i>. A file drawn here is read by no {@link #tick}. Nothing is drawn while a press's lines are shown, nor
+     * a growth of a file other than the one shown.
+     */
+    void draw(Snapshot.Output output) {
+        if (showsAPress || output.file().isEmpty()) {
+            return;
+        }
+        if (output.firstLoad()) {
+            fedByTheReader = true;
+            shows(output);
+        } else if (file != null && fedByTheReader && file.equals(output.file().get())) {
+            change(output.text(), output.notShown());
+        }
+    }
+
+    /** The first load {@code loaded} replaces the panel's text, its head line saying how many lines are not shown. */
+    private void shows(Snapshot.Output loaded) {
+        file = loaded.file().get();
+        String last = loaded.text();
+        notShown = loaded.notShown();
         bodyLines = lineEnds(last);
         String head = notShown > 0 ? head(notShown) : "";
         headLength = head.length();
@@ -296,107 +308,6 @@ final class OutputPanel {
         if (openTheFile != null) {
             openTheFile.setDisable(false);
         }
-        letGo.run();
-    }
-
-    /** How many lines lay before the last ones the first load read. */
-    private long notShownByTheFirstLoad;
-
-    /**
-     * The file's last {@link #BOUND} whole lines, read backwards from its end a block at a time until
-     * {@code BOUND + 1} line ends are found or its start is reached; the lines before them are counted a block at a
-     * time and let go. A last line not yet ended waits in {@link #partial}, and the next read begins at the end read.
-     */
-    private Optional<String> firstLoad(Path named) {
-        notShownByTheFirstLoad = 0;
-        try (FileChannel channel = opening.open(named)) {
-            long size = channel.size();
-            byte[] block = new byte[BLOCK];
-            long position = size;
-            long endOfWhole = -1;
-            long keepFrom = 0;
-            int ends = 0;
-            boolean found = false;
-            while (position > 0 && !found) {
-                int length = (int) Math.min(block.length, position);
-                position -= length;
-                fill(channel, position, block, length);
-                for (int i = length - 1; i >= 0; i--) {
-                    if (block[i] == '\n') {
-                        if (endOfWhole < 0) {
-                            endOfWhole = position + i + 1;
-                        }
-                        if (++ends == BOUND + 1) {
-                            keepFrom = position + i + 1;
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            read = size;
-            if (endOfWhole < 0) {
-                byte[] all = new byte[(int) size];
-                fill(channel, 0, all, all.length);
-                partial.write(all);
-                return Optional.of("");
-            }
-            byte[] tail = new byte[(int) (size - endOfWhole)];
-            fill(channel, endOfWhole, tail, tail.length);
-            partial.write(tail);
-            byte[] kept = new byte[(int) (endOfWhole - keepFrom)];
-            fill(channel, keepFrom, kept, kept.length);
-            long before = 0;
-            for (long at = 0; at < keepFrom; ) {
-                int length = (int) Math.min(block.length, keepFrom - at);
-                fill(channel, at, block, length);
-                for (int i = 0; i < length; i++) {
-                    if (block[i] == '\n') {
-                        before++;
-                    }
-                }
-                at += length;
-            }
-            notShownByTheFirstLoad = before;
-            return Optional.of(new String(kept, StandardCharsets.UTF_8).replace("\r\n", "\n"));
-        } catch (IOException | RuntimeException unreadable) {
-            partial.reset();
-            read = 0;
-            return Optional.empty();
-        }
-    }
-
-    private static void fill(FileChannel channel, long from, byte[] into, int length) throws IOException {
-        ByteBuffer buffer = ByteBuffer.wrap(into, 0, length);
-        long at = from;
-        while (buffer.hasRemaining()) {
-            int got = channel.read(buffer, at);
-            if (got < 0) {
-                throw new IOException("the file is shorter than it was");
-            }
-            at += got;
-        }
-    }
-
-    /** The whole lines the file has gained since the last read, decoded as UTF-8; a line not yet ended waits. */
-    private String gained() {
-        try (InputStream in = Channels.newInputStream(opening.open(file))) {
-            in.skipNBytes(read);
-            byte[] more = in.readAllBytes();
-            read += more.length;
-            partial.write(more);
-        } catch (IOException | RuntimeException unreadable) {
-            return "";
-        }
-        byte[] all = partial.toByteArray();
-        int end = all.length;
-        while (end > 0 && all[end - 1] != '\n') {
-            end--;
-        }
-        String whole = new String(all, 0, end, StandardCharsets.UTF_8).replace("\r\n", "\n");
-        partial.reset();
-        partial.write(all, end, all.length - end);
-        return whole;
     }
 
     /** <i>Open the output file</i> pressed (ADR-456 §5): the file shown is handed to the system, read and copied nowhere. */

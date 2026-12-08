@@ -154,10 +154,13 @@ class TheProvenanceSavedWithAValueTest {
                 WindowForTests.node(root, "profile-" + EMPTIED.key() + ".set", CheckBox.class).setSelected(false);
                 WindowForTests.node(root, "profile-save", Button.class).fire();
             });
-            window.actOnProfile(root -> {
-                tooltips[0] = tooltipOf(root, "profile-" + A_FLOOR.key() + ".title");
-                tooltips[1] = tooltipOf(root, "profile-" + EMPTIED.key() + ".title");
-            });
+            // the files are read again by the window's next reading, a look after the Save (ADR-469 section 10)
+            String[] read = window.awaitingProfile(root -> new String[] {
+                    tooltipOf(root, "profile-" + A_FLOOR.key() + ".title"),
+                    tooltipOf(root, "profile-" + EMPTIED.key() + ".title")},
+                    each -> java.util.Arrays.stream(each).allMatch(tip -> tip != null && tip.endsWith(FILLED_IN)));
+            tooltips[0] = read[0];
+            tooltips[1] = read[1];
         }
         Map<ProfileKey, Stated> saved = ProfileEdit.read(
                 Files.readString(working.resolve(ProfileEdit.FILE_NAME), StandardCharsets.UTF_8));

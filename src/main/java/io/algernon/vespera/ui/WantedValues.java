@@ -84,7 +84,7 @@ final class WantedValues {
     }
 
     /** Draws a row for each value {@code next} wants, or nothing where it wants none. */
-    void draw(Optional<NextInvocation> next) {
+    void draw(Optional<NextInvocation> next, Map<ProfileKey, ProfileEdit.Stated> stated) {
         wanted.getChildren().clear();
         wantedRows.clear();
         titles.clear();
@@ -93,16 +93,7 @@ final class WantedValues {
             rowsDrawn.run();
             return;
         }
-        Map<ProfileKey, ProfileEdit.Stated> stated = Map.of();
-        try {
-            Optional<String> text = folders.readFile(ProfileEdit.FILE_NAME);
-            if (text.isPresent() && ProfileRepair.analyse(text.get()).isEmpty()) {
-                stated = ProfileEdit.read(text.get());
-            }
-        } catch (IOException | IllegalArgumentException unreadable) {
-            // the Profile window says so
-        }
-        Optional<EffectiveValues> effective = state.effectiveValues(folders.workingDirectory());
+        Optional<EffectiveValues> effective = folders.effectiveValues(state);
         Map<String, Boolean> written = folders.writtenReports();
         wanted.getChildren().add(SelectableText.line("The next invocation wants these values:"));
         for (String want : next.get().wants()) {

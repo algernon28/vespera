@@ -133,6 +133,20 @@ final class WindowForTests implements AutoCloseable {
     }
 
     /**
+     * The window of {@code state}, shown as {@link #shown(ControlPanelState)} shows it, reading through {@code reader}
+     * where the window reads through its own (ADR-469 §11).
+     */
+    static WindowForTests shown(ControlPanelState state, Reader reader) throws Exception {
+        AnsweringDialogs dialogs = new AnsweringDialogs();
+        Stage stage = HeadlessToolkit.onTheToolkit(() -> {
+            Stage made = new Stage();
+            ControlPanelWindow.shownOn(made, state, dialogs, reader);
+            return made;
+        });
+        return new WindowForTests(state, dialogs, stage);
+    }
+
+    /**
      * The window over a corpus root {@code corpus} and a working directory {@code working} under {@code folder}, its
      * progress interval set to one second in Command options, as the operator can, the shortest it takes, and
      * {@link SleepingJar}'s child started as Run starts it: so that a {@code report.json} the test writes with
@@ -419,6 +433,20 @@ final class WindowForTests implements AutoCloseable {
     /** What {@code reading} reads of the Profile window's root, laid out, on the toolkit's thread. */
     <T> T readProfile(Function<Parent, T> reading) throws Exception {
         return readOn(profileWindow(), reading);
+    }
+
+    /**
+     * What {@code reading} reads of the Profile window's root once {@code until} holds of it, read again every tenth of a
+     * second; what it read last where {@link #BOUND} passes first.
+     */
+    <T> T awaitingProfile(Function<Parent, T> reading, Predicate<T> until) throws Exception {
+        Instant end = Instant.now().plus(BOUND);
+        T seen = readProfile(reading);
+        while (!until.test(seen) && Instant.now().isBefore(end)) {
+            Thread.sleep(LOOK.toMillis());
+            seen = readProfile(reading);
+        }
+        return seen;
     }
 
     /** What {@code reading} reads of {@code window}'s root, laid out, on the toolkit's thread. */

@@ -249,6 +249,9 @@ class TheProfileRowIsOneLineTest {
                 WindowForTests.node(root, prefix, Spinner.class).getEditor().setText("0.5");
                 WindowForTests.node(root, "profile-save", Button.class).fire();
             });
+            // the form is drawn again by the window's next reading, a look after the Save (ADR-469 section 10)
+            window.awaitingProfile(root -> textOfTooltip(root, prefix + ".title"),
+                    tip -> tip != null && tip.endsWith(ProfileEdit.FILLED_IN_PROVENANCE));
             window.actOnProfile(root -> {
                 openAfter.put("a Save that writes", isOpen(root, prefix));
                 neverOpenedAfter.put("a Save that writes", isOpen(root, "profile-" + NEVER_OPENED.key()));
@@ -261,6 +264,9 @@ class TheProfileRowIsOneLineTest {
             // the working directory is a launch value, set in the control panel's window, which loads the form again
             window.act(root -> WindowForTests.node(root, "vespera.working-dir", TextField.class)
                     .setText(otherWorking.toString()));
+            // the form is drawn for the other working directory once its reading is drawn (ADR-469 sections 8 and 10)
+            window.awaitingProfile(root -> HeadlessToolkit.nodeWithId(root, prefix + ".more")
+                    .filter(row -> !row.isDisabled()).isPresent(), Boolean::booleanValue);
             window.actOnProfile(root -> {
                 openAfter.put("another working directory", isOpen(root, prefix));
                 neverOpenedAfter.put("another working directory", isOpen(root, "profile-" + NEVER_OPENED.key()));

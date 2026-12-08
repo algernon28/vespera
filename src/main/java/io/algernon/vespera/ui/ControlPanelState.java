@@ -448,31 +448,45 @@ final class ControlPanelState {
         }
     }
 
+    /**
+     * What one look at the holder lines found (ADR-469 §4): the holders {@link #holders} gives and the invocation of
+     * another process {@link #watchedHolder} gives, both from one reading of each lock file.
+     */
+    record HolderLook(Holders holders, Optional<Watched> foreign) {
+    }
+
     /** Who holds the working directory and the corpus root named here, which the caller reads from what it is about to use. */
     Holders holders(Optional<Path> workingDirectory, Optional<Path> corpusRoot) {
-        Optional<String> working = workingDirectory
-                .flatMap(folder -> heldByAnother(folder.resolve(WorkingDirectoryWrite.LOCK_FILE_NAME)));
+        return lookAtTheHolders(workingDirectory, corpusRoot).holders();
+    }
+
+    /**
+     * Reads the working directory's holder line and the corpus root's, each once, and gives what {@link #holders} and
+     * {@link #watchedHolder} give from those readings (ADR-469 §4).
+     */
+    HolderLook lookAtTheHolders(Optional<Path> workingDirectory, Optional<Path> corpusRoot) {
+        Optional<String> working = Optional.empty();
+        Optional<Watched> foreign = Optional.empty();
+        if (workingDirectory.isPresent()) {
+            try {
+                HolderReading reading = HolderReading.read(workingDirectory.get().resolve(WorkingDirectoryWrite.LOCK_FILE_NAME));
+                long own = ProcessHandle.current().pid();
+                boolean ownLine = reading.line().map(line -> line.pid() == own).orElse(false);
+                working = reading.held() && !ownLine ? reading.text() : Optional.empty();
+                foreign = reading.line().filter(line -> reading.held() && line.pid() != own)
+                        .map(line -> new Watched(line.pid(), line.started().minusSeconds(1)));
+            } catch (IOException | RuntimeException unreadable) {
+                working = Optional.empty();
+                foreign = Optional.empty();
+            }
+        }
         Optional<String> root = corpusRoot
                 .flatMap(corpus -> held(CorpusRootLockFile.in(corpusRootLockFolder, corpus)));
-        return new Holders(working, root);
+        return new HolderLook(new Holders(working, root), foreign);
     }
 
     private static Optional<Path> folderOf(String named) {
         return named == null || named.isBlank() ? Optional.empty() : pathOf(named.stripTrailing());
-    }
-
-    /**
-     * The working directory's holder line as {@link #held} reads it, but for one naming the control panel's own
-     * process, held by nobody: the control panel holds the lock only inside a write of its own (ADR-306 §1).
-     */
-    private static Optional<String> heldByAnother(Path lockFile) {
-        try {
-            HolderReading reading = HolderReading.read(lockFile);
-            boolean own = reading.line().map(line -> line.pid() == ProcessHandle.current().pid()).orElse(false);
-            return reading.held() && !own ? reading.text() : Optional.empty();
-        } catch (IOException | RuntimeException unreadable) {
-            return Optional.empty();
-        }
     }
 
     private static Optional<String> held(Path lockFile) {
@@ -517,16 +531,24 @@ final class ControlPanelState {
      * line's {@code started} less a second, the line giving it to the second only.
      */
     Optional<Watched> watchedHolder(Optional<Path> workingDirectory) {
-        try {
-            if (workingDirectory.isEmpty()) {
-                return Optional.empty();
-            }
-            HolderReading reading = HolderReading.read(workingDirectory.get().resolve(WorkingDirectoryWrite.LOCK_FILE_NAME));
-            return reading.line().filter(line -> reading.held() && line.pid() != ProcessHandle.current().pid())
-                    .map(line -> new Watched(line.pid(), line.started().minusSeconds(1)));
-        } catch (IOException | RuntimeException unreadable) {
-            return Optional.empty();
+        return lookAtTheHolders(workingDirectory, Optional.empty()).foreign();
+    }
+
+    /**
+     * One look at the child (ADR-469 §4, ADR-278 §5): how it ended, whether one was started, the child watched, its
+     * command and its held lines, taken at once inside the monitor.
+     */
+    record Look(Optional<Ending> ending, boolean started, Optional<Watched> child, String command, Child.Held held) {
+
+        /** Whether the child runs: one was started and no ending is found. */
+        boolean runs() {
+            return ending.isEmpty() && started;
         }
+    }
+
+    /** The look at the child that every rule of a drawing is taken from (ADR-469 §4). */
+    synchronized Look look() {
+        return new Look(ending(), child != null, watchedChild(), childCommand, held());
     }
 
     synchronized boolean childWasStarted() {

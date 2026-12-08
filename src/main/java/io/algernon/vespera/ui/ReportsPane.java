@@ -25,16 +25,15 @@ final class ReportsPane {
     Node pane() {
         reportsList.setId("reports-list");
         reportsList.getStyleClass().add("section");
-        draw();
+        draw(Map.of());
         return reportsList;
     }
 
-    /** Draws a link for each report written and a grey line for each not. */
-    void draw() {
+    /** Draws a link for each report {@code written} says is, and a grey line for each not (ADR-469 §9). */
+    void draw(Map<String, Boolean> written) {
         reportsList.getChildren().clear();
-        Map<String, Boolean> written = folders.writtenReports();
         for (String report : Reports.ALL) {
-            if (written.get(report)) {
+            if (written.getOrDefault(report, false)) {
                 Hyperlink link = new Hyperlink(report);
                 link.setOnAction(event -> open.accept(report));
                 reportsList.getChildren().add(link);

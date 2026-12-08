@@ -23,26 +23,27 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The window draws its child, on each tick of its clock, from one look at it: the child's line says how the child
- * ended on the tick the ending panel first says so (ADR-278 section 5, ADR-362 section 8, ADR-417 and ADR-432 section 8,
- * the Report tab that said so before being gone). A child that ended between
+ * The window draws its child, at each snapshot it draws, from one look at it: the child's line says how the child
+ * ended on the snapshot the ending panel first says so (ADR-278 section 5, ADR-362 section 8, ADR-417 and ADR-432 section 8,
+ * the Report tab that said so before being gone, and ADR-469 section 4, one look per snapshot). A child that ended between
  * the window asking whether it runs and asking how it ended was drawn running beside its own ending for a whole tick.
  *
- * <p>The test makes that ending land where it did by chance on a slow machine: its child, {@link PrintingJars#printing()},
- * runs until it is killed, and is killed while the toolkit's thread is seen inside the clock's tick,
- * {@code Cockpit.refresh}, which reads files besides looking at the child, so that the kill lands inside a tick. Since
- * the look at how the child ended waits for nothing (ADR-456 section 6), the thread is no longer caught inside the look
- * itself; a tick that looked at its child twice could still find it running at the first look and ended at the second.
+ * <p>The test makes that ending land inside one of the window's readings: its child, {@link PrintingJars#printing()},
+ * runs until it is killed, and is killed as one of the reader's looks begins, by {@link ReaderForTests} on the thread
+ * that takes the look, before the look reads anything (ADR-469 section 11). The look at the child waits for nothing
+ * (ADR-456 section 6), so the look finds the child running or ended, as its process and its output's reading stand; a
+ * look that looked at its child twice could find it running at the first and ended at the second.
  */
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("896")
 @Link(name = "ADR-278", url = Adr.THE_CONTROL_PANEL_STARTS_THE_JAR_AS_ITS_CHILD_AND_STOPS_ONLY_ITS_OWN, type = "adr")
 @Link(name = "ADR-456", url = Adr.THE_OUTPUT_PANEL_HOLDS_ITS_LAST_LINES_AND_THE_WINDOW_NEVER_WAITS_ON_ITS_CHILD, type = "adr")
+@Link(name = "ADR-469", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
 
-    /** How long the test watches the toolkit's thread for the clock's tick: a tick is a second. */
-    private static final Duration WATCHING = Duration.ofSeconds(20);
+    /** How long the test waits for the reader's look it armed to begin: the reader looks once a second. */
+    private static final Duration A_LOOK_BEGINS_WITHIN = Duration.ofSeconds(20);
 
     /** The word the window says a child ended with when it was killed by no Stop of the window's. */
     private static final String FAILED_OR_REFUSED = "Failed or refused";
@@ -61,13 +62,13 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
         ControlPanelState state = WindowForTests.aState(folder, PrintingJars.printing());
         state.hold(new LaunchValues(Files.createDirectories(folder.resolve("corpus")).toString(),
                 Files.createDirectories(folder.resolve("working")).toString(), "", "", "", "", "", ""));
+        ReaderForTests reader = new ReaderForTests(state);
 
-        boolean caught;
+        boolean killedInsideALook;
         Said said;
-        try (WindowForTests window = WindowForTests.shown(state)) {
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
             window.readEverySecond();
             assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started").isEmpty();
-            // taken before the watch: the window's look holds the state's lock, so asking it then would wait the look out
             ProcessHandle child = ProcessHandle.of(state.watchedChild().orElseThrow().pid()).orElseThrow();
             Thread toolkit = HeadlessToolkit.onTheToolkit(Thread::currentThread);
             // killed before it prints, the child would have no last line to be said with, whatever the window does
@@ -75,8 +76,8 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
                     .as("the child prints \"%s\" within the tests' bound, before it is killed",
                             APrintingChildForTests.ITS_LAST_LINE)
                     .isTrue();
-            caught = caughtInsideTheClocksTick(toolkit);
-            child.destroyForcibly();
+            reader.atTheNextLook(child::destroyForcibly);
+            killedInsideALook = reader.begunWithin(A_LOOK_BEGINS_WITHIN) && reader.tookIt() != toolkit;
             said = window.awaiting(root -> new Said(endingKindOf(root), textOf(root, "child"), listChangeable(root)),
                     each -> FAILED_OR_REFUSED.equals(each.status()));
         }
@@ -84,9 +85,9 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
         String endedAs = state.childCommand() + ": " + FAILED_OR_REFUSED + ", exit " + ending.exitCode() + " ("
                 + APrintingChildForTests.ITS_LAST_LINE + ")";
 
-        claim("the window's clock is seen inside its tick while the child still runs, within "
-                        + WATCHING.toSeconds() + " seconds, twenty of its ticks, so that the child is killed inside that tick",
-                () -> assertThat(caught).isTrue());
+        claim("the child is killed as one of the window's readings begins, within " + A_LOOK_BEGINS_WITHIN.toSeconds()
+                        + " seconds, on a thread that is not the window's drawing thread",
+                () -> assertThat(killedInsideALook).isTrue());
         claim("on the tick the ending panel first says the child failed or was refused, the child's line says the child"
                         + " failed, with its exit code and its last line of output, and not that it is running; and the"
                         + " working-directory list, with its New and Browse buttons, can be changed again, as Run can be"
@@ -98,30 +99,6 @@ class AChildEndingAsTheWindowLooksIsDrawnEndedTest {
     private static String endingKindOf(Parent root) {
         return HeadlessToolkit.nodeWithId(root, "ending-kind").filter(javafx.scene.Node::isVisible)
                 .map(node -> ((TextInputControl) node).getText()).orElse("");
-    }
-
-    /**
-     * Whether the toolkit's thread is seen, within {@link #WATCHING}, inside the clock's tick, {@code Cockpit.refresh}.
-     * Looked at without pause, the tick lasting as long as its reads of the working directory's files.
-     */
-    private static boolean caughtInsideTheClocksTick(Thread toolkit) {
-        long end = System.nanoTime() + WATCHING.toNanos();
-        while (System.nanoTime() < end) {
-            if (insideTheClocksTick(toolkit.getStackTrace())) {
-                return true;
-            }
-            Thread.onSpinWait();
-        }
-        return false;
-    }
-
-    private static boolean insideTheClocksTick(StackTraceElement[] frames) {
-        for (StackTraceElement frame : frames) {
-            if (frame.getClassName().equals(Cockpit.class.getName()) && frame.getMethodName().equals("refresh")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Whether the working-directory list and its New and Browse buttons are all enabled. */

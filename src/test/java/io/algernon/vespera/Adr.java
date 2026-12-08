@@ -3527,6 +3527,14 @@ public final class Adr {
             + "0465-a-test-of-a-caption-rests-the-pointer-and-does-not-only-read-its-text.md";
 
     /**
+     * ADR-466 -- while PendingConversions.take waits on an unanswered call, the step thread reads and dispatches,
+     * topping the workers up to the width and no further, up to 512 occurrences dispatched and not taken, and not while
+     * an answer that lost its connection waits to be taken (amends ADR-176 sections 2 and 3, ADR-184 section 7).
+     */
+    public static final String STAGE_2_KEEPS_ITS_WORKERS_FED_WHILE_IT_WAITS_ON_A_SLOW_CONVERSION = FILE
+            + "0466-stage-2-keeps-its-workers-fed-while-it-waits-on-a-slow-conversion.md";
+
+    /**
      * ADR-467 -- embedding scoring's chart {@code done}, and its {@code done} and {@code total} in the report, are the
      * letters and digits it has embedded and embeds in all, moving with each chunk of the occurrence being embedded;
      * its chart's file names them with {@code doneUnit}, the value axis says characters, and a step run again counts
@@ -3545,6 +3553,15 @@ public final class Adr {
      */
     public static final String AN_AMENDMENT_PREDICTING_RUNTIME_BEHAVIOUR_IS_UNMEASURED = FILE
             + "0468-an-amendment-predicting-runtime-behaviour-is-unmeasured-until-a-test-measures-it.md";
+
+    /**
+     * ADR-469 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
+     * toolkit's thread with never more than one post pending, a snapshot passed over giving its output's lines to the
+     * next; a snapshot read before the operator's latest act is not drawn; the toolkit's thread only draws (amends ADR-456
+     * section 2; keeps ADR-278 section 5 as one look per snapshot, ADR-362 section 8 and ADR-417 section 2).
+     */
+    public static final String THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS = FILE
+            + "0469-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
 
     private Adr() {
     }
