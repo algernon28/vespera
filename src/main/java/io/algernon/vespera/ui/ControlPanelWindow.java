@@ -8,10 +8,10 @@ import javafx.stage.Stage;
 
 /**
  * The control panel's window (ADR-342 §2, ADR-344 §1): the one class of the control panel that extends
- * {@link Application}, launched by {@link ControlPanel#open()}, opening at 1500 by 960. Its root is drawn by
- * {@link #drawn(ControlPanelState)} from the state it is given, which owns every rule; the window reads no environment and
- * no file of configuration of its own. The one stylesheet, a resource of this package, owns every colour, size and space
- * (ADR-342 §3).
+ * {@link Application}, launched by {@link ControlPanel#open()}, opening at 1500 by 960. Its root is the root of the
+ * {@link Cockpit} that {@link #drawn(ControlPanelState)} returns, drawn from the state it is given, which owns every
+ * rule; the window reads no environment and no file of configuration of its own. The one stylesheet, a resource of
+ * this package, owns every colour, size and space (ADR-342 §3).
  */
 public final class ControlPanelWindow extends Application {
 
@@ -32,7 +32,9 @@ public final class ControlPanelWindow extends Application {
 
     /**
      * The window's cockpit drawn from {@code state}, its folder dialogs and its reports opened by nothing, on no stage: for
-     * a test that looks at the layout. It holds a reader thread and a check clock, so the test closes it.
+     * a test that looks at the layout. It holds a reader thread, started as the cockpit is made; the check clock is not
+     * started, as that is {@code checkAsItOpens}, which only {@code shownOn} calls. The test closes it, on the toolkit's
+     * thread.
      */
     static Cockpit drawn(ControlPanelState state) {
         return drawn(state, Dialogs.NONE, new Looking(state));

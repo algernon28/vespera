@@ -2317,7 +2317,11 @@ final class Cockpit implements AutoCloseable {
         return profileWindow.mayClose(dialogs);
     }
 
-    /** Shuts down what the cockpit holds: the reader thread, the check clock and the three secondary windows. */
+    /**
+     * Shuts down what the cockpit holds: the reader thread, the check clock and the three secondary windows. Runs on the
+     * toolkit's thread alone, as it hides three stages ({@code Stage.hide()} is the toolkit's thread only), though
+     * {@link AutoCloseable} would let any thread call it; the window's {@code setOnHidden} hook is its caller.
+     */
     @Override
     public void close() {
         reading.stop();

@@ -3584,6 +3584,14 @@ public final class Adr {
     public static final String A_ROW_ADDED_AND_A_FOLDER_OPENED_ARE_READ_BY_THE_READER = FILE
             + "0471-a-row-added-and-a-folder-opened-are-read-by-the-reader-the-parents-title-and-the-theme-stay-on-the-toolkits-thread.md";
 
+    /**
+     * ADR-472 -- Cockpit.closed() is close(), Cockpit implementing AutoCloseable, and ControlPanelWindow.drawn(state)
+     * returns the Cockpit drawn on no stage, the window's root being its root(), what draws one closing it (amends
+     * ADR-342 section 2, ADR-344 section 1, ADR-414 section 7 and ADR-469 section 13, each with a note at its head).
+     */
+    public static final String THE_COCKPIT_IS_CLOSED_WITH_CLOSE_AND_THE_WINDOW_IS_DRAWN_AS_A_COCKPIT = FILE
+            + "0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md";
+
     private Adr() {
     }
 }

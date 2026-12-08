@@ -11,6 +11,9 @@ import java.util.function.BooleanSupplier;
  */
 final class CheckClock {
 
+    /** The thread's name. */
+    static final String THREAD = "the control panel checks Docker";
+
     /** How often the check is done again while the window is open. */
     static final Duration EVERY = Duration.ofSeconds(5);
 
@@ -40,7 +43,7 @@ final class CheckClock {
             }
             started = true;
         }
-        Thread.ofPlatform().daemon().name("the control panel checks Docker").start(this::loop);
+        Thread.ofPlatform().daemon().name(THREAD).start(this::loop);
     }
 
     /** Asks for a check at once, and the next regular one {@link #EVERY} after it. */

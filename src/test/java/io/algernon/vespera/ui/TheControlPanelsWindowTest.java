@@ -30,6 +30,7 @@ import javafx.scene.control.TitledPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Issue("700")
 @Link(name = "ADR-344", url = Adr.THE_CONTROL_PANELS_WINDOW_IS_ONE_COCKPIT, type = "adr")
 @Link(name = "ADR-342", url = Adr.THE_CONTROL_PANEL_IS_A_JAVAFX_WINDOW_INSIDE_THE_JAR, type = "adr")
+@ExtendWith(NoCockpitDrawnForATestOutlivesItsClass.class)
 class TheControlPanelsWindowTest {
 
     /** The window's size as it opens, so that the parts are laid out as the operator sees them. */
@@ -408,17 +410,18 @@ class TheControlPanelsWindowTest {
                 temporary.resolve("corpus-root-locks"),
                 "tester");
         return HeadlessToolkit.onTheToolkit(() -> {
-            Cockpit cockpit = ControlPanelWindow.drawn(state);
-            Parent root = cockpit.root();
-            Stage stage = new Stage();
-            stage.setScene(new Scene(root, WIDTH, HEIGHT));
-            stage.show();
-            root.applyCss();
-            root.layout();
-            try (cockpit) {
-                return reading.apply(root);
-            } finally {
-                stage.close();
+            try (Cockpit cockpit = ControlPanelWindow.drawn(state)) {
+                Parent root = cockpit.root();
+                Stage stage = new Stage();
+                try {
+                    stage.setScene(new Scene(root, WIDTH, HEIGHT));
+                    stage.show();
+                    root.applyCss();
+                    root.layout();
+                    return reading.apply(root);
+                } finally {
+                    stage.close();
+                }
             }
         });
     }

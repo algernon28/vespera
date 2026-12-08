@@ -11,6 +11,8 @@ import io.qameta.allure.Link;
 import io.qameta.allure.Story;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,7 +20,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A cockpit drawn on no stage, for a test that looks at the layout, holds the reading thread from the moment it is built
- * (ADR-469 §1) and nothing else hides it; closing it, which a try-with-resources does, stops that thread.
+ * (ADR-469 §1) and nothing else hides it; closing it, which a try-with-resources does, stops that thread. It starts no
+ * check of Docker: that is begun only as the window is shown ({@code Cockpit.checkAsItOpens}), which a test of the
+ * layout does not do.
  */
 @Epic("Operation")
 @Feature("The control panel")
@@ -54,6 +58,33 @@ class ACockpitDrawnOnNoStageIsClosedWithItsTestTest {
                 () -> assertThat(whileOpen.get()).isGreaterThan(before));
         claim("and none of that cockpit's threads is left once it is closed",
                 () -> assertThat(readingThreads()).as("reading threads after the close").isLessThanOrEqualTo(before));
+    }
+
+    @Test
+    @Story("The reading thread ends with the window")
+    @DisplayName("A cockpit drawn on no stage starts no thread that checks Docker")
+    void aCockpitDrawnOnNoStageStartsNoThreadThatChecksDocker() throws Exception {
+        Set<Thread> before = ClockThreads.alive(CheckClock.THREAD);
+        AtomicReference<Set<Thread>> started = new AtomicReference<>();
+        AtomicReference<Long> reading = new AtomicReference<>();
+        HeadlessToolkit.onTheToolkit(() -> {
+            try (Cockpit cockpit = ControlPanelWindow.drawn(new ControlPanelState(
+                    new ChildRuntime(temporary.resolve("java"), temporary.resolve("vespera.jar")),
+                    temporary.resolve("launch-values.properties"),
+                    temporary.resolve("corpus-root-locks"),
+                    "tester"))) {
+                Set<Thread> now = new HashSet<>(ClockThreads.alive(CheckClock.THREAD));
+                now.removeAll(before);
+                started.set(now);
+                reading.set((long) ClockThreads.alive(ReadingClock.THREAD).size());
+                return cockpit.root();
+            }
+        });
+
+        claim("the cockpit was open and reading, so the look below was at a cockpit that had started what it starts",
+                () -> assertThat(reading.get()).isPositive());
+        claim("and no thread named " + CheckClock.THREAD + " began while it was open",
+                () -> assertThat(started.get()).as("check threads started by a cockpit drawn on no stage").isEmpty());
     }
 
     private static long readingThreads() {
