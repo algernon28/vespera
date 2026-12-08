@@ -3534,6 +3534,8 @@ public final class Adr {
      */
     public static final String EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED = FILE
             + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
+
+    /**
      * ADR-468 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
      * toolkit's thread with never more than one post pending, a snapshot passed over giving its output's lines to the
      * next; a snapshot read before the operator's latest act is not drawn; the toolkit's thread only draws (amends ADR-456
