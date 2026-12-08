@@ -47,6 +47,28 @@ final class RestingPointer {
      * the view of every scroll pane above it.
      */
     static String captionOpenedOver(WindowForTests window, Acting on, Function<Parent, Node> finding) throws Exception {
+        rested(window, on, finding);
+        return window.awaiting(root -> captionOpen(), Optional::isPresent).orElse(NOTHING_OPENED);
+    }
+
+    /**
+     * The tooltip that opens with the pointer resting on the middle of the node whose id is {@code id}, of the window
+     * {@code on} acts on, itself and not its text, so that a claim on how it is drawn, its width, is made of the popup
+     * the operator sees; empty where none opened. Where more than one is open, the first.
+     */
+    static Optional<Tooltip> tooltipOpenedOver(WindowForTests window, Acting on, String id) throws Exception {
+        rested(window, on, root -> WindowForTests.node(root, id, Node.class));
+        return window.awaiting(root -> tooltipOpen(), Optional::isPresent);
+    }
+
+    /** The first tooltip open now, if one is. */
+    static Optional<Tooltip> tooltipOpen() {
+        return Window.getWindows().stream().filter(Tooltip.class::isInstance).map(Tooltip.class::cast)
+                .filter(Tooltip::isShowing).findFirst();
+    }
+
+    /** Takes the pointer off every window until no caption is open, then rests it on the middle of the node {@code finding} finds. */
+    private static void rested(WindowForTests window, Acting on, Function<Parent, Node> finding) throws Exception {
         on.act(root -> offEveryWindow());
         window.awaiting(root -> captionOpen(), Optional::isEmpty);
         on.act(root -> intoView(finding.apply(root)));
@@ -55,7 +77,6 @@ final class RestingPointer {
             Bounds at = node.localToScreen(node.getBoundsInLocal());
             new Robot().mouseMove(at.getCenterX(), at.getCenterY());
         });
-        return window.awaiting(root -> captionOpen(), Optional::isPresent).orElse(NOTHING_OPENED);
     }
 
     /**

@@ -13,15 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import javafx.event.Event;
-import javafx.geometry.Bounds;
-import javafx.geometry.Point2D;
+import java.util.Optional;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Control;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -58,18 +54,15 @@ class EveryTooltipWrapsAtAReadableWidthTest {
     @Story("A title's tooltip is shown at a readable width")
     @DisplayName("Hovering a profile title whose caption is long shows it wrapped, no wider than the caption width")
     void hoveringATitleShowsItsTooltipWrappedAtTheCaptionWidth(@TempDir Path folder) throws Exception {
-        Tooltip[] tooltip = new Tooltip[1];
         double[] drawn = new double[1];
         try (WindowForTests window = windowOver(folder)) {
-            window.actOnProfile(root -> {
-                Node title = WindowForTests.node(root, "profile-" + A_LONG_CAPTION.key() + ".title", Node.class);
-                tooltip[0] = ((Control) title).getTooltip();
-                hover(title);
-            });
-            boolean shown = WindowForTests.within(() -> tooltip[0].isShowing());
-            claim("The title's tooltip opens once the pointer rests on the title past its show delay",
-                    () -> assertThat(shown).as("the tooltip is showing").isTrue());
-            window.actOnProfile(root -> drawn[0] = tooltip[0].getWidth());
+            Optional<Tooltip> opened = RestingPointer.tooltipOpenedOver(window, window::actOnProfile,
+                    "profile-" + A_LONG_CAPTION.key() + ".title");
+            claim("The title's tooltip opens once the platform pointer rests on the title past its show delay",
+                    () -> assertThat(opened).as("the tooltip that opened").isPresent());
+            window.actOnProfile(root -> opened.ifPresent(open -> drawn[0] = open.getWidth()));
+            claim("The tooltip drawn is the one open, so a width of 0 is no width read",
+                    () -> assertThat(drawn[0]).as("the open tooltip's width").isGreaterThan(0.0));
         }
         claim("The tooltip is drawn no wider than Captions.WIDTH (" + Captions.WIDTH + " px), its text wrapped,"
                 + " not on one line that runs off the screen",
@@ -105,17 +98,6 @@ class EveryTooltipWrapsAtAReadableWidthTest {
         }
         if (node instanceof Parent parent) {
             parent.getChildrenUnmodifiable().forEach(child -> walk(child, unbounded, seen));
-        }
-    }
-
-    /** Rests the pointer on the middle of {@code node}, as the operator's mouse does. */
-    private static void hover(Node node) {
-        Bounds bounds = node.localToScreen(node.getBoundsInLocal());
-        Point2D local = node.screenToLocal(bounds.getCenterX(), bounds.getCenterY());
-        for (var type : List.of(MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED)) {
-            Event.fireEvent(node, new MouseEvent(type, local.getX(), local.getY(), bounds.getCenterX(),
-                    bounds.getCenterY(), MouseButton.NONE, 0, false, false, false, false, false, false, false, false,
-                    false, false, null));
         }
     }
 
