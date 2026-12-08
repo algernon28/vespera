@@ -54,6 +54,7 @@ import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -73,6 +74,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Feature("The control panel")
 @Issue("914")
 @Link(name = "ADR-432", url = Adr.EACH_STEP_HAS_A_CHART_BENEATH_ITS_LEG_AND_THE_COCKPIT_HOLDS_NO_TABS, type = "adr")
+@ExtendWith(NoCockpitDrawnForATestOutlivesItsClass.class)
 class EachStepHasAChartBeneathItsLegTest {
 
     /** The window's size as it opens. */
@@ -883,73 +885,74 @@ class EachStepHasAChartBeneathItsLegTest {
      */
     private static Column columnOf(ControlPanelState state) throws Exception {
         return HeadlessToolkit.onTheToolkit(() -> {
-            Cockpit cockpit = ControlPanelWindow.drawn(state);
-            Parent root = cockpit.root();
-            Stage stage = new Stage();
-            stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
-            stage.show();
-            root.applyCss();
-            root.layout();
-            try (cockpit) {
-                SplitPane split = WindowForTests.node(root, "output-and-legs", SplitPane.class);
-                Region output = WindowForTests.node(root, "output-and-ending", Region.class);
-                Region legs = WindowForTests.node(root, "legs-area", Region.class);
-                Node header = WindowForTests.node(root, "where", Node.class).getParent().getParent();
-                Node actions = WindowForTests.node(root, "actions", Node.class);
-                boolean inOrder = sceneBounds(header).getMaxY() <= sceneBounds(actions).getMinY()
-                        && sceneBounds(actions).getMaxY() <= sceneBounds(split).getMinY();
-                List<String> items = split.getOrientation() == Orientation.VERTICAL
-                        ? split.getItems().stream().map(Node::getId).toList() : List.of();
-                boolean stepsInTheLegsArea = legs instanceof ScrollPane
-                        && HeadlessToolkit.everyNodeUnder(legs).contains(WindowForTests.node(root, "steps", Node.class));
-                boolean scrollAbove = false;
-                for (Node at = split.getParent(); at != null; at = at.getParent()) {
-                    scrollAbove = scrollAbove || at instanceof ScrollPane;
-                }
-                List<String> gone = new ArrayList<>();
-                if (root.lookup(".steps-and-output") != null) {
-                    gone.add("the steps beside the output");
-                }
-                for (String id : List.of("steps-and-output-grip", "stage-charts")) {
-                    if (HeadlessToolkit.nodeWithId(root, id).isPresent()) {
-                        gone.add(id);
+            try (Cockpit cockpit = ControlPanelWindow.drawn(state)) {
+                Parent root = cockpit.root();
+                Stage stage = new Stage();
+                try {
+                    stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
+                    stage.show();
+                    root.applyCss();
+                    root.layout();
+                    SplitPane split = WindowForTests.node(root, "output-and-legs", SplitPane.class);
+                    Region output = WindowForTests.node(root, "output-and-ending", Region.class);
+                    Region legs = WindowForTests.node(root, "legs-area", Region.class);
+                    Node header = WindowForTests.node(root, "where", Node.class).getParent().getParent();
+                    Node actions = WindowForTests.node(root, "actions", Node.class);
+                    boolean inOrder = sceneBounds(header).getMaxY() <= sceneBounds(actions).getMinY()
+                            && sceneBounds(actions).getMaxY() <= sceneBounds(split).getMinY();
+                    List<String> items = split.getOrientation() == Orientation.VERTICAL
+                            ? split.getItems().stream().map(Node::getId).toList() : List.of();
+                    boolean stepsInTheLegsArea = legs instanceof ScrollPane
+                            && HeadlessToolkit.everyNodeUnder(legs).contains(WindowForTests.node(root, "steps", Node.class));
+                    boolean scrollAbove = false;
+                    for (Node at = split.getParent(); at != null; at = at.getParent()) {
+                        scrollAbove = scrollAbove || at instanceof ScrollPane;
                     }
-                }
-                // the output's own pane of two tabs is the one tabs pane the cockpit holds (ADR-454 §3)
-                if (HeadlessToolkit.everyNodeUnder(root).stream().anyMatch(node -> node instanceof TabPane
-                        && !"output-and-ending".equals(node.getId()))) {
-                    gone.add("a pane of tabs");
-                }
-                if (!stepsInTheLegsArea) {
-                    gone.add("the steps outside the legs area's scroll");
-                }
-                Node where = WindowForTests.node(root, "where", Node.class);
-                List<String> headerLines = where.getParent().getChildrenUnmodifiable().stream()
-                        .filter(Node::isVisible).map(Node::getId).filter(Objects::nonNull).toList();
-                String databaseSize = textOf(WindowForTests.node(root, "database-size", Node.class));
-                double outputAsOpened = output.getHeight();
-                double legsAsOpened = legs.getHeight();
-                double outputWidth = output.getWidth();
-                double splitWidth = split.getWidth();
-                double headerWidth = header.getLayoutBounds().getWidth();
+                    List<String> gone = new ArrayList<>();
+                    if (root.lookup(".steps-and-output") != null) {
+                        gone.add("the steps beside the output");
+                    }
+                    for (String id : List.of("steps-and-output-grip", "stage-charts")) {
+                        if (HeadlessToolkit.nodeWithId(root, id).isPresent()) {
+                            gone.add(id);
+                        }
+                    }
+                    // the output's own pane of two tabs is the one tabs pane the cockpit holds (ADR-454 §3)
+                    if (HeadlessToolkit.everyNodeUnder(root).stream().anyMatch(node -> node instanceof TabPane
+                            && !"output-and-ending".equals(node.getId()))) {
+                        gone.add("a pane of tabs");
+                    }
+                    if (!stepsInTheLegsArea) {
+                        gone.add("the steps outside the legs area's scroll");
+                    }
+                    Node where = WindowForTests.node(root, "where", Node.class);
+                    List<String> headerLines = where.getParent().getChildrenUnmodifiable().stream()
+                            .filter(Node::isVisible).map(Node::getId).filter(Objects::nonNull).toList();
+                    String databaseSize = textOf(WindowForTests.node(root, "database-size", Node.class));
+                    double outputAsOpened = output.getHeight();
+                    double legsAsOpened = legs.getHeight();
+                    double outputWidth = output.getWidth();
+                    double splitWidth = split.getWidth();
+                    double headerWidth = header.getLayoutBounds().getWidth();
 
-                dragTheDivider(split, EIGHTY_PIXELS);
-                root.applyCss();
-                root.layout();
-                double outputAfterTheDrag = output.getHeight();
-                double legsAfterTheDrag = legs.getHeight();
+                    dragTheDivider(split, EIGHTY_PIXELS);
+                    root.applyCss();
+                    root.layout();
+                    double outputAfterTheDrag = output.getHeight();
+                    double legsAfterTheDrag = legs.getHeight();
 
-                openEveryLeg(root);
-                root.applyCss();
-                root.layout();
-                boolean legsScrollShown = legs.getChildrenUnmodifiable().stream().filter(ScrollBar.class::isInstance)
-                        .map(ScrollBar.class::cast)
-                        .anyMatch(bar -> bar.getOrientation() == Orientation.VERTICAL && bar.isVisible());
-                return new Column(inOrder, items, outputWidth, splitWidth, headerWidth, outputAsOpened, legsAsOpened,
-                        scrollAbove, gone, headerLines, databaseSize, outputAfterTheDrag, legsAfterTheDrag,
-                        legsScrollShown, output.getHeight());
-            } finally {
-                stage.close();
+                    openEveryLeg(root);
+                    root.applyCss();
+                    root.layout();
+                    boolean legsScrollShown = legs.getChildrenUnmodifiable().stream().filter(ScrollBar.class::isInstance)
+                            .map(ScrollBar.class::cast)
+                            .anyMatch(bar -> bar.getOrientation() == Orientation.VERTICAL && bar.isVisible());
+                    return new Column(inOrder, items, outputWidth, splitWidth, headerWidth, outputAsOpened, legsAsOpened,
+                            scrollAbove, gone, headerLines, databaseSize, outputAfterTheDrag, legsAfterTheDrag,
+                            legsScrollShown, output.getHeight());
+                } finally {
+                    stage.close();
+                }
             }
         });
     }
@@ -982,24 +985,25 @@ class EachStepHasAChartBeneathItsLegTest {
     /** Each leg's grid of charts, by leg, the window of {@code state} drawn at its opening size with every leg open. */
     private static Map<String, Grid> gridsOf(ControlPanelState state) throws Exception {
         return HeadlessToolkit.onTheToolkit(() -> {
-            Cockpit cockpit = ControlPanelWindow.drawn(state);
-            Parent root = cockpit.root();
-            Stage stage = new Stage();
-            stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
-            stage.show();
-            root.applyCss();
-            root.layout();
-            try (cockpit) {
-                openEveryLeg(root);
-                root.applyCss();
-                root.layout();
-                Map<String, Grid> grids = new LinkedHashMap<>();
-                for (Legs.Leg leg : Legs.ALL) {
-                    grids.put(leg.name(), gridOf(root, leg));
+            try (Cockpit cockpit = ControlPanelWindow.drawn(state)) {
+                Parent root = cockpit.root();
+                Stage stage = new Stage();
+                try {
+                    stage.setScene(new Scene(root, OPENING_WIDTH, HEIGHT));
+                    stage.show();
+                    root.applyCss();
+                    root.layout();
+                    openEveryLeg(root);
+                    root.applyCss();
+                    root.layout();
+                    Map<String, Grid> grids = new LinkedHashMap<>();
+                    for (Legs.Leg leg : Legs.ALL) {
+                        grids.put(leg.name(), gridOf(root, leg));
+                    }
+                    return grids;
+                } finally {
+                    stage.close();
                 }
-                return grids;
-            } finally {
-                stage.close();
             }
         });
     }

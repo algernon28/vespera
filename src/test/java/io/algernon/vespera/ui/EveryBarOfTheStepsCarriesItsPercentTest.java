@@ -34,6 +34,7 @@ import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -63,6 +64,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Link(name = "ADR-361", url = Adr.THE_COCKPITS_STEPS_FOLD_INTO_THE_PROGRESS_PAGES_FOUR_LEGS, type = "adr")
 @Link(name = "ADR-394", url = Adr.THE_RELEVANCE_LEG_RUNS_THROUGH_THE_RELEVANCE_FLOOR, type = "adr")
 @Link(name = "ADR-365", url = Adr.THE_COCKPITS_CHARTS_CARRY_A_LEGEND_AND_A_RUNNING_STEP_SAYS_ITS_PERCENT, type = "adr")
+@ExtendWith(NoCockpitDrawnForATestOutlivesItsClass.class)
 class EveryBarOfTheStepsCarriesItsPercentTest {
 
     /** The window's size as it opens, so that the parts are laid out as the operator sees them. */
@@ -873,17 +875,18 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
                 temporary.resolve("corpus-root-locks"),
                 "tester");
         return HeadlessToolkit.onTheToolkit(() -> {
-            Cockpit cockpit = ControlPanelWindow.drawn(state);
-            Parent root = cockpit.root();
-            Stage stage = new Stage();
-            stage.setScene(new Scene(root, WIDTH, HEIGHT));
-            stage.show();
-            root.applyCss();
-            root.layout();
-            try (cockpit) {
-                return reading.apply(root);
-            } finally {
-                stage.close();
+            try (Cockpit cockpit = ControlPanelWindow.drawn(state)) {
+                Parent root = cockpit.root();
+                Stage stage = new Stage();
+                try {
+                    stage.setScene(new Scene(root, WIDTH, HEIGHT));
+                    stage.show();
+                    root.applyCss();
+                    root.layout();
+                    return reading.apply(root);
+                } finally {
+                    stage.close();
+                }
             }
         });
     }
@@ -903,13 +906,24 @@ class EveryBarOfTheStepsCarriesItsPercentTest {
                     "tester");
             return HeadlessToolkit.onTheToolkit(() -> {
                 Cockpit cockpit = ControlPanelWindow.drawn(state);
-                Parent root = cockpit.root();
-                Stage stage = new Stage();
-                stage.setScene(new Scene(root, WIDTH, HEIGHT));
-                stage.show();
-                root.applyCss();
-                root.layout();
-                return new OpenWindow(cockpit, stage, root);
+                Stage stage = null;
+                try {
+                    Parent root = cockpit.root();
+                    stage = new Stage();
+                    stage.setScene(new Scene(root, WIDTH, HEIGHT));
+                    stage.show();
+                    root.applyCss();
+                    root.layout();
+                    return new OpenWindow(cockpit, stage, root);
+                } catch (Throwable failed) {
+                    // no OpenWindow is returned to close what was opened, so what was opened is closed here
+                    try (cockpit) {
+                        if (stage != null) {
+                            stage.close();
+                        }
+                    }
+                    throw failed;
+                }
             });
         }
 
