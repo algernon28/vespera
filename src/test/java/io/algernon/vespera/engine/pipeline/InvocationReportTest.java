@@ -154,6 +154,49 @@ class InvocationReportTest {
     }
 
     @Test
+    @Story("An invocation that goes on once more is one invocation")
+    @DisplayName("A run whose second job goes on once more from embedding scoring keeps one id and begins its output once")
+    void aJobThatGoesOnOnceMoreIsTheSameInvocation() throws IOException {
+        List<String> begun = new ArrayList<>();
+        InvocationReport report = SixJobsForTests.aReport(workingDirectory, invocation -> {
+            if (!begun.isEmpty()) {
+                throw new IllegalStateException("the output file has already begun");
+            }
+            begun.add(invocation);
+        });
+        JobSampler page = new JobSampler(workingDirectory, NO_SCHEDULED_WRITE_MEANWHILE, aClock());
+        page.handTo(report);
+
+        report.begins(InvocationReport.RUN);
+        JobExecution first = aJob();
+        aStep(first, StepNames.CENSUS, BatchStatus.COMPLETED, 0, 1L);
+        page.beforeJob(first);
+        first.setStatus(BatchStatus.COMPLETED);
+        page.afterJob(first);
+
+        JobExecution onceMore = new JobExecution(2L, new JobInstance(2L, VesperaJobConfiguration.JOB_NAME),
+                new org.springframework.batch.core.job.parameters.JobParametersBuilder()
+                        .addString(VesperaCommand.Run.ONCE_MORE, "true")
+                        .toJobParameters());
+        onceMore.setStartTime(SixJobsForTests.at(2));
+        onceMore.setStatus(BatchStatus.STARTED);
+        aStep(onceMore, StepNames.CENSUS, BatchStatus.COMPLETED, 2, 3L);
+        page.beforeJob(onceMore);
+        onceMore.setStatus(BatchStatus.COMPLETED);
+        page.afterJob(onceMore);
+        report.runEnds(0, null, null);
+
+        JsonNode written = TheReportFile.in(workingDirectory);
+        claim("the output is begun once, under the one id the invocation was minted (ADR-364 section 3, ADR-461 section 3.5)",
+                () -> assertThat(begun).containsExactly("20261106T080140Z"));
+        claim("the report names that id, and logs holds one copy of it, not a second invocation's",
+                () -> {
+                    assertThat(written.get("invocation").get("id").asString()).isEqualTo("20261106T080140Z");
+                    assertThat(TheReportFile.copiesIn(workingDirectory)).hasSize(1);
+                });
+    }
+
+    @Test
     @Story("The report says which parts of the job are open and in what state")
     @DisplayName("For six jobs, each leg's state and whether it is open are ADR-324's, the six draw all five states and open a leg for each of three reasons, and each step carries its leg")
     void eachLegsStateAndWhetherItIsOpenAreAdr324sInEveryJob() throws IOException {

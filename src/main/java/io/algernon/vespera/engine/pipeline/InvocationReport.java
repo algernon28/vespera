@@ -309,11 +309,30 @@ final class InvocationReport {
         }
     }
 
-    /** A job starts: an invocation the command has not begun is begun here, and one that has ended is a new one. */
+    /** A job starts that is not the invocation going on once more: as {@link #jobStarts(boolean)} with {@code false}. */
     void jobStarts() {
+        jobStarts(false);
+    }
+
+    /**
+     * A job starts: an invocation the command has not begun is begun here, and one that has ended is a new one, unless
+     * {@code onceMore}: the job is the same invocation going on once more from embedding scoring (ADR-461 section 3.5),
+     * so the invocation the first job ended is running again under the same id, start and output file, and nothing is
+     * minted or begun a second time.
+     */
+    void jobStarts(boolean onceMore) {
         synchronized (writing) {
-            if (!begun || "ended".equals(state)) {
+            if (!begun) {
                 begins(RUN);
+            } else if ("ended".equals(state)) {
+                if (onceMore) {
+                    state = "running";
+                    ended = null;
+                    outcome = null;
+                    exitCode = null;
+                } else {
+                    begins(RUN);
+                }
             }
         }
     }

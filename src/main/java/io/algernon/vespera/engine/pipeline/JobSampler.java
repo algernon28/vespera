@@ -336,7 +336,8 @@ final class JobSampler implements JobExecutionListener {
             }
         }
         if (report != null) {
-            report.jobStarts();
+            report.jobStarts("true".equals(
+                    jobExecution.getJobParameters().getString(VesperaCommand.Run.ONCE_MORE)));
         }
         synchronized (writing) {
             ended = false;
