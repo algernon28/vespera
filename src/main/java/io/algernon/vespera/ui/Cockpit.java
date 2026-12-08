@@ -4,22 +4,16 @@ import static io.algernon.vespera.ui.Layout.row;
 import static io.algernon.vespera.ui.Layout.tight;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import java.util.concurrent.Executor;
 import javafx.application.Platform;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -47,7 +41,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
 
 /**
  * The control panel's window as one cockpit (ADR-344 §1, as ADR-432 amends it): Run and Stop, the child's output across
@@ -59,7 +52,9 @@ import javafx.util.Duration;
  * it is given, and reads the sources its fields start from from that state (ADR-344 §3), so a cockpit a test draws
  * starts from what the test gives it. Every colour, size and space is the stylesheet's; no node here sets a style.
  * It composes the parts, each its own class, and keeps what they share: the launch fields, the plan a start is given,
- * the clock's tick and the reading of the working directory's files.
+ * the snapshots it draws and the asking of the working directory's files. It reads no file as it draws (ADR-469 §9): one
+ * thread of the window's own, {@link ReadingClock}, takes a look a second through the {@link Reader} and builds a
+ * {@link Snapshot}, which {@link Handover} gives to the toolkit's thread, and each snapshot drawn is the window's tick.
  */
 final class Cockpit {
 
@@ -106,9 +101,38 @@ final class Cockpit {
     private long startReturned;
     private ControlPanelState.Holders holdersNow = new ControlPanelState.Holders(Optional.empty(), Optional.empty());
     private boolean runsNow;
+    /** The command the last look at the child found, which the child's line says (ADR-469 §4). */
+    private String commandNow = "";
+    /** The destinations whose rendering the last snapshot found drawn (ADR-469 §2). */
+    private List<String> renderingsNow = List.of();
     private final CheckList checkList;
     private final DownloadPanel downloads;
     private final CheckClock clock;
+    /** The reader's clock and the hand-over of what it reads (ADR-469 §1, §6). */
+    private final ReadingClock reading;
+    private final Handover handover;
+    private final Reader reader;
+    /** The number of the operator's latest act, and how many times the working directory's files were asked again (ADR-469 §3, §7). */
+    private volatile long act = 1;
+    private long filesAsked;
+    private long choices;
+    /** What the next look is asked: written on the toolkit's thread alone, read by the reader's (ADR-469 §3). */
+    private volatile Snapshot.Asked askedNow;
+    /** Set once the first snapshot is drawn: no act asks for a look before. */
+    private boolean opened;
+    /** The numbers of the looks that read each part of the snapshot last drawn (ADR-469 §2). */
+    private long drawnFiles;
+    private long drawnWritten;
+    private long drawnNext;
+    private long drawnCorpus;
+    private long drawnInclusionsFiles;
+    private long drawnEffective;
+    private long drawnRows;
+    private long drawnCharts;
+    private long drawnReport;
+    private long drawnEnding;
+    /** Whether the Profile window's form was kept, with an edit not saved, where another working directory was chosen (ADR-389 §4). */
+    private boolean profileKept;
     /** The captions of Run and of Auto Label, whose words follow what holds each. */
     private Tooltip runCaption;
     private Tooltip labelAutoCaption;
@@ -133,18 +157,6 @@ final class Cockpit {
     private final Tab outputTab = new Tab("Output", outputPane);
     private final EndingPanel endingPanel;
     private final Tab endingTab;
-    /** The working directory this window's own child was last started on, and whether its ending is still the last of it. */
-    private Path childFolder;
-    private boolean childIsStillTheLast;
-    private long childSeenPid = -1;
-    /** The ending the window last noticed, and when; the panel's last reading's folder, ending of its own child, and whether it was cleared. */
-    private Ending noticedEnding;
-    private Instant noticedAt = Instant.now();
-    private String endingReadFor;
-    private Ending endingReadOf;
-    private boolean endingCleared;
-    /** The working directory held or run in while the panel is not read again; null otherwise (ADR-460 §7). */
-    private String endingClearedFor;
     /** The working directory whose ending the panel shows, and so keeps while an invocation runs; null where none (ADR-460). */
     private String keptEndingFor;
     private final Accordion sidebar = new Accordion();
@@ -203,25 +215,32 @@ final class Cockpit {
 
     /** The status line and the stale mark of the invocation watched, which stand in the header (ADR-432 §8). */
     private final InvocationsStatusLine live = new InvocationsStatusLine();
-    private Ending reportedEnding;
 
     /** The ending the closing line below was read for, and the {@code closing} of the report its child wrote (ADR-362 section 8). */
     private Ending closedAs;
     private String closingOfItsReport;
-    private int ticksSinceProgress;
     /** Who the report is read for: the child's pid and start, or a foreign holder's; null before any is watched. */
     private ControlPanelState.Watched watching;
     /** Whether a report of the watched invocation's own has been drawn since it was first watched. */
     private boolean watchedReportDrawn;
     private boolean sawChild;
     private boolean wasShown;
-    private Timeline timeline;
     private Ending wantedFor;
-    private Optional<Path> foreignHoldSeenOn = Optional.empty();
 
     Cockpit(ControlPanelState state, Dialogs dialogs) {
+        this(state, dialogs, new Looking(state), Platform::runLater);
+    }
+
+    /**
+     * A cockpit whose first snapshot {@code reader} reads here, on the toolkit's thread, before the window is shown
+     * (ADR-469 §1), and whose later ones its thread reads, {@code toolkit} drawing each.
+     */
+    Cockpit(ControlPanelState state, Dialogs dialogs, Reader reader, Executor toolkit) {
         this.state = state;
         this.dialogs = dialogs;
+        this.reader = reader;
+        this.handover = new Handover(toolkit, () -> act, this::refresh);
+        this.reading = new ReadingClock(() -> askedNow, reader, handover);
         this.outputPanel = new OutputPanel(output, openOutputFile, dialogs::handToTheSystem, this::say);
         this.checkList = new CheckList(this::markClicked, this::progressClicked);
         this.downloads = new DownloadPanel(this::downloadModel, this::checkAtOnce,
@@ -259,19 +278,23 @@ final class Cockpit {
         StackPane over = new StackPane(mainPane(), downloads.node());
         over.setPickOnBounds(false);
         root.setCenter(over);
-        readNext();
-        loadFiles();
-        showModelsInUse();
         showCommandLines();
         showBadges();
-        readModelsInForce();
         readFieldValues();
-        refresh();
+        // the window opens drawn: its first snapshot is read here, before it is shown, through the same reader, and is no tick (ADR-469 §1)
+        askedNow = asked();
+        opened = true;
+        Snapshot first;
+        try {
+            first = reader.read(askedNow);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            first = Snapshot.empty(act, 0);
+        }
+        refresh(first);
         // a .vespera folder of the current directory added to the list as the window opens says so (ADR-436 §7)
         state.dotVesperaLine().ifPresent(this::say);
-        timeline = new Timeline(new KeyFrame(Duration.seconds(1), tick -> refresh()));
-        timeline.setCycleCount(Timeline.INDEFINITE);
-        timeline.play();
+        reading.start();
     }
 
     Parent root() {
@@ -593,7 +616,8 @@ final class Cockpit {
             // the boxes may be ticked again while it runs: the destinations it names are those it was started with
             startedDestinations = kind == ControlPanelState.Start.PUBLISH ? List.copyOf(plan.destinations()) : List.of();
         }
-        refresh();
+        // a start is an act: what the reader read before it is drawn no more (ADR-469 §7)
+        acted();
     }
 
     // ---- the warning of a parent's title naming no page or several (ADR-383)
@@ -693,7 +717,7 @@ final class Cockpit {
             }
             Platform.runLater(() -> {
                 say("the invocation was stopped");
-                refresh();
+                acted();
             });
         });
     }
@@ -728,7 +752,7 @@ final class Cockpit {
                 say(said);
                 outputPanel.endsOnTheLineOfThePress(told, said);
                 shuttingDown = false;
-                refresh();
+                acted();
                 clock.now();
             });
         });
@@ -933,38 +957,14 @@ final class Cockpit {
         return state.downloadModel(fieldValues(), model, options.stalledAtMost(), told);
     }
 
-    /** Reads the models in force:the working directory's {@code profile.yaml}'s, else the sources' (ADR-430 §3). */
-    private void readModelsInForce() {
-        String embedding = "";
-        String generative = "";
-        try {
-            Optional<String> text = folders.readFile(ProfileEdit.FILE_NAME);
-            if (text.isPresent()) {
-                Map<ProfileKey, ProfileEdit.Stated> stated = ProfileEdit.read(text.get());
-                embedding = statedModel(stated.get(ProfileKey.EMBEDDING_MODEL));
-                generative = statedModel(stated.get(ProfileKey.GENERATION_MODEL));
-            }
-        } catch (IOException | RuntimeException unreadable) {
-            // a file that cannot be read names no model: the sources' do
-        }
-        StartingValues.Sources sources = state.sources();
-        if (embedding.isEmpty()) {
-            embedding = StartingValues.of("spring.ai.ollama.embedding.options.model", sources).value().strip();
-        }
-        if (generative.isEmpty()) {
-            generative = StartingValues.of("spring.ai.ollama.chat.options.model", sources).value().strip();
-        }
-        DockerControl.Models read = new DockerControl.Models(embedding, generative);
+    /** Takes the models in force the reader read: the working directory's {@code profile.yaml}'s, else the sources' (ADR-430 §3). */
+    private void showModelsInForce(DockerControl.Models read) {
         if (!read.equals(modelsInForce)) {
             modelsInForce = read;
             if (checkList != null) {
                 checkList.show(lastCheck, lastCheck == null ? read : checkedModels);
             }
         }
-    }
-
-    private static String statedModel(ProfileEdit.Stated stated) {
-        return stated == null || stated.value() == null ? "" : stated.value().strip();
     }
 
     /** One check, on the clock's thread; its answer is drawn on the toolkit's (ADR-430 §4). */
@@ -1208,6 +1208,10 @@ final class Cockpit {
         sidebar.getPanes().add(pane);
     }
 
+    /** The fields whose text is what the reader reads the folders by (ADR-469 §3). */
+    private static final List<String> FOLDER_PROPERTIES = List.of("vespera.corpus-root", "vespera.working-dir",
+            "vespera.deliverable-root");
+
     private static final List<String> SERVICES_PROPERTIES = List.of("vespera.docling.base-url",
             "spring.ai.ollama.base-url", "vespera.docling.image");
 
@@ -1238,6 +1242,10 @@ final class Cockpit {
             if (SERVICES_PROPERTIES.contains(property)) {
                 readFieldValues();
                 clock.now();
+            }
+            if (FOLDER_PROPERTIES.contains(property)) {
+                // the corpus root's, the working directory's and the deliverable root's fields are what a look is asked (ADR-469 §3, §7)
+                acted();
             }
         });
         fields.put(property, field);
@@ -1275,23 +1283,24 @@ final class Cockpit {
         LaunchField deliverable = launchField("vespera.deliverable-root", true, true);
         corpus.input.textProperty().addListener((observed, was, now) -> {
             where();
-            inclusions.draw();
         });
         working.input.textProperty().addListener((observed, was, now) -> {
             where();
-            showModelsInUse();
             analysisReportsWindow.close();
             // the rows drawn for another working directory start as they first do (ADR-377 section 3)
             List.of(profileOpen, seedOpen, wantedOpen).forEach(ProfileRow.OpenKeys::forget);
+            // a field that names the folder the form was loaded from another way is no choice of another one (ADR-469 §8)
+            boolean namesTheFormsFolder = sameFolder(profile.loadedFrom(), workingDirectory());
             settleTheEditBeforeLoading();
-            // the rows are the new directory's own, drawn before loadFiles() loads them (ADR-404 section 2)
-            readNext();
-            loadFiles();
-            if (!sameFolder(Optional.ofNullable(childFolder), workingDirectory())) {
-                // the child's ending is shown only until another working directory is chosen (ADR-417 §2)
-                childIsStillTheLast = false;
+            if (!namesTheFormsFolder) {
+                // counted however the choice ends, so that one returning to the folder last read is still a choice (ADR-469 §3)
+                choices++;
             }
-            showTheEnding();
+            // the reader reads the new directory's files, its next invocation, effective values, charts and ending (ADR-469 §10)
+            loadFiles();
+            if (!namesTheFormsFolder) {
+                clearTheWorkingDirectorysPanes();
+            }
         });
         VBox pane = new VBox(fieldBox(corpus, "Corpus root", true), workingDirectoryBox(working),
                 fieldBox(deliverable, "Output folder", true), inclusions.content());
@@ -1331,7 +1340,6 @@ final class Cockpit {
         state.workingDirectoryLines().forEach(line -> log.log(System.Logger.Level.WARNING, line));
         state.sendWorkingDirectoryLinesTo(line -> log.log(System.Logger.Level.WARNING, line));
         workingDirectoryList.setItems(FXCollections.observableArrayList(rows));
-        rows.forEach(this::readRow);
         selectTheRowOf(working.text());
         workingDirectoryList.getSelectionModel().selectedItemProperty().addListener((observed, was, now) -> {
             if (now != null && !choosing) {
@@ -1452,7 +1460,7 @@ final class Cockpit {
      */
     private List<String> offeredDestinations() {
         if (!keepsARun) {
-            return state.destinationsDrawn(workingDirectory(), fields.get("vespera.deliverable-root").text());
+            return renderingsNow;
         }
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
         if (chosen != null) {
@@ -1501,11 +1509,10 @@ final class Cockpit {
         rowsRead.put(folder, WorkingDirectoryRow.read(folder, ZoneId.systemDefault()));
     }
 
-    /** Reads every row again, as the window's child ends (ADR-393 §5). */
-    private void readTheRowsAgain() {
-        List<Path> shown = List.copyOf(workingDirectoryList.getItems());
+    /** Puts in place every row the reader read again, as the window's child ends (ADR-393 §5). */
+    private void showTheRowsRead(Map<Path, WorkingDirectoryRow> read) {
         rowsRead.clear();
-        shown.forEach(this::readRow);
+        rowsRead.putAll(read);
         workingDirectoryList.refresh();
     }
 
@@ -1606,7 +1613,12 @@ final class Cockpit {
         workingDirectoryList.setDisable(runs);
         workingDirectoryNew.setDisable(runs);
         workingDirectoryBrowse.setDisable(runs);
-        workingDirectoryRemove.setDisable(runs || chosen == null || state.workingDirectories().isTheDefault(chosen));
+        workingDirectoryRemove.setDisable(runs || chosen == null || isTheDefault(chosen));
+    }
+
+    /** Whether {@code folder} is the sources' folder, compared as text, as {@link #sameFolder} compares (ADR-469 §9). */
+    private boolean isTheDefault(Path folder) {
+        return sameFolder(state.workingDirectories().theDefault(), Optional.of(folder));
     }
 
     private void where() {
@@ -1684,16 +1696,16 @@ final class Cockpit {
         return part;
     }
 
-    /** Reads the file again, for the working directory chosen now, and says the naming model and the label model it names. */
-    private void showModelsInUse() {
-        namingModel.setText(modelInUse("vespera.naming.model"));
-        labelModel.setText(modelInUse("vespera.label.model"));
-        options.showPresets(state.effectiveValues(folders.workingDirectory()));
+    /** Says the naming model and the label model the working directory's file {@code effective} names, and the presets in use. */
+    private void showModelsInUse(Optional<EffectiveValues> effective) {
+        namingModel.setText(modelInUse(effective, "vespera.naming.model"));
+        labelModel.setText(modelInUse(effective, "vespera.label.model"));
+        options.showPresets(effective);
     }
 
     /** What the working directory's file says of the model {@code key} names, or that the jar has not said yet. */
-    private String modelInUse(String key) {
-        return state.effectiveValues(folders.workingDirectory()).flatMap(values -> values.named(key))
+    private static String modelInUse(Optional<EffectiveValues> effective, String key) {
+        return effective.flatMap(values -> values.named(key))
                 .map(ProfileRow::modelInUseOf)
                 .orElse(ProfileRow.NOT_SAID_YET);
     }
@@ -1812,14 +1824,18 @@ final class Cockpit {
         asked = true;
     }
 
-    /** Reads the working directory's files into the profile form, the seed folder, the code sets and the tree. */
+    /**
+     * Asks for the working directory's files again, as ADR-469 §10 has it: the reader reads them at its next look, and
+     * the files drawn are the snapshot's. Where the Profile window holds an edit not saved, it is asked about first, on
+     * the toolkit's thread, before the look is asked for (ADR-389 §4).
+     */
     private void loadFiles() {
         if (seedRow == null) {
             return;
         }
         boolean settled = asked;
         asked = false;
-        boolean drawTheProfile = true;
+        profileKept = false;
         if (!settled && profileWindow != null && profileWindow.isOpen() && profile.unsaved()) {
             String answer = dialogs.choose("The profile", "The profile has changes not saved in profile.yaml.",
                     List.of("Save", "Discard", "Cancel")).orElse("Cancel");
@@ -1834,29 +1850,71 @@ final class Cockpit {
                 if (saved.written()) {
                     return;
                 }
-                drawTheProfile = false;
+                profileKept = true;
             } else if (answer.equals("Discard")) {
                 profile.discardNow();
             } else {
-                drawTheProfile = false;
+                profileKept = true;
             }
         }
-        Map<ProfileKey, ProfileEdit.Stated> stated = Map.of();
-        String problem = "";
-        Optional<ProfileRepair.Analysis> notInForm = Optional.empty();
-        String text = null;
-        try {
-            text = folders.readFile(ProfileEdit.FILE_NAME).orElse(null);
-            if (text != null) {
-                notInForm = ProfileRepair.analyse(text);
-                if (notInForm.isEmpty()) {
-                    stated = ProfileEdit.read(text);
-                }
-            }
-        } catch (IOException | IllegalArgumentException unreadable) {
-            problem = String.valueOf(unreadable.getMessage());
+        filesAsked++;
+        acted();
+    }
+
+    /**
+     * As another working directory is chosen, the panes bound to it are cleared and disabled until a snapshot of that
+     * act is drawn (ADR-469 §8): the Profile section's content, the rows of what the next invocation wants, the Seed
+     * folder's, Topics', Labels', Code sets', Outputs' and Reports' sections' content and the Profile window's form. So no
+     * save is made into the working directory chosen from the form of the one before it. The Folders section's tree
+     * and folders not relevant are cleared and disabled too; the list, its buttons and the three fields stay as they are.
+     */
+    private void clearTheWorkingDirectorysPanes() {
+        wanted.draw(Optional.empty(), Map.of());
+        profile.clear();
+        seedRow.load(Optional.empty());
+        seedStated = false;
+        codeSets.load(Map.of());
+        topics.load(Map.of());
+        outputs.load(Map.of());
+        reports.draw(Map.of());
+        charts.show(Map.of());
+        inclusions.clear();
+        // the ending panel's tab is not there; the snapshot of this act draws each part again (ADR-469 §8)
+        takeTheEndingPanelAway();
+        drawnNext = -1;
+        drawnFiles = -1;
+        drawnCorpus = -1;
+        drawnInclusionsFiles = -1;
+        drawnWritten = -1;
+        drawnCharts = -1;
+        drawnEffective = -1;
+        drawnEnding = -1;
+        disableTheWorkingDirectorysPanes(true);
+    }
+
+    /** Disables the panes {@link #clearTheWorkingDirectorysPanes} clears, or enables them as a snapshot of the act is drawn. */
+    private void disableTheWorkingDirectorysPanes(boolean disabled) {
+        for (String id : List.of("profile", "seed-folder", "topics", "labels", "code-sets", "outputs", "reports")) {
+            sections.get(id).getContent().setDisable(disabled);
         }
-        Map<String, Boolean> written = folders.writtenReports();
+        wanted.node().setDisable(disabled);
+        profile.disable(disabled);
+        inclusions.disable(disabled);
+    }
+
+    /**
+     * Draws the working directory's files the snapshot read into the profile form, the seed folder, the code sets and
+     * the tree (ADR-469 §9); the profile form is left as it is where an edit not saved was kept (ADR-389 §4).
+     */
+    private void drawTheFiles(Snapshot snapshot) {
+        boolean drawTheProfile = !profileKept;
+        profileKept = false;
+        Snapshot.WorkingFiles files = snapshot.files();
+        Map<ProfileKey, ProfileEdit.Stated> stated = files.stated();
+        String problem = files.profileProblem();
+        Optional<ProfileRepair.Analysis> notInForm = files.notInForm();
+        String text = files.profile().orElse(null);
+        Map<String, Boolean> written = snapshot.written().reports();
         if (drawTheProfile) {
             profile.draw(stated, problem, notInForm, text, written);
         }
@@ -1875,64 +1933,36 @@ final class Cockpit {
         codeSets.load(stated);
         topics.load(stated);
         outputs.load(stated);
-        inclusions.draw();
-        reports.draw();
+        reports.draw(written);
         where();
         showBadges();
-        readStepCharts();
+    }
+
+    // ---- the snapshots drawn
+
+    /**
+     * What the window asks the reader to read now, from the fields as they stand (ADR-469 §3): the act's number, the
+     * working directory and the corpus root as paths and as the fields hold them, the deliverable root, the progress
+     * interval and how many times the files have been asked again.
+     */
+    private Snapshot.Asked asked() {
+        return new Snapshot.Asked(act, workingDirectory(), corpusRoot(), fields.get("vespera.corpus-root").text(),
+                fields.get("vespera.working-dir").text(), fields.get("vespera.deliverable-root").text(),
+                options.intervalSeconds(), filesAsked, choices);
     }
 
     /**
-     * Reads the fifteen files the jar keeps the steps' charts in, at the top of the working directory, and draws each
-     * chart from its file: as the window opens, whenever another working directory is named and at each reading of
-     * the report (ADR-432 §4). A file not there, not readable, not that JSON, of another format or naming another step
-     * leaves its chart empty under its title, and nothing is said; a stage's file an earlier version wrote is read by
-     * nothing.
+     * An act of the operator's that changes what is watched or read (ADR-469 §7): it is numbered anew, so that a snapshot
+     * read before it is not drawn, and a look is asked for at once.
      */
-    private void readStepCharts() {
-        Map<String, StepChartFile.Chart> kept = new HashMap<>();
-        Optional<Path> folder = workingDirectory();
-        if (folder.isPresent()) {
-            for (Legs.Leg leg : Legs.ALL) {
-                for (String step : leg.steps()) {
-                    try {
-                        Path file = folder.get().resolve(StepChartFile.nameOf(step));
-                        if (Files.isRegularFile(file)) {
-                            StepChartFile.read(step, Files.readString(file, StandardCharsets.UTF_8))
-                                    .ifPresent(chart -> kept.put(step, chart));
-                        }
-                    } catch (IOException | RuntimeException unreadable) {
-                        // drawn empty under its title
-                    }
-                }
-            }
+    private void acted() {
+        act++;
+        if (!opened) {
+            return;
         }
-        charts.show(kept);
+        askedNow = asked();
+        reading.now();
     }
-
-    /**
-     * Writes the sum of the database file and its write-ahead log in the working directory, each read by a file system
-     * call and never opened, as {@code AnalysisReportView.bytes} writes a size (ADR-382 §3); {@code none yet} where
-     * neither is there.
-     */
-    private void showDatabaseSize() {
-        long bytes = 0;
-        boolean found = false;
-        Optional<Path> folder = workingDirectory();
-        if (folder.isPresent()) {
-            for (String name : List.of("vespera.db", "vespera.db-wal")) {
-                try {
-                    bytes += Files.size(folder.get().resolve(name));
-                    found = true;
-                } catch (IOException | RuntimeException absent) {
-                    // the log is there only while the database is open
-                }
-            }
-        }
-        databaseSize.setText("Database size: " + (found ? AnalysisReportView.bytes(java.math.BigDecimal.valueOf(bytes)) : "none yet"));
-    }
-
-    // ---- the ticks of the clock
 
     private void showBadges() {
         badge("folders", fields.get("vespera.corpus-root").text().isEmpty()
@@ -1952,25 +1982,34 @@ final class Cockpit {
         }
     }
 
-    private void refresh() {
+    /**
+     * Draws {@code snapshot} and nothing else: it compares the snapshot with what it drew and changes nodes alone, and
+     * reads no file nor calls anything that reads one (ADR-469 §9). Each snapshot drawn is the window's tick.
+     */
+    private void refresh(Snapshot snapshot) {
         boolean showing = root.getScene() != null && root.getScene().getWindow() != null
                 && root.getScene().getWindow().isShowing();
         if (showing) {
             wasShown = true;
         } else if (wasShown) {
-            timeline.stop();
+            reading.stop();
             return;
         }
-        showDatabaseSize();
-        state.workingDirectories().keepWhatWasMade();
-        Optional<Ending> ending = state.ending();
-        boolean runs = runs(ending);
+        folders.drawing(snapshot);
+        ControlPanelState.Look look = snapshot.child();
+        Optional<Ending> ending = look.ending();
+        boolean runs = runs(look);
+        ControlPanelState.Holders holders = snapshot.holders().holders();
+        commandNow = look.command();
+        renderingsNow = snapshot.renderings();
+        databaseSize.setText("Database size: " + snapshot.databaseBytes()
+                .map(bytes -> AnalysisReportView.bytes(java.math.BigDecimal.valueOf(bytes))).orElse("none yet"));
+        showTheFoldersStatuses(snapshot);
         showTheListsButtons(runs);
         ending.ifPresent(this::warnOfTheParentsTitle);
-        ControlPanelState.Holders holders = state.holders(workingDirectory(), corpusRoot());
         runsNow = runs;
         holdersNow = holders;
-        readModelsInForce();
+        showModelsInForce(snapshot.models());
         readFieldValues();
         showEnablement();
         if (earlierRead == null || !earlierRead.equals(workingDirectory())) {
@@ -1984,43 +2023,99 @@ final class Cockpit {
             actions.getChildren().remove(publish);
         }
         drawDestinations(drawnDestinations);
+        // the parts the reader read again, in the order a choice of another working directory has them drawn (ADR-404 §2)
+        if (snapshot.effective().read() != drawnEffective) {
+            drawnEffective = snapshot.effective().read();
+            showModelsInUse(snapshot.effective().values());
+        }
+        if (snapshot.next().read() != drawnNext) {
+            drawnNext = snapshot.next().read();
+            drawTheNextInvocation(snapshot.next().next(), snapshot);
+        }
+        if (snapshot.files().read() != drawnFiles) {
+            drawnFiles = snapshot.files().read();
+            drawnWritten = snapshot.written().read();
+            drawTheFiles(snapshot);
+        } else if (snapshot.written().read() != drawnWritten) {
+            drawnWritten = snapshot.written().read();
+            Map<String, Boolean> written = snapshot.written().reports();
+            profile.showReports(written);
+            wanted.showReports(written);
+            seedRow.showReports(written);
+            reports.draw(written);
+        }
+        if (snapshot.corpusFolders().read() != drawnCorpus || snapshot.files().read() != drawnInclusionsFiles) {
+            drawnCorpus = snapshot.corpusFolders().read();
+            drawnInclusionsFiles = snapshot.files().read();
+            inclusions.draw(snapshot.files(), snapshot.corpusFolders());
+        }
+        if (snapshot.rows().read() != drawnRows) {
+            drawnRows = snapshot.rows().read();
+            showTheRowsRead(snapshot.rows().rows());
+        }
+        if (snapshot.charts().read() != drawnCharts) {
+            drawnCharts = snapshot.charts().read();
+            charts.show(snapshot.charts().kept());
+        }
+        // the snapshot is of the act the window is at: the panes bound to the working directory are drawn from it (ADR-469 §8)
+        disableTheWorkingDirectorysPanes(false);
         child.setText(childWords(runs, ending));
-        readReport(runs, ending, holders);
-        outputPanel.tick(state::held);
+        drawTheReport(snapshot, ending, holders);
+        outputPanel.draw(snapshot.output());
+        if (snapshot.output().firstLoad() && outputPanel.showsAFile()) {
+            // the output file is shown: the child's held lines are let go (ADR-456 §2)
+            state.letGo();
+        }
+        outputPanel.tick(look::held);
         child.setText(childWords(runs, ending));
         if (ending.isPresent() && ending.get() != wantedFor) {
             wantedFor = ending.get();
             // the child ended: the check is done at once (ADR-430 §4)
             clock.now();
-            readTheRowsAgain();
             readEarlierDeliverables();
-            showModelsInUse();
-            Map<String, Boolean> written = folders.writtenReports();
-            profile.showReports(written);
-            wanted.showReports(written);
-            seedRow.showReports(written);
-            reports.draw();
-            // however the child ended (ADR-404 section 5)
-            readNext();
         }
-        readNextWhereAForeignHoldEnded(holders);
-        showTheEnding(runs, ending, holders);
-        preflight.draw();
+        showTheEnding(snapshot);
+        preflight.draw(snapshot);
+        // the next look is asked what the fields hold now, the interval among it
+        if (opened && options.intervalSeconds() != askedNow.intervalSeconds()) {
+            askedNow = asked();
+        }
         wasShown = wasShown || showing;
     }
 
     /**
-     * Whether the child runs, by {@code ending}, the one look at it the window draws from: a look of its own asking
+     * Whether the child runs, by {@code look}, the one look at it the window draws from: a look of its own asking
      * whether it runs, taken a moment before, could find running a child the look at its ending then finds ended, and
-     * the tick draw it running beside its own ending (ADR-278 section 5).
+     * the drawing show it running beside its own ending (ADR-469 §4, ADR-278 section 5).
      */
-    private boolean runs(Optional<Ending> ending) {
-        return ending.isEmpty() && state.childWasStarted();
+    private boolean runs(ControlPanelState.Look look) {
+        return look.runs();
+    }
+
+    /** What the folder fields say of their folders, as the reader read them for the text the fields held then (ADR-469 §2). */
+    private void showTheFoldersStatuses(Snapshot snapshot) {
+        Snapshot.Statuses statuses = snapshot.statuses();
+        showStatus("vespera.corpus-root", snapshot.asked().corpusRootText(), statuses.corpusRootField());
+        showStatus("vespera.working-dir", snapshot.asked().workingDirectoryText(), statuses.workingDirectoryField());
+        showStatus("vespera.deliverable-root", snapshot.asked().deliverableRoot(), statuses.deliverableRootField());
+    }
+
+    private void showStatus(String property, String readFor, String words) {
+        LaunchField field = fields.get(property);
+        if (field != null && field.text().equals(readFor)) {
+            field.status.setText(words);
+        }
+    }
+
+    /** Draws a row for each value the next invocation wants, and outlines them in the Profile window's form (ADR-404 §2). */
+    private void drawTheNextInvocation(Optional<NextInvocation> next, Snapshot snapshot) {
+        wanted.draw(next, snapshot.files().stated());
+        profile.ask(next.map(NextInvocation::wants).orElse(List.of()));
     }
 
     private String childWords(boolean runs, Optional<Ending> ending) {
         if (runs) {
-            return "Running: " + state.childCommand();
+            return "Running: " + commandNow;
         }
         if (ending.isEmpty()) {
             return "No invocation started";
@@ -2034,145 +2129,49 @@ final class Cockpit {
         };
         Optional<String> line = ended == closedAs && closingOfItsReport != null
                 ? Optional.of(closingOfItsReport) : ended.lastLine();
-        return state.childCommand() + ": " + how + line.map(each -> " (" + each + ")").orElse("");
-    }
-
-    /**
-     * Reads the file on the tick where a foreign hold seen on the working directory shown is gone (ADR-404 section 5).
-     */
-    private void readNextWhereAForeignHoldEnded(ControlPanelState.Holders holders) {
-        Optional<Path> shown = workingDirectory();
-        // the window's own child writes its pid into the holder line: its hold is no foreign one (ADR-404 section 5)
-        Optional<Long> ownChild = state.watchedChild().map(ControlPanelState.Watched::pid);
-        boolean foreign = holders.workingDirectory().isPresent()
-                && state.watchedHolder(shown).filter(held -> !ownChild.equals(Optional.of(held.pid()))).isPresent();
-        if (foreign && shown.isPresent()) {
-            foreignHoldSeenOn = shown;
-            // another process held the working directory since: the child's ending is no longer its last (ADR-417 §2)
-            childIsStillTheLast = false;
-            return;
-        }
-        Optional<Path> seen = foreignHoldSeenOn;
-        foreignHoldSeenOn = Optional.empty();
-        if (seen.isPresent() && shown.isPresent()
-                && ControlPanelState.namesTheSameFolder(seen.get().toString(), shown.get().toString())) {
-            readNext();
-        }
-    }
-
-    private void readNext() {
-        Optional<Path> folder = workingDirectory();
-        if (folder.isEmpty()) {
-            return;
-        }
-        Optional<NextInvocation> next;
-        try {
-            next = NextInvocation.read(folder.get());
-        } catch (IOException | IllegalArgumentException unreadable) {
-            next = Optional.empty();
-        }
-        wanted.draw(next);
-        profile.ask(next.map(NextInvocation::wants).orElse(List.of()));
+        return commandNow + ": " + how + line.map(each -> " (" + each + ")").orElse("");
     }
 
     // ---- the ending panel (ADR-417)
 
-    /** What {@code endingReadFor} holds while the panel says no working directory is chosen (ADR-436 §4); no path is it. */
-    private static final String NONE_IS_CHOSEN_READ = "\0no working directory is chosen";
-
-    /** Reads the ending again where the working directory chosen changed, outside the clock's tick. */
-    private void showTheEnding() {
-        Optional<Path> folder = workingDirectory();
-        Optional<Ending> ending = state.ending();
-        showTheEnding(runs(ending), ending, state.holders(folder, corpusRoot()));
-    }
-
     /**
-     * Shows the last ending of the working directory chosen, in the Last invocation tab (ADR-417 §2, ADR-454): the
-     * window's own child's once it has ended, else the ending {@code report.json} records.
-     * While an invocation runs, the window's own or another process's hold, the panel keeps the ending it showed under
-     * a heading, its tab titled "Previous invocation" and the output's selected, and reads nothing again; where it
-     * showed none, or where the working directory held is not the one whose ending it showed, its tab is not there (ADR-460 §1 to §7). It
-     * reads again only where what it is read for changed: the window opening, another working directory chosen, a child
-     * ended, or a hold gone.
+     * Draws the ending panel as the snapshot's reading says (ADR-469 §2, ADR-417 §2, ADR-454, ADR-460): that no working
+     * directory is chosen; that the panel is cleared, which keeps it, under its heading, where the folder is the one whose
+     * ending it showed and takes it away otherwise; or the ending read for the folder. It draws where the reading's
+     * number is not the one it drew, and decides nothing of its own.
      */
-    private void showTheEnding(boolean runs, Optional<Ending> ending, ControlPanelState.Holders holders) {
-        if (ending.isPresent() && ending.get() != noticedEnding) {
-            noticedEnding = ending.get();
-            noticedAt = Instant.now();
+    private void showTheEnding(Snapshot snapshot) {
+        Snapshot.EndingReading reading = snapshot.ending();
+        if (reading.read() == drawnEnding) {
+            return;
         }
-        Optional<Path> folder = workingDirectory();
-        Optional<ControlPanelState.Watched> watchedChild = state.watchedChild();
-        if (watchedChild.isPresent() && watchedChild.get().pid() != childSeenPid) {
-            // a child this window started, seen as it runs or as it has ended: its ending is the last of the working directory now chosen
-            childSeenPid = watchedChild.get().pid();
-            childFolder = folder.orElse(null);
-            childIsStillTheLast = true;
-        }
-        if (folder.isEmpty() && !runs) {
-            // no working directory is chosen, and nothing runs: the panel says so, and what to press (ADR-436 §4)
-            if (!(NONE_IS_CHOSEN_READ.equals(endingReadFor) && !endingCleared)) {
-                endingCleared = false;
-                endingReadOf = null;
-                endingReadFor = NONE_IS_CHOSEN_READ;
-                endingClearedFor = null;
+        drawnEnding = reading.read();
+        switch (reading.kind()) {
+            case NONE_IS_CHOSEN -> {
+                // no working directory is chosen, and nothing runs: the panel says so, and what to press (ADR-436 §4)
                 keptEndingFor = null;
                 endingPanel.showsThatNoneIsChosen();
                 showTheEndingsTab();
             }
-            return;
-        }
-        boolean cleared = runs || holders.workingDirectory().isPresent() || folder.isEmpty();
-        Ending own = !cleared && ending.isPresent() && childIsStillTheLast
-                && sameFolder(Optional.ofNullable(childFolder), folder) ? ending.get() : null;
-        String readFor = cleared ? null : folder.get().toAbsolutePath().normalize().toString();
-        String clearedFor = cleared && folder.isPresent() ? folder.get().toAbsolutePath().normalize().toString() : null;
-        if (cleared == endingCleared && own == endingReadOf && Objects.equals(readFor, endingReadFor)
-                && Objects.equals(clearedFor, endingClearedFor)) {
-            return;
-        }
-        if (cleared) {
-            endingCleared = true;
-            endingReadOf = own;
-            endingReadFor = readFor;
-            endingClearedFor = clearedFor;
-            if (keptEndingFor != null && keptEndingFor.equals(clearedFor)) {
-                keepTheEndingPanel();
-            } else {
-                // nothing shown for this working directory before it was held, or another was chosen (ADR-460 §3, §7)
-                keptEndingFor = null;
-                takeTheEndingPanelAway();
+            case CLEARED -> {
+                if (keptEndingFor != null && reading.folder().isPresent() && keptEndingFor.equals(reading.folder().get())) {
+                    keepTheEndingPanel();
+                } else {
+                    // nothing shown for this working directory before it was held, or another was chosen (ADR-460 §3, §7)
+                    keptEndingFor = null;
+                    takeTheEndingPanelAway();
+                }
             }
-            return;
-        }
-        endingClearedFor = null;
-        Optional<EndingPanel.Said> said;
-        if (own != null) {
-            Optional<InvocationReportFile.Report> report = state.watchedChild()
-                    .flatMap(child -> theChildsOwnReport(folder.get(), child));
-            said = Optional.of(EndingPanel.ofTheChild(own, report, noticedAt, ZoneId.systemDefault()));
-        } else {
-            Optional<EndingPanel.Said> earlier;
-            try {
-                Optional<InvocationReportFile.Report> report = theReportAtTheTop(folder.get());
-                earlier = report.flatMap(each -> EndingPanel.ofAnEarlier(each, ZoneId.systemDefault()));
-            } catch (RuntimeException unreadable) {
-                // a report that cannot be read or drawn is no panel, and must not leave the last folder's ending standing
-                earlier = Optional.empty();
+            case READ -> {
+                if (reading.said().isEmpty() || reading.folder().isEmpty()) {
+                    takeTheEndingPanelAway();
+                    return;
+                }
+                endingPanel.shows(reading.said().get(), Path.of(reading.folder().get()), reading.logsThere());
+                keptEndingFor = reading.folder().get();
+                showTheEndingsTab();
             }
-            said = earlier;
         }
-        // cached only once the reading is worked out, so a throw above cannot leave a stale reading standing
-        endingCleared = false;
-        endingReadOf = own;
-        endingReadFor = readFor;
-        if (said.isEmpty()) {
-            takeTheEndingPanelAway();
-            return;
-        }
-        endingPanel.shows(said.get(), folder.get());
-        keptEndingFor = readFor;
-        showTheEndingsTab();
     }
 
     /**
@@ -2210,65 +2209,25 @@ final class Cockpit {
         }
     }
 
-    /** The working directory's {@code report.json}, empty where it is not there, cannot be read, is not that JSON or is of a format not read. */
-    private static Optional<InvocationReportFile.Report> theReportAtTheTop(Path folder) {
-        try {
-            Path file = folder.resolve(InvocationReportFile.FILE_NAME);
-            if (!Files.isRegularFile(file)) {
-                return Optional.empty();
-            }
-            InvocationReportFile.Report report = InvocationReportFile.read(Files.readString(file, StandardCharsets.UTF_8));
-            return isThatJson(report) ? Optional.of(report) : Optional.empty();
-        } catch (IOException | IllegalArgumentException | UncheckedIOException unreadable) {
-            return Optional.empty();
-        }
-    }
-
     /**
-     * Whether {@code report}, read as of the format, is that JSON as far as the window draws it (ADR-362 §8): an
-     * invocation with its start and its last write, every step named and every fault typed.
+     * Draws the report of the invocation the window watches (ADR-362 §8) as the snapshot read it: its own child's while
+     * that runs, once as it ends, and a foreign holder's while its holder line is held. A report is drawn only where it is
+     * that invocation's; until then the rows, the legs and the charts stand as before any report. The stale mark is
+     * drawn from the toolkit's own clock at each snapshot drawn.
      */
-    private static boolean isThatJson(InvocationReportFile.Report report) {
-        return report.invocation() != null
-                && report.invocation().started() != null
-                && report.invocation().writtenAt() != null
-                && (report.steps() == null || report.steps().stream().allMatch(each -> each != null && each.name() != null))
-                && (report.faults() == null || report.faults().stream().allMatch(each -> each != null && each.type() != null));
-    }
-
-    /** The report at the top of {@code folder} where it is {@code child}'s own, as ADR-362 §8 accepts it. */
-    private static Optional<InvocationReportFile.Report> theChildsOwnReport(Path folder, ControlPanelState.Watched child) {
-        return theReportAtTheTop(folder).filter(report -> report.invocation() != null
-                && report.invocation().pid() == child.pid()
-                && !report.invocation().started().isBefore(child.notBefore().truncatedTo(ChronoUnit.MILLIS)));
-    }
-
-    /**
-     * Reads the working directory's {@code report.json} for the invocation the window watches (ADR-362 §8): its own
-     * child's while that runs, once as it ends, and a foreign holder's while its holder line is held. A report is drawn
-     * only where it is that invocation's; until then the rows, the legs and the charts stand as before any report.
-     */
-    private void readReport(boolean runs, Optional<Ending> ending, ControlPanelState.Holders holders) {
-        Optional<Path> folder = workingDirectory();
+    private void drawTheReport(Snapshot snapshot, Optional<Ending> ending, ControlPanelState.Holders holders) {
+        Optional<Path> folder = snapshot.asked().workingDirectory();
         if (folder.isEmpty()) {
             return;
         }
-        Optional<ControlPanelState.Watched> child = state.watchedChild();
-        boolean justEnded = ending.isPresent() && ending.get() != reportedEnding;
-        ControlPanelState.Watched who;
-        boolean ownChild = child.isPresent() && (runs || justEnded);
-        if (ownChild) {
-            who = child.get();
-        } else {
-            Optional<ControlPanelState.Watched> foreign = state.watchedHolder(folder);
-            if (foreign.isEmpty()) {
-                // no invocation is watched: its holder let go, or it ended; nothing of it stands in the header (ADR-432 §8)
-                live.hide();
-                watching = null;
-                return;
-            }
-            who = foreign.get();
+        if (snapshot.watched().isEmpty()) {
+            // no invocation is watched: its holder let go, or it ended; nothing of it stands in the header (ADR-432 §8)
+            live.hide();
+            watching = null;
+            return;
         }
+        ControlPanelState.Watched who = snapshot.watched().get();
+        boolean ownChild = snapshot.ownChild();
         boolean fresh = !who.equals(watching);
         if (fresh) {
             if (ownChild) {
@@ -2283,69 +2242,46 @@ final class Cockpit {
             steps.show(InvocationReportFile.Report.none());
             // the Architecture window is cleared with the steps chart, until the new invocation's report is read
             architectureWindow.show(InvocationReportFile.Report.none(), null);
-            readStepCharts();
             live.says(InvocationsStatusLine.WAITING);
-            ticksSinceProgress = options.intervalSeconds();
         }
-        if (!ownChild) {
-            justEnded = false;
-        }
-        ticksSinceProgress++;
-        if (!fresh && !justEnded && ticksSinceProgress < options.intervalSeconds()) {
+        Snapshot.ReportReading reading = snapshot.report();
+        if (reading.read() == drawnReport) {
             live.refreshStale(Instant.now());
             return;
         }
-        ticksSinceProgress = 0;
-        String how = ownChild && ending.isPresent() ? childWords(false, ending)
-                : ownChild ? "" : "held by " + holders.workingDirectory().orElse("another invocation");
-        readStepCharts();
-        boolean drawn = readOnce(folder.get(), who, justEnded, how, ownChild ? ending : Optional.empty());
+        drawnReport = reading.read();
+        boolean drawn = drawTheReportRead(reading);
         watchedReportDrawn = watchedReportDrawn || drawn;
-        if (justEnded) {
-            reportedEnding = ending.get();
+        if (reading.childEnded()) {
             // the ending panel says how it ended, whether or not a report of its own was drawn (ADR-432 §8)
             live.hide();
         }
     }
 
-    /** Reads the file once; whether a report that is the watched invocation's was drawn. */
-    private boolean readOnce(Path folder, ControlPanelState.Watched who, boolean childEnded, String howItEnded,
-            Optional<Ending> endingOfItsChild) {
-        try {
-            Path file = folder.resolve(InvocationReportFile.FILE_NAME);
-            if (!Files.isRegularFile(file)) {
-                return false;
-            }
-            InvocationReportFile.Report report = InvocationReportFile.read(Files.readString(file, StandardCharsets.UTF_8));
-            if (!isThatJson(report)) {
-                return false;
-            }
-            InvocationReportFile.Invocation invocation = report.invocation();
-            if (invocation.pid() != who.pid()
-                    || invocation.started().isBefore(who.notBefore().truncatedTo(ChronoUnit.MILLIS))) {
-                return false;
-            }
-            if (endingOfItsChild.isPresent() && report.closing() != null) {
-                // how its child ended is the closing line of the report it wrote, not the last line of its output (ADR-362 section 8)
-                closedAs = endingOfItsChild.get();
-                closingOfItsReport = report.closing();
-                howItEnded = childWords(false, endingOfItsChild);
-            }
-            outputPanel.fileNamedBy(folder, invocation.id(), state::letGo);
-            // a child that ended before its last write leaves no step of its report running (ADR-387 section 1)
-            String endedAs = childEnded && endingOfItsChild.isPresent() && !report.ended()
-                    ? endingOfItsChild.get().howItEnded() == HowItEnded.STOPPED ? StepsChart.STOPPED : StepsChart.FAILED
-                    : null;
-            steps.show(report, endedAs);
-            architectureWindow.show(report, endedAs);
-            live.shows(report, Instant.now(), childEnded);
-            return true;
-        } catch (InvocationReportFile.FormatNotKnownException notKnown) {
-            say(notKnown.getMessage());
-        } catch (IOException | IllegalArgumentException unreadable) {
-            // a file not there, not readable or not that JSON leaves the window as it was
+    /** Draws the report read; whether a report that is the watched invocation's was drawn. */
+    private boolean drawTheReportRead(Snapshot.ReportReading reading) {
+        if (reading.notKnown().isPresent()) {
+            say(reading.notKnown().get());
+            return false;
         }
-        return false;
+        if (reading.accepted().isEmpty()) {
+            return false;
+        }
+        InvocationReportFile.Report report = reading.accepted().get();
+        Optional<Ending> endingOfItsChild = reading.endingOfItsChild();
+        if (endingOfItsChild.isPresent() && report.closing() != null) {
+            // how its child ended is the closing line of the report it wrote, not the last line of its output (ADR-362 section 8)
+            closedAs = endingOfItsChild.get();
+            closingOfItsReport = report.closing();
+        }
+        // a child that ended before its last write leaves no step of its report running (ADR-387 section 1)
+        String endedAs = reading.childEnded() && endingOfItsChild.isPresent() && !report.ended()
+                ? endingOfItsChild.get().howItEnded() == HowItEnded.STOPPED ? StepsChart.STOPPED : StepsChart.FAILED
+                : null;
+        steps.show(report, endedAs);
+        architectureWindow.show(report, endedAs);
+        live.shows(report, Instant.now(), reading.childEnded());
+        return true;
     }
 
     /** Whether the child runs now, which closing the window asks about once (ADR-344 §7). */
@@ -2360,7 +2296,7 @@ final class Cockpit {
 
     /** Where the window is closed: the clock stops with it. */
     void closed() {
-        timeline.stop();
+        reading.stop();
         clock.stop();
         profileWindow.close();
         analysisReportsWindow.close();

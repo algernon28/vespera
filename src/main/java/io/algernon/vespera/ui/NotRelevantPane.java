@@ -24,11 +24,15 @@ final class NotRelevantPane {
     private final ControlPanelState state;
     private final Dialogs dialogs;
     private final WorkingFolders folders;
+    private final Runnable reload;
     private final ListView<String> notRelevantList = new ListView<>();
     private final TextField notRelevantFolder = new TextField();
     private final SelectableText.Wrapping notRelevantOutcome = SelectableText.wrapping("");
+    private final List<Node> controls = new ArrayList<>();
 
-    NotRelevantPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders) {
+    /** {@code reload} asks the working directory's files again, as every save does (ADR-469 §10). */
+    NotRelevantPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders, Runnable reload) {
+        this.reload = reload;
         this.state = state;
         this.dialogs = dialogs;
         this.folders = folders;
@@ -52,6 +56,7 @@ final class NotRelevantPane {
         remove.setId("not-relevant-remove");
         remove.setOnAction(event -> changeNotRelevant(false, notRelevantList.getSelectionModel().getSelectedItem()));
         notRelevantOutcome.setId("not-relevant-outcome");
+        controls.addAll(List.of(notRelevantList, notRelevantFolder, browse, add, remove));
         Captions.on(notRelevantList, "Folders not relevant are still read: the documents of relevance-labels.yaml below them are"
                 + " labelled not relevant, and no run changes.");
         VBox pane = new VBox(SelectableText.line("Folders not relevant"), notRelevantList,
@@ -71,13 +76,25 @@ final class NotRelevantPane {
         return absolute.toString().replace('\\', '/');
     }
 
-    /** Draws the list the working directory's file holds, or says why it cannot be read. */
-    void draw() {
-        try {
-            notRelevantList.getItems().setAll(NotRelevantFolders.read(folders.readFile(NotRelevantFolders.FILE_NAME)));
-        } catch (IOException | IllegalArgumentException unreadable) {
+    /** Holds no folder not relevant and says nothing, as another working directory is chosen (ADR-469 §8). */
+    void clear() {
+        notRelevantList.getItems().clear();
+        notRelevantFolder.clear();
+        notRelevantOutcome.setText("");
+    }
+
+    /** Disables the list, its field, Browse, Add and Remove, or enables them as a snapshot of the act is drawn. */
+    void disable(boolean disabled) {
+        controls.forEach(control -> control.setDisable(disabled));
+    }
+
+    /** Draws the list the working directory's file holds as the snapshot read it, or says why it could not be read. */
+    void draw(Snapshot.WorkingFiles files) {
+        if (!files.notRelevantProblem().isEmpty()) {
             notRelevantList.getItems().clear();
-            notRelevantOutcome.setText(String.valueOf(unreadable.getMessage()));
+            notRelevantOutcome.setText(files.notRelevantProblem());
+        } else {
+            notRelevantList.getItems().setAll(files.notRelevantFolders());
         }
     }
 
@@ -143,7 +160,8 @@ final class NotRelevantPane {
             notRelevantFolder.clear();
         }
         Path file = folder.get().resolve(NotRelevantFolders.FILE_NAME);
-        draw();
+        // the list is read again by the reader's next look and drawn from its snapshot (ADR-469 §10)
+        reload.run();
         notRelevantOutcome.setText(answered[0]
                 ? "the folders not relevant are saved in " + file + ", and the " + counts[0] + " documents of relevance-labels.yaml labelled: "
                         + counts[1] + " not relevant, " + (counts[0] - counts[1]) + " relevant"

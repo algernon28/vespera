@@ -16,7 +16,9 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -48,12 +50,14 @@ import org.springframework.batch.infrastructure.item.ItemStreamReader;
  * read, until the window holds {@link ExtractionJobConfiguration#LOOKAHEAD} occurrences beyond the one
  * it is about to return or the delegate has no more, and then returns the oldest. So the occurrences
  * of the next chunk are already dispatched while this chunk's last ones are taken and while the chunk
- * commits, and the workers have those to convert at both. Nothing more is dispatched until the next
- * chunk's reads begin, since this class dispatches only in {@link #read}. Spring Batch's own read-ahead
+ * commits, and the workers have those to convert at both. Spring Batch's own read-ahead
  * still sits on top: {@code ChunkOrientedStep} reads a whole chunk -- {@link ExtractionJobConfiguration#CHUNK_SIZE}
  * calls to {@link #read} -- before it processes the first item of it ({@code processChunkSequentially},
- * read against {@code spring-batch-core} 6.0.5). What is dispatched and not yet taken is therefore at
- * most one chunk and the window. Verdicts commit chunk by chunk as they always have, and occurrences
+ * read against {@code spring-batch-core} 6.0.5). Dispatch happens in {@link #read} and, on the same
+ * thread, in {@link PendingConversions#take} while it waits on a call not yet answered, which tops the
+ * workers up and reads no further than {@link ExtractionJobConfiguration#MOST_DISPATCHED_AND_NOT_TAKEN}
+ * occurrences dispatched and not taken (ADR-466). What is dispatched and not yet taken is therefore at
+ * most that bound, and the calls unanswered at once at most a chunk and the window. Verdicts commit chunk by chunk as they always have, and occurrences
  * are returned in the delegate's order, so the processor takes them in that order whatever order their
  * calls finish in. A Docling that stops answering fails its in-flight calls as a block that the
  * processor then observes consecutively -- which is the order ADR-140 section 2 defines both streaks
@@ -75,7 +79,8 @@ import org.springframework.batch.infrastructure.item.ItemStreamReader;
  *
  * <p>A file this reader cannot hash is no longer a failure of the step (ADR-210 section 5, which amends
  * ADR-206 section 7): the reader asks whether the corpus root can still be listed, which stops the step
- * from {@link #read} if it cannot, and otherwise files the occurrence in {@link PendingConversions} as one
+ * from {@link #read} if it cannot, or from {@link PendingConversions#take} while it waits and reads
+ * (ADR-466 section 7), and otherwise files the occurrence in {@link PendingConversions} as one
  * that could not be read, with the cause, and dispatches no call. The processor finds it there before it
  * hashes anything and gives it its verdict on its turn.
  *
@@ -113,10 +118,18 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
 
     /**
      * The occurrences already read from the delegate and already dispatched, in the order read, the
-     * next one to hand over first (ADR-176). Holds up to {@link ExtractionJobConfiguration#LOOKAHEAD}
-     * beyond the one {@link #read} is about to return.
+     * next one to hand over first (ADR-176). {@link #read} keeps {@link
+     * ExtractionJobConfiguration#LOOKAHEAD} beyond the one it is about to return, and reading while
+     * waiting adds to it, up to {@link ExtractionJobConfiguration#MOST_DISPATCHED_AND_NOT_TAKEN}
+     * (ADR-466); {@link #read} hands over from it, reading nothing, until it is back down to the window.
      */
     private final Queue<OccurrenceId> readAhead = new ArrayDeque<>();
+
+    /** Raised by {@link #close}; nothing is read from the delegate after it. */
+    private volatile boolean closed;
+
+    /** The width: how many dispatched calls may be unanswered before reading while waiting stops. */
+    private final int width;
 
     /** Raised when the delegate first returns {@code null}, so it is never read again. */
     private boolean delegateExhausted;
@@ -139,6 +152,7 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
         this.extractorIdentitySource = extractorIdentity;
         this.stageRuns = stageRuns;
         this.pending = pending;
+        this.width = width;
         AtomicInteger sequence = new AtomicInteger();
         this.workers = Executors.newFixedThreadPool(width, task -> {
             Thread worker = new Thread(task, "stage-2-conversion-" + sequence.incrementAndGet());
@@ -150,15 +164,54 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
     @Override
     public OccurrenceId read() throws Exception {
         while (!delegateExhausted && readAhead.size() <= ExtractionJobConfiguration.LOOKAHEAD) {
-            OccurrenceId occurrenceId = delegate.read();
-            if (occurrenceId == null) {
-                delegateExhausted = true;
-            } else {
-                dispatchIfConvertible(occurrenceId);
-                readAhead.add(occurrenceId);
-            }
+            readOneAhead();
         }
         return readAhead.poll();
+    }
+
+    /** Reads one more occurrence from the delegate and dispatches it; the delegate's end is noted, not queued. */
+    private void readOneAhead() throws Exception {
+        OccurrenceId occurrenceId = delegate.read();
+        if (occurrenceId == null) {
+            delegateExhausted = true;
+        } else {
+            dispatchIfConvertible(occurrenceId);
+            readAhead.add(occurrenceId);
+        }
+    }
+
+    /**
+     * What {@link PendingConversions#take} runs on the step thread while it waits (ADR-466 sections 1 to
+     * 3): reads and dispatches one occurrence at a time for as long as a worker is free and the bound is
+     * not reached, and nothing while a connection lost is held and not taken.
+     */
+    private void readWhileWaiting() {
+        int bound = ExtractionJobConfiguration.MOST_DISPATCHED_AND_NOT_TAKEN;
+        try {
+            while (!closed
+                    && !delegateExhausted
+                    && pending.unanswered() < width
+                    && pending.held() < bound
+                    && readAhead.size() < bound
+                    && !pending.holdsALostConnection()) {
+                readOneAhead();
+            }
+        } catch (RuntimeException | Error stops) {
+            throw stops;
+        } catch (Exception failed) {
+            throw new IllegalStateException("reading ahead while waiting for a conversion failed", failed);
+        }
+    }
+
+    /** A worker's call, which tells {@link PendingConversions} once it is complete, never before (ADR-466). */
+    private FutureTask<DoclingResponse> callOnAWorker(Callable<DoclingResponse> call) {
+        Runnable signal = pending.answeredSignal(); // on the step thread: a worker resolves no scoped bean
+        return new FutureTask<>(call) {
+            @Override
+            protected void done() {
+                signal.run();
+            }
+        };
     }
 
     private void dispatchIfConvertible(OccurrenceId occurrenceId) {
@@ -176,9 +229,10 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
             try {
                 contentHash = extractor.contentHashFor(file);
             } catch (UncheckedIOException cannotHash) {
-                // ADR-210: ask whether the archive has gone, which stops the step from read(); if it has
-                // not, file the occurrence as one that could not be read and dispatch no call. The
-                // processor gives it the verdict on its turn, so the drain's order is unchanged.
+                // ADR-210: ask whether the archive has gone, which stops the step, from read() or, while
+                // PendingConversions#take waits, from there (ADR-466 section 7); if it has not, file the
+                // occurrence as one that could not be read and dispatch no call. The processor gives it
+                // the verdict on its turn, so the drain's order is unchanged.
                 new CorpusRootCheck(stageRuns.canonicalRoot()).requireListable();
                 pending.dispatchCouldNotBeRead(occurrenceId, CorpusRootCheck.reported(cannotHash.getCause()));
                 return;
@@ -194,10 +248,13 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
             pending.dispatchCached(occurrenceId, contentHash, hit.get());
             return;
         }
+        FutureTask<DoclingResponse> call =
+                callOnAWorker(() -> extractor.convertUncached(file, resolvedFormat, subtype));
+        workers.execute(call);
         pending.dispatch(
                 occurrenceId,
                 contentHash,
-                workers.submit(() -> extractor.convertUncached(file, resolvedFormat, subtype)),
+                call,
                 response -> extractor.remember(contentHash, extractorIdentity, response));
     }
 
@@ -214,15 +271,16 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
         delegate.open(executionContext);
         opened = true;
         extractorIdentity = extractorIdentitySource.get();
+        pending.readWhileWaitingWith(this::readWhileWaiting);
     }
 
     /**
      * Delegates, although the position the delegate saves may be up to {@link
-     * ExtractionJobConfiguration#LOOKAHEAD} occurrences past the last one processed: those were read
-     * ahead and not yet handed over. That is harmless because nothing restarts this step from a saved
-     * position. The job repository is resourceless, so the saved context does not outlive the process,
-     * and a stopped stage 2 finds its place in the ledger (ADR-181 section 2): an occurrence read ahead
-     * and never committed is unrecorded, and the next invocation reads it again.
+     * ExtractionJobConfiguration#MOST_DISPATCHED_AND_NOT_TAKEN} occurrences past the last one processed:
+     * those were read ahead and not yet handed over (ADR-466). That is harmless because nothing restarts
+     * this step from a saved position. The job repository is resourceless, so the saved context does not
+     * outlive the process, and a stopped stage 2 finds its place in the ledger (ADR-181 section 2): an
+     * occurrence read ahead and never committed is unrecorded, and the next invocation reads it again.
      */
     @Override
     public void update(ExecutionContext executionContext) {
@@ -230,13 +288,15 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
     }
 
     /**
-     * Ends the workers, and drops what was read ahead and never handed over (ADR-176): the window is
-     * emptied and each of its calls is cancelled and removed from {@link PendingConversions}. Nothing
-     * was written for those occurrences, because a response is written only in {@link
-     * PendingConversions#take}.
+     * Ends the workers, and drops what was read ahead and never handed over (ADR-176): the read-ahead,
+     * every occurrence read while waiting among them (ADR-466 section 6), is emptied and each of its
+     * calls is cancelled and removed from {@link PendingConversions}. Nothing was written for those
+     * occurrences, because a response is written only in {@link PendingConversions#take}. Nothing is read
+     * after it.
      */
     @Override
     public void close() {
+        closed = true;
         try {
             if (opened) {
                 delegate.close();
@@ -245,6 +305,7 @@ class ConversionDispatch implements ItemStreamReader<OccurrenceId> {
             workers.shutdownNow();
             readAhead.forEach(pending::abandon);
             readAhead.clear();
+            pending.readWhileWaitingWith(null);
         }
     }
 }

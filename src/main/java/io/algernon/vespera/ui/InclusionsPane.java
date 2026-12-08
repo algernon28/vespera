@@ -27,14 +27,18 @@ final class InclusionsPane {
     private final NotRelevantPane notRelevant;
     private final InclusionsTree inclusions = new InclusionsTree();
     private final SelectableText.Wrapping inclusionsOutcome = SelectableText.wrapping("");
+    private final List<Node> controls = new java.util.ArrayList<>();
     private List<String> notWalkedListed = List.of();
+    /** What the snapshot last drawn read, which the tree's Reset draws again. */
+    private Snapshot.WorkingFiles lastFiles = Snapshot.WorkingFiles.NONE;
+    private Snapshot.CorpusFolders lastCorpus = Snapshot.CorpusFolders.NONE;
 
     /** {@code saved} runs after a Save has written the profile. */
     InclusionsPane(ControlPanelState state, Dialogs dialogs, WorkingFolders folders, Runnable saved) {
         this.state = state;
         this.folders = folders;
         this.saved = saved;
-        this.notRelevant = new NotRelevantPane(state, dialogs, folders);
+        this.notRelevant = new NotRelevantPane(state, dialogs, folders, saved);
     }
 
     Node content() {
@@ -45,7 +49,7 @@ final class InclusionsPane {
         inclusions.view().setId("inclusions-tree");
         save.setOnAction(event -> saveInclusions());
         reset.setOnAction(event -> {
-            draw();
+            draw(lastFiles, lastCorpus);
             inclusionsOutcome.setText("the tree is back to profile.yaml as last saved");
         });
         inclusionsOutcome.setId("inclusions-outcome");
@@ -54,37 +58,47 @@ final class InclusionsPane {
         inclusions.captionedBy(Captions.on(inclusions.view(),
                 "Untick a folder holding nothing you want. An unticked folder is never read,"
                         + " and a change makes the next walk another, so every run after it is new."));
+        controls.addAll(List.of(inclusions.view(), save, reset));
         VBox content = new VBox(inclusions.view(), inclusionsOutcome, row(save, reset), notRelevant.pane());
         content.getStyleClass().add("inclusions");
         return content;
     }
 
+    /** Draws no folder and no folder not relevant, and says nothing, as another working directory is chosen (ADR-469 §8). */
+    void clear() {
+        lastFiles = Snapshot.WorkingFiles.NONE;
+        lastCorpus = Snapshot.CorpusFolders.NONE;
+        notWalkedListed = List.of();
+        inclusions.draw(Snapshot.CorpusFolders.NONE, List.of());
+        inclusionsOutcome.setText("");
+        notRelevant.clear();
+    }
+
+    /** Disables the tree, Save, Reset and the folders not relevant, or enables them as a snapshot of the act is drawn. */
+    void disable(boolean disabled) {
+        controls.forEach(control -> control.setDisable(disabled));
+        notRelevant.disable(disabled);
+    }
+
     /**
-     * Draws the tree of the corpus root the field names, with each folder the profile's {@code foldersNotWalked} lists
-     * unticked (ADR-345 §2); a value the walk cannot read is drawn as the walk reads it, every folder ticked, and said.
+     * Draws the tree of the corpus root {@code corpus} lists, with each folder the profile's {@code foldersNotWalked}
+     * lists unticked (ADR-345 §2); a value the walk cannot read is drawn as the walk reads it, every folder ticked, and
+     * said. It reads and parses no file: it takes what the snapshot read (ADR-469 §9).
      */
-    void draw() {
-        List<String> listed = List.of();
-        try {
-            Optional<String> text = folders.readFile(ProfileEdit.FILE_NAME);
-            ProfileEdit.Stated stated = text.isEmpty() ? null
-                    : ProfileEdit.read(text.get()).get(ProfileKey.FOLDERS_NOT_WALKED);
-            if (stated != null && stated.value() != null && !stated.value().isBlank()) {
-                if (ProfileEdit.isReadable(ProfileKey.FOLDERS_NOT_WALKED, stated.value())) {
-                    listed = List.of(stated.value().split(java.util.regex.Pattern.quote(java.io.File.pathSeparator)))
-                            .stream().map(String::strip).filter(piece -> !piece.isEmpty()).toList();
-                } else {
-                    inclusionsOutcome.setText(ProfileKey.FOLDERS_NOT_WALKED.key() + " in " + ProfileEdit.FILE_NAME
-                            + " cannot be read, so the walk reads every folder and every folder is drawn ticked; a Save"
-                            + " takes the value out");
-                }
-            }
-        } catch (IOException | IllegalArgumentException unreadable) {
-            inclusionsOutcome.setText(String.valueOf(unreadable.getMessage()));
+    void draw(Snapshot.WorkingFiles files, Snapshot.CorpusFolders corpus) {
+        lastFiles = files;
+        lastCorpus = corpus;
+        List<String> listed = InclusionsTree.listedIn(files.stated());
+        if (!files.profileProblem().isEmpty()) {
+            inclusionsOutcome.setText(files.profileProblem());
+        } else if (InclusionsTree.unreadableIn(files.stated())) {
+            inclusionsOutcome.setText(ProfileKey.FOLDERS_NOT_WALKED.key() + " in " + ProfileEdit.FILE_NAME
+                    + " cannot be read, so the walk reads every folder and every folder is drawn ticked; a Save"
+                    + " takes the value out");
         }
         notWalkedListed = listed;
-        inclusions.draw(folders.corpusRoot(), listed);
-        notRelevant.draw();
+        inclusions.draw(corpus, listed);
+        notRelevant.draw(files);
     }
 
     /**

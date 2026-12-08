@@ -302,11 +302,14 @@ final class EndingPanel {
         return scroll;
     }
 
-    /** Draws {@code said}, offering the logs folder of {@code workingDirectory} where it holds one (ADR-457 §2). */
-    void shows(Said said, Path workingDirectory) {
+    /**
+     * Draws {@code said}, offering the logs folder of {@code workingDirectory} where {@code logsThere} says it holds one
+     * (ADR-457 §2); the reader looked, and this looks for nothing (ADR-469 §9).
+     */
+    void shows(Said said, Path workingDirectory, boolean logsThere) {
         draw(said);
         logs = workingDirectory.resolve("logs");
-        offer(openLogs, Files.isDirectory(logs));
+        offer(openLogs, logsThere);
     }
 
     /** Draws {@code said}, without the heading of ADR-460 §4: {@link #keepsThePrevious} puts it back. */
