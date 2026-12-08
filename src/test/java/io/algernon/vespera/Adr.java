@@ -3563,6 +3563,15 @@ public final class Adr {
     public static final String THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS = FILE
             + "0469-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
 
+    /**
+     * ADR-471 -- each look reads the row of every folder the list of working directories holds whose row its last
+     * snapshot does not, the drawing drawing a row not yet read by its folder's name alone; a folder opened in the
+     * Folders section's tree that the listing does not hold is listed by the reader and filled in place; the parent's
+     * title and the light or dark choice stay read on the toolkit's thread (amends ADR-469's Known limits and section 3).
+     */
+    public static final String A_ROW_ADDED_AND_A_FOLDER_OPENED_ARE_READ_BY_THE_READER = FILE
+            + "0471-a-row-added-and-a-folder-opened-are-read-by-the-reader-the-parents-title-and-the-theme-stay-on-the-toolkits-thread.md";
+
     private Adr() {
     }
 }
