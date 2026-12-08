@@ -3527,6 +3527,14 @@ public final class Adr {
             + "0465-a-test-of-a-caption-rests-the-pointer-and-does-not-only-read-its-text.md";
 
     /**
+     * ADR-466 -- while PendingConversions.take waits on an unanswered call, the step thread reads and dispatches,
+     * topping the workers up to the width and no further, up to 512 occurrences dispatched and not taken, and not while
+     * an answer that lost its connection waits to be taken (amends ADR-176 sections 2 and 3, ADR-184 section 7).
+     */
+    public static final String STAGE_2_KEEPS_ITS_WORKERS_FED_WHILE_IT_WAITS_ON_A_SLOW_CONVERSION = FILE
+            + "0466-stage-2-keeps-its-workers-fed-while-it-waits-on-a-slow-conversion.md";
+
+    /**
      * ADR-467 -- embedding scoring's chart {@code done}, and its {@code done} and {@code total} in the report, are the
      * letters and digits it has embedded and embeds in all, moving with each chunk of the occurrence being embedded;
      * its chart's file names them with {@code doneUnit}, the value axis says characters, and a step run again counts

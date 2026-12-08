@@ -111,10 +111,19 @@ public class ExtractionJobConfiguration {
      * chunk boundaries, so up to this many calls beyond the chunk are there to convert while a chunk's
      * last occurrences are taken and while the chunk commits. Two waves rather than one, so that a wave
      * is queued behind the one converting when the chunk's own calls are done. That it equals {@link
-     * #CHUNK_SIZE} today is a coincidence: the two are independent, and what is dispatched and not yet
-     * taken is at most a chunk plus this many.
+     * #CHUNK_SIZE} today is a coincidence: the two are independent, and the calls unanswered at once are
+     * at most a chunk plus this many; what is dispatched and not yet taken is bounded by {@link
+     * #MOST_DISPATCHED_AND_NOT_TAKEN} (ADR-466).
      */
     static final int LOOKAHEAD = 2 * CONVERSION_CONCURRENCY;
+
+    /**
+     * The most occurrences {@link ConversionDispatch} holds dispatched and not yet taken while the step
+     * waits on a slow conversion (ADR-466 section 4). It bounds the answers held on the heap, each carrying
+     * the converter's JSON, and counts answers, not bytes. A code default and not a profile value, for
+     * ADR-140 section 1's reason: it says what the machine carries and nothing about the corpus.
+     */
+    static final int MOST_DISPATCHED_AND_NOT_TAKEN = 512;
 
     /**
      * The entry the Docling image adds to Docling's {@code /version}, naming the image it was built
@@ -199,12 +208,13 @@ public class ExtractionJobConfiguration {
      * {@link ConversionDispatch} still runs on the thread the step began on, and only the Docling calls
      * it dispatches run on worker threads of their own.
      *
-     * <p>Dispatch happens from {@code read()}, and a worker runs only the Docling call: the cache
-     * lookup before it and the write after it both stay on this thread (ADR-140 section 3), so no
-     * worker ever needs a connection. Each {@code read()} keeps {@link #LOOKAHEAD} occurrences
-     * dispatched beyond the one it returns, across chunk boundaries (ADR-176), and Spring Batch reads a
-     * whole chunk before it processes any of it, so up to the width are in flight at once and nothing
-     * holds more than a chunk and that window ahead -- see {@link ConversionDispatch}'s own javadoc.
+     * <p>Dispatch happens from {@code read()} and from {@code take()} while it waits, both on the step
+     * thread, and a worker runs only the Docling call: the cache lookup before it and the write after it
+     * both stay on this thread (ADR-140 section 3), so no worker ever needs a connection. Each {@code
+     * read()} keeps {@link #LOOKAHEAD} occurrences dispatched beyond the one it returns, across chunk
+     * boundaries (ADR-176), and Spring Batch reads a whole chunk before it processes any of it, so up to
+     * the width are in flight at once; waiting on a slow conversion adds more, up to {@link
+     * #MOST_DISPATCHED_AND_NOT_TAKEN} (ADR-466) -- see {@link ConversionDispatch}'s own javadoc.
      *
      * <p>Wraps {@link #extractionReader} rather than folding into it, because the two decide separate
      * things: {@link #extractionReader} decides which occurrences this run reads at all -- the
