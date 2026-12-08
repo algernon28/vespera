@@ -56,10 +56,6 @@ class ATooltipTestRestsThePointerNotOnlyReadsTheTextTest {
     static final Map<String, String> READING_THE_WORDS_IS_ENOUGH_THERE = Map.ofEntries(
             Map.entry("EachStepHasAChartBeneathItsLegTest",
                     "claims the value words a marker's caption holds, not that it opens"),
-            Map.entry("EveryTooltipWrapsAtAReadableWidthTest",
-                    "measures the width a tooltip draws at, opening it by mouse events fired at the node itself, "
-                            + "which skip the picking RestingPointer's pointer does; moving it onto RestingPointer "
-                            + "wants that to hand over the open tooltip, not its text"),
             Map.entry("ExplanationsAreCaptionsOnMouseOverTest",
                     "claims which controls carry a caption and what it says; opening over a control is held by "
                             + "ACaptionOpensOverTheControlItExplainsTest"),
