@@ -1,6 +1,6 @@
 # ADR-456 — The output panel holds its last ten thousand lines and opens its output file, and the window never waits on its child
 
-> **Partly amended — see [ADR-468](0468-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md).** Of §2: an output file's first load and each growth are read on the window's reading thread, by `OutputFile`, and the panel draws what they read through `OutputPanel.draw`, a growth passed over in one snapshot joined to the next and held to the same bound. Of Known limits and What this does not decide: no read of the tick is made on the toolkit's thread. The rest of this record stands.
+> **Partly amended — see [ADR-469](0469-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md).** Of §2: an output file's first load and each growth are read on the window's reading thread, by `OutputFile`, and the panel draws what they read through `OutputPanel.draw`, a growth passed over in one snapshot joined to the next and held to the same bound. Of Known limits and What this does not decide: no read of the tick is made on the toolkit's thread. The rest of this record stands.
 
 - **Date**: 2026-12-06
 - **Status**: accepted on 2026-12-06.

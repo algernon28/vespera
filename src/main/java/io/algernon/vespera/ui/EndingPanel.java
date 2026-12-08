@@ -304,7 +304,7 @@ final class EndingPanel {
 
     /**
      * Draws {@code said}, offering the logs folder of {@code workingDirectory} where {@code logsThere} says it holds one
-     * (ADR-457 §2); the reader looked, and this looks for nothing (ADR-468 §9).
+     * (ADR-457 §2); the reader looked, and this looks for nothing (ADR-469 §9).
      */
     void shows(Said said, Path workingDirectory, boolean logsThere) {
         draw(said);

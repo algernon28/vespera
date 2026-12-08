@@ -7,13 +7,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import javafx.application.Platform;
@@ -54,7 +52,7 @@ import javafx.scene.layout.VBox;
  * it is given, and reads the sources its fields start from from that state (ADR-344 §3), so a cockpit a test draws
  * starts from what the test gives it. Every colour, size and space is the stylesheet's; no node here sets a style.
  * It composes the parts, each its own class, and keeps what they share: the launch fields, the plan a start is given,
- * the snapshots it draws and the asking of the working directory's files. It reads no file as it draws (ADR-468 §9): one
+ * the snapshots it draws and the asking of the working directory's files. It reads no file as it draws (ADR-469 §9): one
  * thread of the window's own, {@link ReadingClock}, takes a look a second through the {@link Reader} and builds a
  * {@link Snapshot}, which {@link Handover} gives to the toolkit's thread, and each snapshot drawn is the window's tick.
  */
@@ -103,28 +101,31 @@ final class Cockpit {
     private long startReturned;
     private ControlPanelState.Holders holdersNow = new ControlPanelState.Holders(Optional.empty(), Optional.empty());
     private boolean runsNow;
-    /** The command the last look at the child found, which the child's line says (ADR-468 §4). */
+    /** The command the last look at the child found, which the child's line says (ADR-469 §4). */
     private String commandNow = "";
-    /** The destinations whose rendering the last snapshot found drawn (ADR-468 §2). */
+    /** The destinations whose rendering the last snapshot found drawn (ADR-469 §2). */
     private List<String> renderingsNow = List.of();
     private final CheckList checkList;
     private final DownloadPanel downloads;
     private final CheckClock clock;
-    /** The reader's clock and the hand-over of what it reads (ADR-468 §1, §6). */
+    /** The reader's clock and the hand-over of what it reads (ADR-469 §1, §6). */
     private final ReadingClock reading;
     private final Handover handover;
     private final Reader reader;
-    /** The number of the operator's latest act, and how many times the working directory's files were asked again (ADR-468 §3, §7). */
+    /** The number of the operator's latest act, and how many times the working directory's files were asked again (ADR-469 §3, §7). */
     private volatile long act = 1;
     private long filesAsked;
-    /** What the next look is asked: written on the toolkit's thread alone, read by the reader's (ADR-468 §3). */
+    private long choices;
+    /** What the next look is asked: written on the toolkit's thread alone, read by the reader's (ADR-469 §3). */
     private volatile Snapshot.Asked askedNow;
     /** Set once the first snapshot is drawn: no act asks for a look before. */
     private boolean opened;
-    /** The numbers of the looks that read each part of the snapshot last drawn (ADR-468 §2). */
+    /** The numbers of the looks that read each part of the snapshot last drawn (ADR-469 §2). */
     private long drawnFiles;
     private long drawnWritten;
     private long drawnNext;
+    private long drawnCorpus;
+    private long drawnInclusionsFiles;
     private long drawnEffective;
     private long drawnRows;
     private long drawnCharts;
@@ -225,7 +226,6 @@ final class Cockpit {
     private boolean sawChild;
     private boolean wasShown;
     private Ending wantedFor;
-    private Optional<Path> foreignHoldSeenOn = Optional.empty();
 
     Cockpit(ControlPanelState state, Dialogs dialogs) {
         this(state, dialogs, new Looking(state), Platform::runLater);
@@ -233,7 +233,7 @@ final class Cockpit {
 
     /**
      * A cockpit whose first snapshot {@code reader} reads here, on the toolkit's thread, before the window is shown
-     * (ADR-468 §1), and whose later ones its thread reads, {@code toolkit} drawing each.
+     * (ADR-469 §1), and whose later ones its thread reads, {@code toolkit} drawing each.
      */
     Cockpit(ControlPanelState state, Dialogs dialogs, Reader reader, Executor toolkit) {
         this.state = state;
@@ -281,7 +281,7 @@ final class Cockpit {
         showCommandLines();
         showBadges();
         readFieldValues();
-        // the window opens drawn: its first snapshot is read here, before it is shown, through the same reader, and is no tick (ADR-468 §1)
+        // the window opens drawn: its first snapshot is read here, before it is shown, through the same reader, and is no tick (ADR-469 §1)
         askedNow = asked();
         opened = true;
         Snapshot first;
@@ -616,7 +616,7 @@ final class Cockpit {
             // the boxes may be ticked again while it runs: the destinations it names are those it was started with
             startedDestinations = kind == ControlPanelState.Start.PUBLISH ? List.copyOf(plan.destinations()) : List.of();
         }
-        // a start is an act: what the reader read before it is drawn no more (ADR-468 §7)
+        // a start is an act: what the reader read before it is drawn no more (ADR-469 §7)
         acted();
     }
 
@@ -1208,7 +1208,7 @@ final class Cockpit {
         sidebar.getPanes().add(pane);
     }
 
-    /** The fields whose text is what the reader reads the folders by (ADR-468 §3). */
+    /** The fields whose text is what the reader reads the folders by (ADR-469 §3). */
     private static final List<String> FOLDER_PROPERTIES = List.of("vespera.corpus-root", "vespera.working-dir",
             "vespera.deliverable-root");
 
@@ -1244,7 +1244,7 @@ final class Cockpit {
                 clock.now();
             }
             if (FOLDER_PROPERTIES.contains(property)) {
-                // the corpus root's, the working directory's and the deliverable root's fields are what a look is asked (ADR-468 §3, §7)
+                // the corpus root's, the working directory's and the deliverable root's fields are what a look is asked (ADR-469 §3, §7)
                 acted();
             }
         });
@@ -1283,17 +1283,20 @@ final class Cockpit {
         LaunchField deliverable = launchField("vespera.deliverable-root", true, true);
         corpus.input.textProperty().addListener((observed, was, now) -> {
             where();
-            inclusions.draw();
         });
         working.input.textProperty().addListener((observed, was, now) -> {
             where();
             analysisReportsWindow.close();
             // the rows drawn for another working directory start as they first do (ADR-377 section 3)
             List.of(profileOpen, seedOpen, wantedOpen).forEach(ProfileRow.OpenKeys::forget);
-            // a field that names the folder the form was loaded from another way is no choice of another one (ADR-468 §8)
+            // a field that names the folder the form was loaded from another way is no choice of another one (ADR-469 §8)
             boolean namesTheFormsFolder = sameFolder(profile.loadedFrom(), workingDirectory());
             settleTheEditBeforeLoading();
-            // the reader reads the new directory's files, its next invocation, effective values, charts and ending (ADR-468 §10)
+            if (!namesTheFormsFolder) {
+                // counted however the choice ends, so that one returning to the folder last read is still a choice (ADR-469 §3)
+                choices++;
+            }
+            // the reader reads the new directory's files, its next invocation, effective values, charts and ending (ADR-469 §10)
             loadFiles();
             if (!namesTheFormsFolder) {
                 clearTheWorkingDirectorysPanes();
@@ -1613,7 +1616,7 @@ final class Cockpit {
         workingDirectoryRemove.setDisable(runs || chosen == null || isTheDefault(chosen));
     }
 
-    /** Whether {@code folder} is the sources' folder, compared as text, as {@link #sameFolder} compares (ADR-468 §9). */
+    /** Whether {@code folder} is the sources' folder, compared as text, as {@link #sameFolder} compares (ADR-469 §9). */
     private boolean isTheDefault(Path folder) {
         return sameFolder(state.workingDirectories().theDefault(), Optional.of(folder));
     }
@@ -1822,7 +1825,7 @@ final class Cockpit {
     }
 
     /**
-     * Asks for the working directory's files again, as ADR-468 §10 has it: the reader reads them at its next look, and
+     * Asks for the working directory's files again, as ADR-469 §10 has it: the reader reads them at its next look, and
      * the files drawn are the snapshot's. Where the Profile window holds an edit not saved, it is asked about first, on
      * the toolkit's thread, before the look is asked for (ADR-389 §4).
      */
@@ -1860,13 +1863,13 @@ final class Cockpit {
 
     /**
      * As another working directory is chosen, the panes bound to it are cleared and disabled until a snapshot of that
-     * act is drawn (ADR-468 §8): the Profile section's content, the rows of what the next invocation wants, the Seed
+     * act is drawn (ADR-469 §8): the Profile section's content, the rows of what the next invocation wants, the Seed
      * folder's, Topics', Labels', Code sets', Outputs' and Reports' sections' content and the Profile window's form. So no
      * save is made into the working directory chosen from the form of the one before it. The list, its buttons and the
      * Folders section stay as they are.
      */
     private void clearTheWorkingDirectorysPanes() {
-        wanted.draw(Optional.empty());
+        wanted.draw(Optional.empty(), Map.of());
         profile.clear();
         seedRow.load(Optional.empty());
         seedStated = false;
@@ -1875,6 +1878,16 @@ final class Cockpit {
         outputs.load(Map.of());
         reports.draw(Map.of());
         charts.show(Map.of());
+        // the ending panel's tab is not there; the snapshot of this act draws each part again (ADR-469 §8)
+        takeTheEndingPanelAway();
+        drawnNext = -1;
+        drawnFiles = -1;
+        drawnCorpus = -1;
+        drawnInclusionsFiles = -1;
+        drawnWritten = -1;
+        drawnCharts = -1;
+        drawnEffective = -1;
+        drawnEnding = -1;
         disableTheWorkingDirectorysPanes(true);
     }
 
@@ -1889,26 +1902,16 @@ final class Cockpit {
 
     /**
      * Draws the working directory's files the snapshot read into the profile form, the seed folder, the code sets and
-     * the tree (ADR-468 §9); the profile form is left as it is where an edit not saved was kept (ADR-389 §4).
+     * the tree (ADR-469 §9); the profile form is left as it is where an edit not saved was kept (ADR-389 §4).
      */
     private void drawTheFiles(Snapshot snapshot) {
         boolean drawTheProfile = !profileKept;
         profileKept = false;
         Snapshot.WorkingFiles files = snapshot.files();
-        Map<ProfileKey, ProfileEdit.Stated> stated = Map.of();
+        Map<ProfileKey, ProfileEdit.Stated> stated = files.stated();
         String problem = files.profileProblem();
-        Optional<ProfileRepair.Analysis> notInForm = Optional.empty();
+        Optional<ProfileRepair.Analysis> notInForm = files.notInForm();
         String text = files.profile().orElse(null);
-        if (problem.isEmpty() && text != null) {
-            try {
-                notInForm = ProfileRepair.analyse(text);
-                if (notInForm.isEmpty()) {
-                    stated = ProfileEdit.read(text);
-                }
-            } catch (IllegalArgumentException unreadable) {
-                problem = String.valueOf(unreadable.getMessage());
-            }
-        }
         Map<String, Boolean> written = snapshot.written().reports();
         if (drawTheProfile) {
             profile.draw(stated, problem, notInForm, text, written);
@@ -1928,7 +1931,6 @@ final class Cockpit {
         codeSets.load(stated);
         topics.load(stated);
         outputs.load(stated);
-        inclusions.draw();
         reports.draw(written);
         where();
         showBadges();
@@ -1937,18 +1939,18 @@ final class Cockpit {
     // ---- the snapshots drawn
 
     /**
-     * What the window asks the reader to read now, from the fields as they stand (ADR-468 §3): the act's number, the
+     * What the window asks the reader to read now, from the fields as they stand (ADR-469 §3): the act's number, the
      * working directory and the corpus root as paths and as the fields hold them, the deliverable root, the progress
      * interval and how many times the files have been asked again.
      */
     private Snapshot.Asked asked() {
         return new Snapshot.Asked(act, workingDirectory(), corpusRoot(), fields.get("vespera.corpus-root").text(),
                 fields.get("vespera.working-dir").text(), fields.get("vespera.deliverable-root").text(),
-                options.intervalSeconds(), filesAsked);
+                options.intervalSeconds(), filesAsked, choices);
     }
 
     /**
-     * An act of the operator's that changes what is watched or read (ADR-468 §7): it is numbered anew, so that a snapshot
+     * An act of the operator's that changes what is watched or read (ADR-469 §7): it is numbered anew, so that a snapshot
      * read before it is not drawn, and a look is asked for at once.
      */
     private void acted() {
@@ -1980,7 +1982,7 @@ final class Cockpit {
 
     /**
      * Draws {@code snapshot} and nothing else: it compares the snapshot with what it drew and changes nodes alone, and
-     * reads no file nor calls anything that reads one (ADR-468 §9). Each snapshot drawn is the window's tick.
+     * reads no file nor calls anything that reads one (ADR-469 §9). Each snapshot drawn is the window's tick.
      */
     private void refresh(Snapshot snapshot) {
         boolean showing = root.getScene() != null && root.getScene().getWindow() != null
@@ -2026,7 +2028,7 @@ final class Cockpit {
         }
         if (snapshot.next().read() != drawnNext) {
             drawnNext = snapshot.next().read();
-            drawTheNextInvocation(snapshot.next().next());
+            drawTheNextInvocation(snapshot.next().next(), snapshot);
         }
         if (snapshot.files().read() != drawnFiles) {
             drawnFiles = snapshot.files().read();
@@ -2040,6 +2042,11 @@ final class Cockpit {
             seedRow.showReports(written);
             reports.draw(written);
         }
+        if (snapshot.corpusFolders().read() != drawnCorpus || snapshot.files().read() != drawnInclusionsFiles) {
+            drawnCorpus = snapshot.corpusFolders().read();
+            drawnInclusionsFiles = snapshot.files().read();
+            inclusions.draw(snapshot.files(), snapshot.corpusFolders());
+        }
         if (snapshot.rows().read() != drawnRows) {
             drawnRows = snapshot.rows().read();
             showTheRowsRead(snapshot.rows().rows());
@@ -2048,7 +2055,7 @@ final class Cockpit {
             drawnCharts = snapshot.charts().read();
             charts.show(snapshot.charts().kept());
         }
-        // the snapshot is of the act the window is at: the panes bound to the working directory are drawn from it (ADR-468 §8)
+        // the snapshot is of the act the window is at: the panes bound to the working directory are drawn from it (ADR-469 §8)
         disableTheWorkingDirectorysPanes(false);
         child.setText(childWords(runs, ending));
         drawTheReport(snapshot, ending, holders);
@@ -2077,13 +2084,13 @@ final class Cockpit {
     /**
      * Whether the child runs, by {@code look}, the one look at it the window draws from: a look of its own asking
      * whether it runs, taken a moment before, could find running a child the look at its ending then finds ended, and
-     * the drawing show it running beside its own ending (ADR-468 §4, ADR-278 section 5).
+     * the drawing show it running beside its own ending (ADR-469 §4, ADR-278 section 5).
      */
     private boolean runs(ControlPanelState.Look look) {
         return look.runs();
     }
 
-    /** What the folder fields say of their folders, as the reader read them for the text the fields held then (ADR-468 §2). */
+    /** What the folder fields say of their folders, as the reader read them for the text the fields held then (ADR-469 §2). */
     private void showTheFoldersStatuses(Snapshot snapshot) {
         Snapshot.Statuses statuses = snapshot.statuses();
         showStatus("vespera.corpus-root", snapshot.asked().corpusRootText(), statuses.corpusRootField());
@@ -2099,8 +2106,8 @@ final class Cockpit {
     }
 
     /** Draws a row for each value the next invocation wants, and outlines them in the Profile window's form (ADR-404 §2). */
-    private void drawTheNextInvocation(Optional<NextInvocation> next) {
-        wanted.draw(next);
+    private void drawTheNextInvocation(Optional<NextInvocation> next, Snapshot snapshot) {
+        wanted.draw(next, snapshot.files().stated());
         profile.ask(next.map(NextInvocation::wants).orElse(List.of()));
     }
 
@@ -2126,7 +2133,7 @@ final class Cockpit {
     // ---- the ending panel (ADR-417)
 
     /**
-     * Draws the ending panel as the snapshot's reading says (ADR-468 §2, ADR-417 §2, ADR-454, ADR-460): that no working
+     * Draws the ending panel as the snapshot's reading says (ADR-469 §2, ADR-417 §2, ADR-454, ADR-460): that no working
      * directory is chosen; that the panel is cleared, which keeps it, under its heading, where the folder is the one whose
      * ending it showed and takes it away otherwise; or the ending read for the folder. It draws where the reading's
      * number is not the one it drew, and decides nothing of its own.
@@ -2241,9 +2248,7 @@ final class Cockpit {
             return;
         }
         drawnReport = reading.read();
-        String how = ownChild && ending.isPresent() ? childWords(false, ending)
-                : ownChild ? "" : "held by " + holders.workingDirectory().orElse("another invocation");
-        boolean drawn = drawTheReportRead(reading, how);
+        boolean drawn = drawTheReportRead(reading);
         watchedReportDrawn = watchedReportDrawn || drawn;
         if (reading.childEnded()) {
             // the ending panel says how it ended, whether or not a report of its own was drawn (ADR-432 §8)
@@ -2252,7 +2257,7 @@ final class Cockpit {
     }
 
     /** Draws the report read; whether a report that is the watched invocation's was drawn. */
-    private boolean drawTheReportRead(Snapshot.ReportReading reading, String howItEnded) {
+    private boolean drawTheReportRead(Snapshot.ReportReading reading) {
         if (reading.notKnown().isPresent()) {
             say(reading.notKnown().get());
             return false;

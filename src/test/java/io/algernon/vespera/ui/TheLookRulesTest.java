@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The rules of the reader's looks (ADR-468 §5), driven look by look with no toolkit: {@link LookRules#next} is given what
+ * The rules of the reader's looks (ADR-469 §5), driven look by look with no toolkit: {@link LookRules#next} is given what
  * each look is asked, the look at the child and the holder lines, and its plan says what that look reads. The report is
  * read as an invocation is first watched, then once every interval of looks, and at once as the window's own child ends
  * (ADR-362 §8); the ending is read only where what it is read for changed (ADR-417 §2, ADR-460).
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("958")
-@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-469", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class TheLookRulesTest {
 
     /** The progress interval Command options holds, in seconds: the reader reads the report every this many looks. */
@@ -64,7 +64,7 @@ class TheLookRulesTest {
     void theReportIsReadAsAnInvocationIsFirstWatchedThenEveryIntervalOfLooksAndAsItsChildEnds(@TempDir Path folder)
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
-        Snapshot.Asked asked = asked(folder, 1, working, 0);
+        Snapshot.Asked asked = asked(folder, 1, working, 0, 0);
         LookRules rules = new LookRules();
 
         List<Boolean> ofTheChild = new ArrayList<>();
@@ -93,18 +93,18 @@ class TheLookRulesTest {
         LookRules rules = new LookRules();
 
         List<Boolean> read = new ArrayList<>();
-        read.add(rules.next(asked(folder, 1, first, 0), NO_CHILD, NOBODY).readsTheEnding());
-        read.add(rules.next(asked(folder, 1, first, 0), NO_CHILD, NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 1, first, 0, 0), NO_CHILD, NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 1, first, 0, 0), NO_CHILD, NOBODY).readsTheEnding());
         // a save of the profile: an act, and the files asked again, the working directory the same
-        read.add(rules.next(asked(folder, 2, first, 1), NO_CHILD, NOBODY).readsTheEnding());
-        read.add(rules.next(asked(folder, 3, second, 1), NO_CHILD, NOBODY).readsTheEnding());
-        read.add(rules.next(asked(folder, 3, second, 1), NO_CHILD, ANOTHER_PROCESS_HOLDS).readsTheEnding());
-        read.add(rules.next(asked(folder, 3, second, 1), NO_CHILD, ANOTHER_PROCESS_HOLDS).readsTheEnding());
-        read.add(rules.next(asked(folder, 3, second, 1), NO_CHILD, NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 2, first, 1, 0), NO_CHILD, NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 3, second, 1, 1), NO_CHILD, NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 3, second, 1, 1), NO_CHILD, ANOTHER_PROCESS_HOLDS).readsTheEnding());
+        read.add(rules.next(asked(folder, 3, second, 1, 1), NO_CHILD, ANOTHER_PROCESS_HOLDS).readsTheEnding());
+        read.add(rules.next(asked(folder, 3, second, 1, 1), NO_CHILD, NOBODY).readsTheEnding());
         // Run pressed on the second working directory
-        read.add(rules.next(asked(folder, 4, second, 1), running(THE_CHILD), NOBODY).readsTheEnding());
-        read.add(rules.next(asked(folder, 4, second, 1), ended(THE_CHILD), NOBODY).readsTheEnding());
-        read.add(rules.next(asked(folder, 4, second, 1), ended(THE_CHILD), NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 4, second, 1, 1), running(THE_CHILD), NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 4, second, 1, 1), ended(THE_CHILD), NOBODY).readsTheEnding());
+        read.add(rules.next(asked(folder, 4, second, 1, 1), ended(THE_CHILD), NOBODY).readsTheEnding());
 
         claim("over ten looks the ending is read at the first, as the window opens; not at the second, nothing changed;"
                         + " not at the third, a save of the profile; at the fourth, another working directory chosen; not"
@@ -113,11 +113,44 @@ class TheLookRulesTest {
                 () -> assertThat(read).containsExactly(true, false, false, true, false, false, true, false, true, false));
     }
 
-    /** What a look is asked: the act {@code act}, the working directory {@code working}, and the files asked {@code filesAsked} times. */
-    private static Snapshot.Asked asked(Path folder, long act, Path working, long filesAsked) {
+    /** What one look's plan reads of the working directory: the ending, the next invocation's file and the files. */
+    private record Reads(boolean ending, boolean next, boolean files) {
+    }
+
+    @Test
+    @Story("The window reads the working directory as often as it must and no more")
+    @DisplayName("Choosing another working directory and then the first again, between two readings, reads the first again as a choice")
+    void aChoiceThatReturnsBetweenTwoLooksToTheFolderLastLookedAtIsAChoice(@TempDir Path folder) throws Exception {
+        Path first = Files.createDirectories(folder.resolve("first"));
+        LookRules rules = new LookRules();
+
+        List<Reads> read = new ArrayList<>();
+        read.add(reads(rules.next(asked(folder, 1, first, 0, 0), NO_CHILD, NOBODY)));
+        read.add(reads(rules.next(asked(folder, 1, first, 0, 0), NO_CHILD, NOBODY)));
+        // the second working directory chosen, then the first again, both between this look and the last
+        read.add(reads(rules.next(asked(folder, 3, first, 0, 2), NO_CHILD, NOBODY)));
+        read.add(reads(rules.next(asked(folder, 3, first, 0, 2), NO_CHILD, NOBODY)));
+
+        claim("over four looks at the same working directory, the ending, the next invocation's file and the profile are"
+                        + " read at the first, as the window opens; not at the second; all three at the third, another"
+                        + " working directory having been chosen and then this one again since the second; and none at"
+                        + " the fourth",
+                () -> assertThat(read).containsExactly(new Reads(true, true, true), new Reads(false, false, false),
+                        new Reads(true, true, true), new Reads(false, false, false)));
+    }
+
+    private static Reads reads(LookRules.Plan plan) {
+        return new Reads(plan.readsTheEnding(), plan.readsTheNextInvocation(), plan.readsTheFiles());
+    }
+
+    /**
+     * What a look is asked: the act {@code act}, the working directory {@code working}, the files asked
+     * {@code filesAsked} times and a working directory chosen {@code choices} times.
+     */
+    private static Snapshot.Asked asked(Path folder, long act, Path working, long filesAsked, long choices) {
         Path corpus = folder.resolve("corpus");
         return new Snapshot.Asked(act, Optional.of(working), Optional.of(corpus), corpus.toString(), working.toString(),
-                "", INTERVAL, filesAsked);
+                "", INTERVAL, filesAsked, choices);
     }
 
     /** The look at the window's child {@code pid}, started and running. */

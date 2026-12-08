@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The window's {@link Reader} (ADR-468 §5): holds a {@link LookRules} and an output file's reading (§9), reads what the
+ * The window's {@link Reader} (ADR-469 §5): holds a {@link LookRules} and an output file's reading (§9), reads what the
  * plan of each look says, carries the rest from its last snapshot and builds the next. Every file system call the
  * window's tick once made on the toolkit's thread is made here, on the reader's: the sizes of {@code vespera.db} and its
  * write-ahead log, the holder lines, {@code profile.yaml} for the models in force, the renderings drawn, the folders'
@@ -70,14 +70,11 @@ final class Looking implements Reader {
         Snapshot.WorkingFiles files = before.files();
         Snapshot.Written written = before.written();
         if (plan.readsTheFiles()) {
-            Optional<String> notRelevant = Optional.empty();
-            String notRelevantProblem = "";
-            try {
-                notRelevant = WorkingFolders.read(folder, NotRelevantFolders.FILE_NAME);
-            } catch (IOException | RuntimeException unreadable) {
-                notRelevantProblem = String.valueOf(unreadable.getMessage());
-            }
-            files = new Snapshot.WorkingFiles(look, profile, profileProblem, notRelevant, notRelevantProblem);
+            files = parsed(profile, profileProblem, folder);
+        }
+        Snapshot.CorpusFolders corpusFolders = before.corpusFolders();
+        if (plan.readsTheCorpusFolders()) {
+            corpusFolders = listCorpusFolders(asked.corpusRoot(), InclusionsTree.listedIn(files.stated()));
         }
         if (plan.readsTheFiles() || plan.readsTheRows()) {
             written = new Snapshot.Written(look, WorkingFolders.writtenReports(folder));
@@ -156,8 +153,8 @@ final class Looking implements Reader {
             output = outputFile.grown();
         }
 
-        Snapshot read = new Snapshot(look, asked.act(), asked, child, holders, databaseBytes, models, renderings,
-                statuses, plan.watched(), plan.ownChild(), report, charts, files, written, next, effective, rows,
+        Snapshot read = new Snapshot(look, asked.act(), asked, child, holders, databaseBytes, models, List.copyOf(renderings),
+                statuses, plan.watched(), plan.ownChild(), report, charts, files, corpusFolders, written, next, effective, rows,
                 ending, output);
         last = read;
         return read;
@@ -206,6 +203,67 @@ final class Looking implements Reader {
                 && report.invocation().writtenAt() != null
                 && (report.steps() == null || report.steps().stream().allMatch(each -> each != null && each.name() != null))
                 && (report.faults() == null || report.faults().stream().allMatch(each -> each != null && each.type() != null));
+    }
+
+    /**
+     * The files of the working directory, parsed: what {@code ProfileEdit.read} states of {@code profile.yaml}, what
+     * {@code ProfileRepair.analyse} finds of a file not in the form, the folders not relevant, and the problem that kept
+     * either file from being read or parsed (ADR-469 §2).
+     */
+    private Snapshot.WorkingFiles parsed(Optional<String> profile, String profileProblem, Optional<Path> folder) {
+        Map<ProfileKey, ProfileEdit.Stated> stated = Map.of();
+        Optional<ProfileRepair.Analysis> notInForm = Optional.empty();
+        String problem = profileProblem;
+        if (problem.isEmpty() && profile.isPresent()) {
+            try {
+                notInForm = ProfileRepair.analyse(profile.get());
+                if (notInForm.isEmpty()) {
+                    stated = ProfileEdit.read(profile.get());
+                }
+            } catch (IllegalArgumentException unreadable) {
+                problem = String.valueOf(unreadable.getMessage());
+            }
+        }
+        Optional<String> notRelevant = Optional.empty();
+        String notRelevantProblem = "";
+        List<String> notRelevantFolders = List.of();
+        try {
+            notRelevant = WorkingFolders.read(folder, NotRelevantFolders.FILE_NAME);
+            notRelevantFolders = NotRelevantFolders.read(notRelevant);
+        } catch (IOException | RuntimeException unreadable) {
+            notRelevantProblem = String.valueOf(unreadable.getMessage());
+        }
+        return new Snapshot.WorkingFiles(look, profile, problem, stated, notInForm, notRelevant, notRelevantProblem,
+                notRelevantFolders);
+    }
+
+    /**
+     * The corpus root's folders as the Folders section's tree draws them: its first level and each folder along the path
+     * of a folder {@code notWalked} lists, sorted as the tree sorts them (ADR-469 §2).
+     */
+    private Snapshot.CorpusFolders listCorpusFolders(Optional<Path> corpusRoot, List<String> notWalked) {
+        Map<String, List<String>> subfolders = new LinkedHashMap<>();
+        if (corpusRoot.isEmpty() || !Files.isDirectory(corpusRoot.get())) {
+            return new Snapshot.CorpusFolders(look, corpusRoot, false, subfolders);
+        }
+        subfolders.put("", InclusionsTree.subfoldersOf(corpusRoot.get()));
+        for (String listed : notWalked) {
+            String[] elements = listed.split("/");
+            String at = "";
+            Path path = corpusRoot.get();
+            for (int i = 0; i < elements.length - 1; i++) {
+                String name = InclusionsTree.matching(subfolders.get(at), elements[i]);
+                if (name == null) {
+                    break;
+                }
+                at = at.isEmpty() ? name : at + "/" + name;
+                path = path.resolve(name);
+                if (!subfolders.containsKey(at)) {
+                    subfolders.put(at, InclusionsTree.subfoldersOf(path));
+                }
+            }
+        }
+        return new Snapshot.CorpusFolders(look, corpusRoot, true, subfolders);
     }
 
     private Snapshot.Statuses statuses(Snapshot.Asked asked) {

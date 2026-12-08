@@ -16,8 +16,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.Button;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextInputControl;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The window reads on a thread of its own and its toolkit's thread only draws (ADR-468): while a look of the reader's
+ * The window reads on a thread of its own and its toolkit's thread only draws (ADR-469): while a look of the reader's
  * is held, the toolkit's thread answers and the window shows the last snapshot drawn; once the look goes on, the window
  * draws what it read (§1, §9). As another working directory is chosen, the panes bound to it are cleared and disabled
  * until the look that reads it is drawn (§8, §10).
@@ -37,7 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("958")
-@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-469", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class TheWindowReadsOffTheToolkitsThreadTest {
 
     private static final String USER = System.getProperty("user.name");
@@ -54,6 +57,9 @@ class TheWindowReadsOffTheToolkitsThreadTest {
 
     /** How long the test waits for the look it armed to begin: the reader looks once a second. */
     private static final Duration A_LOOK_BEGINS_WITHIN = Duration.ofSeconds(10);
+
+    /** How long the test waits for the window to draw what a look read. */
+    private static final Duration DRAWN_WITHIN = Duration.ofSeconds(10);
 
     /** How often the toolkit is asked while the look is held. */
     private static final Duration ASKED_EVERY = Duration.ofMillis(100);
@@ -72,6 +78,28 @@ class TheWindowReadsOffTheToolkitsThreadTest {
     /** What the rows of the values wanted show, and whether they can be changed, read at one instant. */
     private record Wanted(List<String> keys, boolean disabled) {
     }
+
+    /**
+     * What the main window and the Profile window show of the working directory chosen, read at one instant: the
+     * values wanted, whether the ending's tab is there, and whether the profile's form holds rows and is disabled.
+     */
+    private record Drawn(Wanted wanted, boolean endingTab, boolean formHoldsRows, boolean formDisabled) {
+    }
+
+    /** A {@code vespera run} that ended, as its report says: completed, exit code 0, no step run. */
+    private static final String AN_ENDED_RUN = "{\"ended\":true,\"exitCode\":0,\"outcome\":\"completed\","
+            + "\"endedAt\":\"2026-12-07T10:00:00Z\",\"steps\":[]}";
+
+    /** The pids of the invocations whose reports the first and the second working directory hold. */
+    private static final long THE_FIRSTS_PID = 7_171;
+    private static final long THE_SECONDS_PID = 7_272;
+
+    /** What the list of folders not relevant draws, and whether it is disabled, read at one instant. */
+    private record NotRelevantList(List<String> folders, boolean disabled) {
+    }
+
+    /** The folder the operator adds as not relevant. */
+    private static final String NOT_RELEVANT = "a";
 
     @Test
     @Story("The window stays responsive while it reads the working directory")
@@ -126,42 +154,129 @@ class TheWindowReadsOffTheToolkitsThreadTest {
 
     @Test
     @Story("The window stays responsive while it reads the working directory")
-    @DisplayName("Choosing another working directory empties and disables the values wanted until that directory has been read, then shows its own")
+    @DisplayName("Choosing another working directory empties and disables what the window shows of it until that directory has been read, then shows its own")
     void aChoiceClearsAndDisablesTheWorkingDirectorysPanesUntilItsSnapshotIsDrawn(@TempDir Path folder) throws Exception {
         Path first = Files.createDirectories(folder.resolve("first"));
         Path second = Files.createDirectories(folder.resolve("second"));
         wants(first, THE_FIRSTS);
         wants(second, THE_SECONDS);
+        ReportFixtures.write(first, THE_FIRSTS_PID, AN_ENDED_RUN);
+        ReportFixtures.write(second, THE_SECONDS_PID, AN_ENDED_RUN);
         ControlPanelState state = aStateOver(folder);
         WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
                 USER, List.of(second), line -> { });
         state.hold(launchValues(folder, first));
         ReaderForTests reader = new ReaderForTests(state);
 
-        Wanted asItOpened;
-        Wanted whileHeld;
-        Wanted read;
+        Drawn asItOpened;
+        Drawn whileHeld;
+        Drawn read;
         try (WindowForTests window = WindowForTests.shown(state, reader)) {
-            asItOpened = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
+            window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
                     each -> each.keys().equals(List.of(THE_FIRSTS.key())));
+            window.openProfile();
+            asItOpened = awaitingDrawn(window, TheWindowReadsOffTheToolkitsThreadTest::allDrawn);
             reader.holdTheNextLook();
             try {
                 choose(window, second);
-                whileHeld = window.read(TheWindowReadsOffTheToolkitsThreadTest::wanted);
+                whileHeld = drawn(window);
             } finally {
                 reader.letGo();
             }
-            read = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
-                    each -> each.keys().equals(List.of(THE_SECONDS.key())) && !each.disabled());
+            read = awaitingDrawn(window, each -> allDrawn(each) && each.wanted().keys().equals(List.of(THE_SECONDS.key())));
         }
 
-        claim("as the window opens on the first working directory it draws the one value its file wants, enabled",
-                () -> assertThat(asItOpened).isEqualTo(new Wanted(List.of(THE_FIRSTS.key()), false)));
+        claim("as the window opens on the first working directory it draws the one value its file wants, enabled; the"
+                        + " tab of how its last command ended; and the profile's rows, enabled",
+                () -> assertThat(asItOpened).isEqualTo(
+                        new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false)));
         claim("the second working directory chosen while the reading is held: no value wanted is drawn, neither the"
-                        + " first's nor the second's, and the values wanted are disabled",
-                () -> assertThat(whileHeld).isEqualTo(new Wanted(List.of(), true)));
-        claim("once the reading goes on, the one value the second working directory's file wants is drawn, enabled",
-                () -> assertThat(read).isEqualTo(new Wanted(List.of(THE_SECONDS.key()), false)));
+                        + " first's nor the second's, and the values wanted are disabled; no tab of how a command ended is"
+                        + " there; and the profile's form holds no row and is disabled",
+                () -> assertThat(whileHeld).isEqualTo(new Drawn(new Wanted(List.of(), true), false, false, true)));
+        claim("once the reading goes on, the one value the second working directory's file wants is drawn, enabled; the"
+                        + " tab of how its last command ended is there again; and the profile's rows are drawn, enabled",
+                () -> assertThat(read).isEqualTo(
+                        new Drawn(new Wanted(List.of(THE_SECONDS.key()), false), true, true, false)));
+    }
+
+    @Test
+    @Story("The window stays responsive while it reads the working directory")
+    @DisplayName("Choosing another working directory and then the first again while a reading waits draws the first again once the reading goes on")
+    void aChoiceBackToTheFolderLastReadIsDrawnAgainOnceItsSnapshotComes(@TempDir Path folder) throws Exception {
+        Path first = Files.createDirectories(folder.resolve("first"));
+        Path second = Files.createDirectories(folder.resolve("second"));
+        wants(first, THE_FIRSTS);
+        wants(second, THE_SECONDS);
+        ReportFixtures.write(first, THE_FIRSTS_PID, AN_ENDED_RUN);
+        ReportFixtures.write(second, THE_SECONDS_PID, AN_ENDED_RUN);
+        ControlPanelState state = aStateOver(folder);
+        WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
+                USER, List.of(second), line -> { });
+        state.hold(launchValues(folder, first));
+        ReaderForTests reader = new ReaderForTests(state);
+
+        Drawn asItOpened;
+        Drawn whileHeld;
+        Drawn read;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
+                    each -> each.keys().equals(List.of(THE_FIRSTS.key())));
+            window.openProfile();
+            asItOpened = awaitingDrawn(window, TheWindowReadsOffTheToolkitsThreadTest::allDrawn);
+            reader.holdTheNextLook();
+            try {
+                reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                choose(window, second);
+                choose(window, first);
+                whileHeld = drawn(window);
+            } finally {
+                reader.letGo();
+            }
+            read = awaitingDrawn(window, TheWindowReadsOffTheToolkitsThreadTest::allDrawn);
+        }
+        Drawn drawnOfTheFirst = new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false);
+
+        claim("as the window opens on the first working directory it draws the one value its file wants, the tab of how"
+                        + " its last command ended and the profile's rows, all enabled",
+                () -> assertThat(asItOpened).isEqualTo(drawnOfTheFirst));
+        claim("the second working directory chosen and then the first again while the reading is held: nothing of"
+                        + " either is drawn, and what is left is disabled",
+                () -> assertThat(whileHeld).isEqualTo(new Drawn(new Wanted(List.of(), true), false, false, true)));
+        claim("once the readings go on, the first working directory's value wanted, the tab of how its last command"
+                        + " ended and the profile's rows are drawn again, enabled",
+                () -> assertThat(read).isEqualTo(drawnOfTheFirst));
+    }
+
+    @Test
+    @Story("The window stays responsive while it reads the working directory")
+    @DisplayName("A folder added as not relevant is drawn in the list once it is saved")
+    void aFolderAddedAsNotRelevantIsDrawnInTheList(@TempDir Path folder) throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        ControlPanelState state = aStateOver(folder);
+        state.hold(launchValues(folder, working));
+        ReaderForTests reader = new ReaderForTests(state);
+
+        NotRelevantList before;
+        NotRelevantList after;
+        String saved;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            before = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::notRelevant, each -> !each.disabled());
+            window.act(root -> {
+                WindowForTests.node(root, "not-relevant-folder", TextInputControl.class).setText(NOT_RELEVANT);
+                WindowForTests.node(root, "not-relevant-add", Button.class).fire();
+            });
+            saved = Files.readString(working.resolve(NotRelevantFolders.FILE_NAME), StandardCharsets.UTF_8);
+            after = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::notRelevant,
+                    each -> each.folders().equals(List.of(NOT_RELEVANT)));
+        }
+
+        claim("as the window opens the working directory lists no folder not relevant, and the list is enabled",
+                () -> assertThat(before).isEqualTo(new NotRelevantList(List.of(), false)));
+        claim("Add pressed with " + NOT_RELEVANT + " typed: the working directory's file lists it",
+                () -> assertThat(NotRelevantFolders.read(Optional.of(saved))).containsExactly(NOT_RELEVANT));
+        claim("and the window's list of folders not relevant draws it",
+                () -> assertThat(after).isEqualTo(new NotRelevantList(List.of(NOT_RELEVANT), false)));
     }
 
     // ---- the window
@@ -182,6 +297,46 @@ class TheWindowReadsOffTheToolkitsThreadTest {
         List<String> keys = WindowForTests.every(root, "wanted", Node.class).stream().map(Node::getId)
                 .filter(id -> id != null && id.startsWith(ROW)).map(id -> id.substring(ROW.length())).toList();
         return new Wanted(keys, rows.isDisabled());
+    }
+
+    /**
+     * What the main window and the open Profile window show of the working directory chosen, the one read just after the
+     * other; while a look is held nothing is drawn between the two.
+     */
+    private static Drawn drawn(WindowForTests window) throws Exception {
+        Wanted wanted = window.read(TheWindowReadsOffTheToolkitsThreadTest::wanted);
+        boolean endingTab = window.read(root -> HeadlessToolkit.tabWithId(root, "ending-tab").isPresent());
+        boolean[] form = window.readProfile(root -> {
+            Node body = WindowForTests.node(root, "profile-form", Node.class);
+            boolean rows = HeadlessToolkit.everyNodeUnder(body).stream()
+                    .anyMatch(each -> each.getStyleClass().contains("profile-row"));
+            return new boolean[] {rows, body.isDisabled()};
+        });
+        return new Drawn(wanted, endingTab, form[0], form[1]);
+    }
+
+    /** What {@link #drawn} reads once {@code until} holds of it, read again every tenth of a second; what it read last where {@link #DRAWN_WITHIN} passes first. */
+    private static Drawn awaitingDrawn(WindowForTests window, Predicate<Drawn> until) throws Exception {
+        long end = System.nanoTime() + DRAWN_WITHIN.toNanos();
+        Drawn seen = drawn(window);
+        while (!until.test(seen) && System.nanoTime() < end) {
+            Thread.sleep(ASKED_EVERY.toMillis());
+            seen = drawn(window);
+        }
+        return seen;
+    }
+
+    /** Whether everything {@link Drawn} reads is drawn and enabled. */
+    private static boolean allDrawn(Drawn drawn) {
+        return !drawn.wanted().keys().isEmpty() && !drawn.wanted().disabled() && drawn.endingTab()
+                && drawn.formHoldsRows() && !drawn.formDisabled();
+    }
+
+    /** The folders the list of folders not relevant draws, in order, and whether the list is disabled. */
+    @SuppressWarnings("unchecked")
+    private static NotRelevantList notRelevant(Parent root) {
+        ListView<String> list = WindowForTests.node(root, "not-relevant-list", ListView.class);
+        return new NotRelevantList(List.copyOf(list.getItems()), list.isDisabled());
     }
 
     /** Chooses {@code folder}'s row in the list of working directories, as the operator does. */

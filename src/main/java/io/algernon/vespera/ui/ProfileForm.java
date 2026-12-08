@@ -177,14 +177,14 @@ final class ProfileForm {
         profileRows.forEach(each -> each.showReports(written));
     }
 
-    /** Empties the form: the rows of the working directory read before are drawn no more (ADR-468 §8). */
+    /** Empties the form: the rows of the working directory read before are drawn no more (ADR-469 §8). */
     void clear() {
         profileRows.clear();
         titles.clear();
         profileBody.getChildren().clear();
     }
 
-    /** Disables the form, or enables it: it is disabled between the choice of another working directory and that directory's first snapshot (ADR-468 §8). */
+    /** Disables the form, or enables it: it is disabled between the choice of another working directory and that directory's first snapshot (ADR-469 §8). */
     void disable(boolean disabled) {
         profileBody.setDisable(disabled);
     }

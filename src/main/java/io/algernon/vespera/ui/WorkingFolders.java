@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 /**
  * The two folders the cockpit's fields name as they name them now, and what the working directory holds (ADR-344 §3).
  * Each is read when asked, so a part drawn before the fields are filled still reads what they say later. The files of
- * the working directory are read by the window's reader (ADR-468 §10): while a snapshot is drawn, and for the two files
+ * the working directory are read by the window's reader (ADR-469 §10): while a snapshot is drawn, and for the two files
  * the reader reads, {@link #readFile} gives what that snapshot holds, and {@link #writtenReports} and
  * {@link #effectiveValues} what it read; otherwise the file is read where it is asked for, as an act of the operator's.
  */

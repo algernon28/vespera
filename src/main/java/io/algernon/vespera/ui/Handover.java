@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * How a snapshot reaches the toolkit's thread (ADR-468 §6, §7): through an {@link AtomicReference} and one pending
+ * How a snapshot reaches the toolkit's thread (ADR-469 §6, §7): through an {@link AtomicReference} and one pending
  * flag. A snapshot offered where none is pending is posted once through the toolkit's {@link Executor}; one offered while
  * one is pending takes its place and posts nothing, so never more than one post is pending whatever the reader's pace
  * and the toolkit's, and the toolkit draws the latest snapshot offered. A snapshot that takes another's place takes its

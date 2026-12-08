@@ -1,12 +1,13 @@
 package io.algernon.vespera.ui;
 
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * One look of the window's reader, immutable (ADR-468 §2): the number of the look, what it was asked (§3), the look at
+ * One look of the window's reader, immutable (ADR-469 §2): the number of the look, what it was asked (§3), the look at
  * the child and the holder lines (§4), and what the reader read of the working directory. Every part but the output's text
  * is the state as last read, carried from look to look; a part read again carries the number of the look that read it,
  * and the drawing draws it again only where that number is not the one it drew. The output's text is what this look read,
@@ -26,7 +27,8 @@ import java.util.Optional;
  * @param ownChild whether the invocation watched is the window's own child
  * @param report the last report of the invocation watched that was accepted (ADR-362 §8)
  * @param charts the step charts
- * @param files the working directory's files
+ * @param files the working directory's files, parsed
+ * @param corpusFolders the corpus root's folders as the Folders section's tree draws them
  * @param written the reports the working directory holds
  * @param next {@code next-invocation.properties}
  * @param effective the effective values
@@ -37,11 +39,11 @@ import java.util.Optional;
 record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, ControlPanelState.HolderLook holders,
         Optional<Long> databaseBytes, DockerControl.Models models, List<String> renderings, Statuses statuses,
         Optional<ControlPanelState.Watched> watched, boolean ownChild, ReportReading report, Charts charts,
-        WorkingFiles files, Written written, Next next, Effective effective, Rows rows, EndingReading ending,
+        WorkingFiles files, CorpusFolders corpusFolders, Written written, Next next, Effective effective, Rows rows, EndingReading ending,
         Output output) {
 
     /**
-     * What the toolkit's thread asks the reader to read (ADR-468 §3), taken from the window's fields as they stand.
+     * What the toolkit's thread asks the reader to read (ADR-469 §3), taken from the window's fields as they stand.
      *
      * @param act the act's number (§7)
      * @param workingDirectory the working directory as a path
@@ -51,12 +53,13 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
      * @param deliverableRoot the deliverable root as its field holds it
      * @param intervalSeconds the progress interval Command options holds
      * @param filesAsked how many times the working directory's files have been asked again since the window opened (§10)
+     * @param choices how many times a working directory has been chosen since the window opened, however each ended (§3, §8)
      */
     record Asked(long act, Optional<Path> workingDirectory, Optional<Path> corpusRoot, String corpusRootText,
-            String workingDirectoryText, String deliverableRoot, int intervalSeconds, long filesAsked) {
+            String workingDirectoryText, String deliverableRoot, int intervalSeconds, long filesAsked, long choices) {
     }
 
-    /** The statuses of the folders as the Preflight section and the fields show them (ADR-468 §2). */
+    /** The statuses of the folders as the Preflight section and the fields show them (ADR-469 §2). */
     record Statuses(FolderStatus corpusRoot, FolderStatus workingDirectory, String corpusRootField,
             String workingDirectoryField, String deliverableRootField) {
 
@@ -79,18 +82,54 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     /** The step charts the working directory's files hold, by step (ADR-432 §4). */
     record Charts(long read, Map<String, StepChartFile.Chart> kept) {
 
+        Charts {
+            kept = Collections.unmodifiableMap(kept);
+        }
+
         static final Charts NONE = new Charts(0, Map.of());
     }
 
-    /** The profile and the not-relevant file as the working directory holds them, or what kept either from being read. */
-    record WorkingFiles(long read, Optional<String> profile, String profileProblem, Optional<String> notRelevant,
-            String notRelevantProblem) {
+    /**
+     * The working directory's files, parsed by the reader (ADR-469 §2): {@code profile.yaml}'s text, what
+     * {@code ProfileEdit.read} states of it, what {@code ProfileRepair.analyse} finds of a file not in the form, and the
+     * problem of reading or of parsing that kept it from being read; and the folders not relevant as
+     * {@code NotRelevantFolders.read} lists them, with the problem that kept that file from being read. {@code stated} is
+     * empty where there is a problem or where {@code notInForm} is present.
+     */
+    record WorkingFiles(long read, Optional<String> profile, String profileProblem,
+            Map<ProfileKey, ProfileEdit.Stated> stated, Optional<ProfileRepair.Analysis> notInForm,
+            Optional<String> notRelevant, String notRelevantProblem, List<String> notRelevantFolders) {
 
-        static final WorkingFiles NONE = new WorkingFiles(0, Optional.empty(), "", Optional.empty(), "");
+        WorkingFiles {
+            stated = Collections.unmodifiableMap(stated);
+            notRelevantFolders = Collections.unmodifiableList(notRelevantFolders);
+        }
+
+        static final WorkingFiles NONE = new WorkingFiles(0, Optional.empty(), "", Map.of(), Optional.empty(),
+                Optional.empty(), "", List.of());
+    }
+
+    /**
+     * The corpus root's folders as the Folders section's tree draws them (ADR-469 §2): {@code subfolders} is keyed by a
+     * folder's path from the corpus root with {@code /} between its names, {@code ""} for the corpus root, each the names of
+     * its subfolders sorted as the tree sorts them; it holds the corpus root and each folder along the path of a folder not
+     * walked.
+     */
+    record CorpusFolders(long read, Optional<Path> corpusRoot, boolean isFolder, Map<String, List<String>> subfolders) {
+
+        CorpusFolders {
+            subfolders = Collections.unmodifiableMap(subfolders);
+        }
+
+        static final CorpusFolders NONE = new CorpusFolders(0, Optional.empty(), false, Map.of());
     }
 
     /** Which of the reports the working directory holds (ADR-362 §10). */
     record Written(long read, Map<String, Boolean> reports) {
+
+        Written {
+            reports = Collections.unmodifiableMap(reports);
+        }
 
         static final Written NONE = new Written(0, Map.of());
     }
@@ -110,11 +149,15 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     /** What each listed folder's row said (ADR-393 §5). */
     record Rows(long read, Map<Path, WorkingDirectoryRow> rows) {
 
+        Rows {
+            rows = Collections.unmodifiableMap(rows);
+        }
+
         static final Rows NONE = new Rows(0, Map.of());
     }
 
     /**
-     * What the ending panel shows, decided whole by the reader (ADR-468 §2): that no working directory is chosen, that the
+     * What the ending panel shows, decided whole by the reader (ADR-469 §2): that no working directory is chosen, that the
      * panel is cleared for the working directory {@code folder} held or run in, or the ending read for {@code folder} as
      * {@code said}, built on the reader's thread, empty where nothing was read; {@code logsThere} whether
      * {@code <folder>/logs} is a folder. {@code read} is the number of the look at which what it says last changed.
@@ -130,7 +173,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     }
 
     /**
-     * The output's text this look read (ADR-468 §2, §6): the file it was read from, whether it is the file's first
+     * The output's text this look read (ADR-469 §2, §6): the file it was read from, whether it is the file's first
      * load, the text, and how many of the file's lines it does not hold.
      */
     record Output(Optional<Path> file, boolean firstLoad, String text, long notShown) {
@@ -141,7 +184,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
         /**
          * This text followed by {@code later}, where both are of the same file and the later is no first load: the counts
          * of the lines not held are added, and where the text holds more than {@link Child#HELD_LINES} lines, those
-         * before the last ones are taken from its head and counted with those not held (ADR-468 §6). Otherwise the later
+         * before the last ones are taken from its head and counted with those not held (ADR-469 §6). Otherwise the later
          * alone: the earlier lines were of a source the panel no longer shows.
          */
         Output then(Output later) {
@@ -180,18 +223,18 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     /** A snapshot of {@code act} and {@code look} that read nothing: what the drawing compares the first snapshot with. */
     static Snapshot empty(long act, long look) {
         return new Snapshot(look, act,
-                new Asked(act, Optional.empty(), Optional.empty(), "", "", "", 1, 0),
+                new Asked(act, Optional.empty(), Optional.empty(), "", "", "", 1, 0, 0),
                 new ControlPanelState.Look(Optional.empty(), false, Optional.empty(), "", new Child.Held(0, List.of())),
                 new ControlPanelState.HolderLook(new ControlPanelState.Holders(Optional.empty(), Optional.empty()),
                         Optional.empty()),
                 Optional.empty(), new DockerControl.Models("", ""), List.of(), Statuses.NONE, Optional.empty(), false,
-                ReportReading.NONE, Charts.NONE, WorkingFiles.NONE, Written.NONE, Next.NONE, Effective.NONE, Rows.NONE,
+                ReportReading.NONE, Charts.NONE, WorkingFiles.NONE, CorpusFolders.NONE, Written.NONE, Next.NONE, Effective.NONE, Rows.NONE,
                 EndingReading.NONE, Output.NONE);
     }
 
     /** This snapshot with {@code replacing} as its output. */
     Snapshot withOutput(Output replacing) {
         return new Snapshot(look, act, asked, child, holders, databaseBytes, models, renderings, statuses, watched,
-                ownChild, report, charts, files, written, next, effective, rows, ending, replacing);
+                ownChild, report, charts, files, corpusFolders, written, next, effective, rows, ending, replacing);
     }
 }

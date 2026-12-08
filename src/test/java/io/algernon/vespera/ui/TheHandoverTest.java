@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * How a snapshot reaches the window's drawing (ADR-468 §6, §7): {@link Handover} posts through the executor it is given,
+ * How a snapshot reaches the window's drawing (ADR-469 §6, §7): {@link Handover} posts through the executor it is given,
  * never more than one post pending, and the post draws the latest snapshot offered; a snapshot passed over gives its
  * output's lines to the next, held to the last {@link Child#HELD_LINES}; a snapshot read before the window's latest act
  * draws nothing, and its lines go to the next. The executor keeps what is posted and the test runs it, so no toolkit is
@@ -34,7 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Epic("Operation")
 @Feature("The control panel")
 @Issue("958")
-@Link(name = "ADR-468", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+@Link(name = "ADR-469", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
 class TheHandoverTest {
 
     /** The output file the snapshots read, and another one. */

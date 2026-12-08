@@ -449,7 +449,7 @@ final class ControlPanelState {
     }
 
     /**
-     * What one look at the holder lines found (ADR-468 §4): the holders {@link #holders} gives and the invocation of
+     * What one look at the holder lines found (ADR-469 §4): the holders {@link #holders} gives and the invocation of
      * another process {@link #watchedHolder} gives, both from one reading of each lock file.
      */
     record HolderLook(Holders holders, Optional<Watched> foreign) {
@@ -462,7 +462,7 @@ final class ControlPanelState {
 
     /**
      * Reads the working directory's holder line and the corpus root's, each once, and gives what {@link #holders} and
-     * {@link #watchedHolder} give from those readings (ADR-468 §4).
+     * {@link #watchedHolder} give from those readings (ADR-469 §4).
      */
     HolderLook lookAtTheHolders(Optional<Path> workingDirectory, Optional<Path> corpusRoot) {
         Optional<String> working = Optional.empty();
@@ -535,7 +535,7 @@ final class ControlPanelState {
     }
 
     /**
-     * One look at the child (ADR-468 §4, ADR-278 §5): how it ended, whether one was started, the child watched, its
+     * One look at the child (ADR-469 §4, ADR-278 §5): how it ended, whether one was started, the child watched, its
      * command and its held lines, taken at once inside the monitor.
      */
     record Look(Optional<Ending> ending, boolean started, Optional<Watched> child, String command, Child.Held held) {
@@ -546,7 +546,7 @@ final class ControlPanelState {
         }
     }
 
-    /** The look at the child that every rule of a drawing is taken from (ADR-468 §4). */
+    /** The look at the child that every rule of a drawing is taken from (ADR-469 §4). */
     synchronized Look look() {
         return new Look(ending(), child != null, watchedChild(), childCommand, held());
     }

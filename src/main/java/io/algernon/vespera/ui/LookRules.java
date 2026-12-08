@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The rules of the reader's looks (ADR-468 §5): look by look, what a look reads, from what it is asked and what the look
+ * The rules of the reader's looks (ADR-469 §5): look by look, what a look reads, from what it is asked and what the look
  * at the child and the holder lines found, holding what it must remember between looks. It names no JavaFX type and
  * reads no file: the folders it compares, it compares as text, as {@code Cockpit.sameFolder} does. The report is read as
  * an invocation is first watched, as the window's own child is seen ended, and otherwise once every
@@ -32,11 +32,12 @@ final class LookRules {
      *        child ends
      */
     record Plan(Optional<ControlPanelState.Watched> watched, boolean ownChild, boolean readsTheReport,
-            boolean readsTheEnding, boolean readsTheFiles, boolean readsTheNextInvocation, boolean readsTheRows) {
+            boolean readsTheEnding, boolean readsTheFiles, boolean readsTheNextInvocation, boolean readsTheRows,
+            boolean readsTheCorpusFolders) {
     }
 
     /**
-     * What the ending panel shows, as {@code Cockpit.showTheEnding} once decided it (ADR-468 §2): its kind, the working
+     * What the ending panel shows, as {@code Cockpit.showTheEnding} once decided it (ADR-469 §2): its kind, the working
      * directory it is for, whether that is a change from what the last look decided, the window's own child's ending
      * where it is the one to show, and the instant the window saw the child end.
      */
@@ -57,6 +58,8 @@ final class LookRules {
     private boolean seen;
     private Optional<Path> lastFolder = Optional.empty();
     private long lastFilesAsked;
+    private long lastChoices;
+    private Optional<Path> lastCorpusRoot = Optional.empty();
 
     /** Who the report is read for, the looks since it was read, and the ending it was last read for. */
     private ControlPanelState.Watched watching;
@@ -83,7 +86,9 @@ final class LookRules {
         Optional<Path> folder = asked.workingDirectory();
         boolean first = !seen;
         seen = true;
-        boolean chosen = first || !same(lastFolder, folder);
+        // a choice is the folder asked changing, or the count of choices moving: B then A between two looks is one (ADR-469 §3, §5)
+        boolean chosen = first || !same(lastFolder, folder) || asked.choices() != lastChoices;
+        boolean corpusRootChanged = first || !same(lastCorpusRoot, asked.corpusRoot());
         boolean filesAsked = asked.filesAsked() != lastFilesAsked;
         Optional<Ending> ending = child.ending();
         boolean runs = child.runs();
@@ -148,17 +153,20 @@ final class LookRules {
             noticedEnding = ending.get();
             noticedAt = Instant.now();
         }
-        boolean readsTheEnding = readsTheEnding(folder, ending, runs, ownChild, holders);
+        boolean readsTheEnding = readsTheEnding(folder, ending, runs, ownChild, holders, chosen);
 
         lastFolder = folder;
         lastFilesAsked = asked.filesAsked();
-        return new Plan(who, ownChildWatched, readsTheReport, readsTheEnding, first || chosen || filesAsked,
-                first || chosen || childEnded || foreignHoldEnded, childEnded);
+        lastChoices = asked.choices();
+        lastCorpusRoot = asked.corpusRoot();
+        boolean readsTheFiles = first || chosen || filesAsked;
+        return new Plan(who, ownChildWatched, readsTheReport, readsTheEnding, readsTheFiles,
+                first || chosen || childEnded || foreignHoldEnded, childEnded, readsTheFiles || corpusRootChanged);
     }
 
     /** Whether the ending is read: where what it is read for changed, never while an invocation runs or a hold stands (ADR-460 §1). */
     private boolean readsTheEnding(Optional<Path> folder, Optional<Ending> ending, boolean runs,
-            Optional<ControlPanelState.Watched> ownChild, ControlPanelState.HolderLook holders) {
+            Optional<ControlPanelState.Watched> ownChild, ControlPanelState.HolderLook holders, boolean chosen) {
         if (ownChild.isPresent() && ownChild.get().pid() != childSeenPid) {
             // a child this window started, seen as it runs or as it has ended: its ending is the last of the working directory now chosen
             childSeenPid = ownChild.get().pid();
@@ -166,7 +174,7 @@ final class LookRules {
             childIsStillTheLast = true;
         }
         if (folder.isEmpty() && !runs) {
-            boolean changed = !(NONE_IS_CHOSEN.equals(endingReadFor) && !endingCleared);
+            boolean changed = chosen || !(NONE_IS_CHOSEN.equals(endingReadFor) && !endingCleared);
             endingCleared = false;
             endingReadOf = null;
             endingReadFor = NONE_IS_CHOSEN;
@@ -180,7 +188,7 @@ final class LookRules {
                 ? ending.get() : null;
         String readFor = cleared ? null : named(folder.get());
         String clearedFor = cleared && folder.isPresent() ? named(folder.get()) : null;
-        if (cleared == endingCleared && own == endingReadOf && Objects.equals(readFor, endingReadFor)
+        if (!chosen && cleared == endingCleared && own == endingReadOf && Objects.equals(readFor, endingReadFor)
                 && Objects.equals(clearedFor, endingClearedFor)) {
             endingCall = new EndingCall(endingCall.kind(), false, endingCall.folder(), endingCall.own(), noticedAt);
             return false;

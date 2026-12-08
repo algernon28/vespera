@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The window's reader (ADR-468 §11) as a test gives it: {@link Looking} over the window's state, wrapped so that the
+ * The window's reader (ADR-469 §11) as a test gives it: {@link Looking} over the window's state, wrapped so that the
  * test can hold the next look until it lets it go, or do something as the next look begins, and know which thread took
  * that look. A look not armed reads at once.
  */
