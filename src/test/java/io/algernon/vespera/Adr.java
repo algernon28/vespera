@@ -3544,6 +3544,17 @@ public final class Adr {
             + "0467-embedding-scorings-done-is-the-characters-it-has-embedded-moving-with-each-chunk.md";
 
     /**
+     * ADR-468 -- an amendment of the architect's resting on which outcome a library or the platform produces at run
+     * time, where neither its documented contract nor a test of this repository fixes it, is marked unmeasured and
+     * addressed to analyst as a test to write first, the fix following what the test measures; a claim tracing this
+     * repository's code through each outcome a call's contract allows stays a probe, and one that finds its sentence
+     * false stops a merge by itself, while an unmeasured prediction stops it only once a test measures it true, the
+     * change merging until then with the test named as owed (rests on ADR-355 section 1; read with ADR-458 section 2).
+     */
+    public static final String AN_AMENDMENT_PREDICTING_RUNTIME_BEHAVIOUR_IS_UNMEASURED = FILE
+            + "0468-an-amendment-predicting-runtime-behaviour-is-unmeasured-until-a-test-measures-it.md";
+
+    /**
      * ADR-469 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
      * toolkit's thread with never more than one post pending, a snapshot passed over giving its output's lines to the
      * next; a snapshot read before the operator's latest act is not drawn; the toolkit's thread only draws (amends ADR-456
