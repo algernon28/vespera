@@ -1,5 +1,7 @@
 # ADR-469 — The window reads on a thread of its own, and its toolkit's thread only draws
 
+> **Partly amended — see [ADR-472](0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md).** Of §13: the thread stops in `Cockpit.close()`, where this record names `Cockpit.closed`. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: minor
