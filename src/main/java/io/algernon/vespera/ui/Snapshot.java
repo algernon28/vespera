@@ -54,9 +54,25 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
      * @param intervalSeconds the progress interval Command options holds
      * @param filesAsked how many times the working directory's files have been asked again since the window opened (§10)
      * @param choices how many times a working directory has been chosen since the window opened, however each ended (§3, §8)
+     * @param opened the folders opened in the Folders section's tree that its listing did not hold (ADR-471 §2)
      */
     record Asked(long act, Optional<Path> workingDirectory, Optional<Path> corpusRoot, String corpusRootText,
-            String workingDirectoryText, String deliverableRoot, int intervalSeconds, long filesAsked, long choices) {
+            String workingDirectoryText, String deliverableRoot, int intervalSeconds, long filesAsked, long choices,
+            Opened opened) {
+    }
+
+    /**
+     * The folders the operator opened in the Folders section's tree whose subfolders the listing did not hold (ADR-471
+     * §2): the number of the corpus root's listing the tree was drawn from, and the folders waiting, each by its path from
+     * the corpus root with {@code /} between its names, in the order they were opened.
+     */
+    record Opened(long listing, List<String> folders) {
+
+        Opened {
+            folders = List.copyOf(folders);
+        }
+
+        static final Opened NONE = new Opened(0, List.of());
     }
 
     /** The statuses of the folders as the Preflight section and the fields show them (ADR-469 §2). */
@@ -113,15 +129,17 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
      * The corpus root's folders as the Folders section's tree draws them (ADR-469 §2): {@code subfolders} is keyed by a
      * folder's path from the corpus root with {@code /} between its names, {@code ""} for the corpus root, each the names of
      * its subfolders sorted as the tree sorts them; it holds the corpus root and each folder along the path of a folder not
-     * walked.
+     * walked, and each folder opened that the reader listed after (ADR-471 §2); {@code opened} is the number of the look
+     * that last listed one, 0 where none.
      */
-    record CorpusFolders(long read, Optional<Path> corpusRoot, boolean isFolder, Map<String, List<String>> subfolders) {
+    record CorpusFolders(long read, Optional<Path> corpusRoot, boolean isFolder, Map<String, List<String>> subfolders,
+            long opened) {
 
         CorpusFolders {
             subfolders = Collections.unmodifiableMap(subfolders);
         }
 
-        static final CorpusFolders NONE = new CorpusFolders(0, Optional.empty(), false, Map.of());
+        static final CorpusFolders NONE = new CorpusFolders(0, Optional.empty(), false, Map.of(), 0);
     }
 
     /** Which of the reports the working directory holds (ADR-362 §10). */
@@ -223,7 +241,7 @@ record Snapshot(long look, long act, Asked asked, ControlPanelState.Look child, 
     /** A snapshot of {@code act} and {@code look} that read nothing: what the drawing compares the first snapshot with. */
     static Snapshot empty(long act, long look) {
         return new Snapshot(look, act,
-                new Asked(act, Optional.empty(), Optional.empty(), "", "", "", 1, 0, 0),
+                new Asked(act, Optional.empty(), Optional.empty(), "", "", "", 1, 0, 0, Opened.NONE),
                 new ControlPanelState.Look(Optional.empty(), false, Optional.empty(), "", new Child.Held(0, List.of())),
                 new ControlPanelState.HolderLook(new ControlPanelState.Holders(Optional.empty(), Optional.empty()),
                         Optional.empty()),

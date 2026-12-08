@@ -125,6 +125,9 @@ final class Cockpit implements AutoCloseable {
     private long drawnWritten;
     private long drawnNext;
     private long drawnCorpus;
+    private long drawnOpened;
+    /** The folders opened in the Folders section's tree that the reader has not listed yet, in the order opened (ADR-471 §2). */
+    private final java.util.Set<String> waiting = new java.util.LinkedHashSet<>();
     private long drawnInclusionsFiles;
     private long drawnEffective;
     private long drawnRows;
@@ -259,7 +262,7 @@ final class Cockpit implements AutoCloseable {
         this.codeSets = new CodeSetsPane(state, dialogs, folders, this::foldersToKeepApart, this::loadFiles);
         this.topics = new TopicsPane(state, folders, this::loadFiles);
         this.outputs = new OutputsPane(state, folders, this::loadFiles);
-        this.inclusions = new InclusionsPane(state, dialogs, folders, this::loadFiles);
+        this.inclusions = new InclusionsPane(state, dialogs, folders, this::loadFiles, this::waitingFolder);
         this.profile = new ProfileForm(state, dialogs, folders, this::pointTo, this::openReport, this::loadFiles,
                 profileOpen);
         this.wanted = new WantedValues(state, dialogs, folders, this::say, this::openReport, this::loadFiles,
@@ -1472,7 +1475,12 @@ final class Cockpit implements AutoCloseable {
 
     /** What a row says, on one line: its name and the parts of ADR-393 §5. */
     private String wordsOfRow(Path folder) {
-        WorkingDirectoryRow row = rowsRead.computeIfAbsent(folder, each -> WorkingDirectoryRow.read(each, ZoneId.systemDefault()));
+        WorkingDirectoryRow row = rowsRead.get(folder);
+        if (row == null) {
+            // not read yet: the folder's name alone, until the reader reads its row (ADR-471 §1)
+            String name = folder.getFileName() == null ? folder.toString() : folder.getFileName().toString();
+            return state.workingDirectories().isTheDefault(folder) ? name + " (from " + sourceWords() + ")" : name;
+        }
         return (state.workingDirectories().isTheDefault(folder) ? row.name() + " (from " + sourceWords() + ")" : row.name())
                 + " \u2014 corpus root: " + row.corpusRoot() + "; last invocation: " + row.lastInvocation()
                 + "; reached: " + row.legReached() + "; next: " + row.next();
@@ -1505,10 +1513,6 @@ final class Cockpit implements AutoCloseable {
                 });
     }
 
-    private void readRow(Path folder) {
-        rowsRead.put(folder, WorkingDirectoryRow.read(folder, ZoneId.systemDefault()));
-    }
-
     /** Puts in place every row the reader read again, as the window's child ends (ADR-393 §5). */
     private void showTheRowsRead(Map<Path, WorkingDirectoryRow> read) {
         rowsRead.clear();
@@ -1520,7 +1524,6 @@ final class Cockpit implements AutoCloseable {
     private void drawTheRows(Optional<Path> chosen) {
         Path was = workingDirectoryList.getSelectionModel().getSelectedItem();
         List<Path> rows = state.workingDirectories().rows();
-        chosen.ifPresent(this::readRow);
         choosing = true;
         try {
             workingDirectoryList.getItems().setAll(rows);
@@ -1564,7 +1567,6 @@ final class Cockpit implements AutoCloseable {
             if (row == null && named.isPresent()) {
                 Path folder = named.get().toAbsolutePath().normalize();
                 state.workingDirectories().add(folder, false);
-                readRow(folder);
                 workingDirectoryList.getItems().setAll(state.workingDirectories().rows());
                 row = folder;
             }
@@ -1879,6 +1881,7 @@ final class Cockpit implements AutoCloseable {
         reports.draw(Map.of());
         charts.show(Map.of());
         inclusions.clear();
+        waiting.clear();
         // the ending panel's tab is not there; the snapshot of this act draws each part again (ADR-469 §8)
         takeTheEndingPanelAway();
         drawnNext = -1;
@@ -1948,7 +1951,21 @@ final class Cockpit implements AutoCloseable {
     private Snapshot.Asked asked() {
         return new Snapshot.Asked(act, workingDirectory(), corpusRoot(), fields.get("vespera.corpus-root").text(),
                 fields.get("vespera.working-dir").text(), fields.get("vespera.deliverable-root").text(),
-                options.intervalSeconds(), filesAsked, choices);
+                options.intervalSeconds(), filesAsked, choices,
+                new Snapshot.Opened(drawnCorpus, List.copyOf(waiting)));
+    }
+
+    /**
+     * A folder opened in the Folders section's tree that its listing does not hold (ADR-471 §2): it is put among those
+     * waiting and a look is asked at once; opening a folder is no act, so the act is not numbered anew.
+     */
+    private void waitingFolder(String folder) {
+        waiting.add(folder);
+        if (!opened) {
+            return;
+        }
+        askedNow = asked();
+        reading.now();
     }
 
     /**
@@ -2047,7 +2064,13 @@ final class Cockpit implements AutoCloseable {
         if (snapshot.corpusFolders().read() != drawnCorpus || snapshot.files().read() != drawnInclusionsFiles) {
             drawnCorpus = snapshot.corpusFolders().read();
             drawnInclusionsFiles = snapshot.files().read();
+            drawnOpened = snapshot.corpusFolders().opened();
+            waiting.clear();
             inclusions.draw(snapshot.files(), snapshot.corpusFolders());
+        } else if (snapshot.corpusFolders().opened() != drawnOpened) {
+            drawnOpened = snapshot.corpusFolders().opened();
+            inclusions.listed(snapshot.corpusFolders());
+            waiting.removeIf(each -> snapshot.corpusFolders().subfolders().containsKey(each));
         }
         if (snapshot.rows().read() != drawnRows) {
             drawnRows = snapshot.rows().read();

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javafx.scene.control.CheckBoxTreeItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
@@ -42,14 +43,15 @@ final class InclusionsTree {
 
         private final Path path;
         private final String relative;
-        private final Map<String, List<String>> listed;
+        private final InclusionsTree tree;
         private boolean loaded;
+        private boolean handedOn;
 
-        Folder(Path path, String relative, boolean selected, Map<String, List<String>> listed) {
+        Folder(Path path, String relative, boolean selected, InclusionsTree tree) {
             super(path.getFileName() == null ? path.toString() : path.getFileName().toString());
             this.path = path;
             this.relative = relative;
-            this.listed = listed;
+            this.tree = tree;
             setIndependent(true);
             setSelected(selected);
             selectedProperty().addListener((observed, was, now) -> ticked(now));
@@ -99,22 +101,32 @@ final class InclusionsTree {
         }
 
         /**
-         * Gives the subfolders once, each ticked as this folder is: from what the snapshot listed where it lists this
-         * folder, else by listing it, as a folder the operator opens deeper is (ADR-469 Known limits).
+         * Gives the subfolders once, each ticked as this folder is, from the tree's latest listing; lists nothing (ADR-471
+         * §2). Where the listing holds none for this folder it stays not loaded, keeps its arrow and is handed on, waiting.
          */
         void load() {
             if (loaded) {
                 return;
             }
-            loaded = true;
-            List<String> names = listed.get(relative);
+            List<String> names = tree.listing.subfolders().get(relative);
             if (names == null) {
-                names = subfoldersOf(path);
+                if (!handedOn && tree.handing) {
+                    handedOn = true;
+                    tree.waiting.add(this);
+                    tree.handed.accept(relative);
+                }
+                return;
             }
+            fill(names);
+        }
+
+        /** Gives the subfolders {@code names}, each ticked as this folder is, and marks it loaded. */
+        private void fill(List<String> names) {
+            loaded = true;
             List<Folder> found = new ArrayList<>();
             for (String name : names) {
                 found.add(new Folder(path.resolve(name), relative.isEmpty() ? name : relative + "/" + name,
-                        isSelected() && !isIndeterminate(), listed));
+                        isSelected() && !isIndeterminate(), tree));
             }
             getChildren().setAll(found);
         }
@@ -169,8 +181,15 @@ final class InclusionsTree {
     private Tooltip caption;
     private Folder root;
     private List<String> unresolved = List.of();
+    /** The latest listing the tree was given, and the folders waiting for one (ADR-471 §2). */
+    private Snapshot.CorpusFolders listing = Snapshot.CorpusFolders.NONE;
+    private final List<Folder> waiting = new ArrayList<>();
+    private final Consumer<String> handed;
+    private boolean handing = true;
 
-    InclusionsTree() {
+    /** {@code handed} is handed the path of each folder opened that the listing does not hold (ADR-471 §2). */
+    InclusionsTree(Consumer<String> handed) {
+        this.handed = handed;
         view.setShowRoot(false);
         view.setCellFactory(tree -> new CheckBoxTreeCell<>() {
             @Override
@@ -201,22 +220,45 @@ final class InclusionsTree {
     void draw(Snapshot.CorpusFolders listed, List<String> notWalked) {
         root = null;
         unresolved = List.of();
+        listing = listed;
+        waiting.clear();
         view.setRoot(null);
         if (listed.corpusRoot().isEmpty() || !listed.isFolder()) {
             unresolved = List.copyOf(notWalked);
             return;
         }
-        root = new Folder(listed.corpusRoot().get(), "", true, listed.subfolders());
-        root.load();
-        root.setExpanded(true);
-        List<String> missing = new ArrayList<>();
-        for (String piece : notWalked) {
-            if (!untick(root, piece.split("/"), 0)) {
-                missing.add(piece);
+        // drawing asks the reader for nothing: a folder not listed is kept for the next save as it stands
+        handing = false;
+        try {
+            root = new Folder(listed.corpusRoot().get(), "", true, this);
+            root.load();
+            root.setExpanded(true);
+            List<String> missing = new ArrayList<>();
+            for (String piece : notWalked) {
+                if (!untick(root, piece.split("/"), 0)) {
+                    missing.add(piece);
+                }
+            }
+            unresolved = missing;
+        } finally {
+            handing = true;
+        }
+        view.setRoot(root);
+    }
+
+    /**
+     * Gives each folder waiting that {@code latest} now holds its subfolders, ticked as the folder stands, and marks it
+     * loaded; no other box moves and nothing is drawn again (ADR-471 §2).
+     */
+    void listed(Snapshot.CorpusFolders latest) {
+        listing = latest;
+        for (Folder folder : List.copyOf(waiting)) {
+            List<String> names = latest.subfolders().get(folder.relative);
+            if (names != null) {
+                waiting.remove(folder);
+                folder.fill(names);
             }
         }
-        unresolved = missing;
-        view.setRoot(root);
     }
 
     /** Loads down the elements of a listed folder, only along its own path, and unticks it; false where it is not there. */

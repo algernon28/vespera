@@ -1,5 +1,7 @@
 # ADR-469 — The window reads on a thread of its own, and its toolkit's thread only draws
 
+> **Partly amended — see [ADR-471](0471-a-row-added-and-a-folder-opened-are-read-by-the-reader-the-parents-title-and-the-theme-stay-on-the-toolkits-thread.md).** Of Known limits' first bullet: the row of a folder added to the list, and of a folder the list draws whose row it has not read, is read by the reader, the row drawn with the folder's name alone until it comes; the subfolders of a folder the operator opens in the Folders section's tree that the snapshot did not list are listed by the reader, the folder drawing none until they come and the tree filled in place; the profile read as the parent's title is asked again and the light or dark choice read as the window opens stay on the toolkit's thread. Of §3: `Snapshot.Asked` gains `opened`, the folders waiting and the listing they were opened in. Of What the implementation owes: a folder's `load` lists nothing itself. Of What this does not decide's first bullet: settled there. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: minor
