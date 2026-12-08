@@ -20,8 +20,10 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -350,11 +352,14 @@ class TheProfileWindowTest {
             fieldAfterCancel = window.readProfile(TheProfileWindowTest::theFieldsText);
             fileAfterCancel = Files.readAllBytes(profileFile);
 
+            Node drawnBeforeSave = window.readProfile(root -> WindowForTests.node(root, THE_FIELD, Node.class));
             window.dialogs.chosen = Optional.of(SAVE);
             showingAfterSave = WindowForTests.closeAsTheOperatorDoes(profile);
             statedAfterSave = spaceIn(profileFile);
             window.openProfile();
-            fieldOpenedAfterSave = window.readProfile(TheProfileWindowTest::theFieldsText);
+            // the Save loads the files again, read by the reader's next look; the form is drawn again from its snapshot
+            // (ADR-469 §10), and the edit and the Discard below are made on the form drawn from it
+            fieldOpenedAfterSave = window.awaitingProfile(theFieldsTextDrawnSince(drawnBeforeSave), Objects::nonNull);
 
             typed(window, SECOND_EDIT);
             fileBeforeDiscard = Files.readAllBytes(profileFile);
@@ -535,16 +540,19 @@ class TheProfileWindowTest {
             writtenMeanwhile(profileFile, ProfileKey.SEED_FOLDER, seedFolder);
             window.dialogs.chosen = Optional.of(CANCEL);
             loadTheFilesAgain(window);
+            // the files are read by the reader's next look and drawn from its snapshot (ADR-469 §10): the seed row
+            // showing the folder the file now states is that snapshot drawn, and the form is read after it
+            seedRowAfterCancel = window.awaiting(root -> WindowForTests.node(root, THE_SEED_ROWS_FIELD,
+                    TextInputControl.class).getText(), seedFolder::equals);
             formAfterCancel = window.readProfile(TheProfileWindowTest::spaceAndTitle);
-            seedRowAfterCancel = window.read(root -> WindowForTests.node(root, THE_SEED_ROWS_FIELD,
-                    TextInputControl.class).getText());
             statedAfterCancel = spaceIn(profileFile);
             askedOnCancel = window.dialogs.choices.size();
 
             window.dialogs.chosen = Optional.of(SAVE);
             loadTheFilesAgain(window);
             statedAfterSave = spaceIn(profileFile);
-            formAfterSave = window.readProfile(TheProfileWindowTest::spaceAndTitle);
+            formAfterSave = window.awaitingProfile(TheProfileWindowTest::spaceAndTitle,
+                    List.of(FIRST_EDIT, TITLE_BEFORE_CANCEL)::equals);
 
             typed(window, SECOND_EDIT);
             writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_SPACE_KEY, WRITTEN_MEANWHILE);
@@ -560,12 +568,14 @@ class TheProfileWindowTest {
             window.dialogs.chosen = Optional.of(DISCARD);
             loadTheFilesAgain(window);
             fileAfterDiscard = Files.readAllBytes(profileFile);
-            formAfterDiscard = window.readProfile(TheProfileWindowTest::spaceAndTitle);
+            formAfterDiscard = window.awaitingProfile(TheProfileWindowTest::spaceAndTitle,
+                    List.of(WRITTEN_MEANWHILE, TITLE_BEFORE_REFUSED_SAVE)::equals);
             askedWithEdits = window.dialogs.choices.size();
 
             writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_FOLDER_TITLE, TITLE_WITH_NO_EDIT);
             loadTheFilesAgain(window);
-            formWithNoEdit = window.readProfile(TheProfileWindowTest::spaceAndTitle);
+            formWithNoEdit = window.awaitingProfile(TheProfileWindowTest::spaceAndTitle,
+                    List.of(WRITTEN_MEANWHILE, TITLE_WITH_NO_EDIT)::equals);
             askedInAll = window.dialogs.choices.size();
             choices = List.copyOf(window.dialogs.choices);
         }
@@ -645,18 +655,19 @@ class TheProfileWindowTest {
             askedOnSave = window.dialogs.choices.size();
             statedInTheOldAfterSave = spaceIn(workingFile);
             newAfterSave = Files.readAllBytes(otherFile);
-            formAfterSave = window.readProfile(TheProfileWindowTest::theFieldsText);
+            formAfterSave = window.awaitingProfile(TheProfileWindowTest::theFieldsTextWhereDrawn, OTHER_SPACE::equals);
 
             typed(window, SECOND_EDIT);
             window.dialogs.chosen = Optional.of(DISCARD);
             workingDirectoryNamed(window, third);
             oldAfterDiscard = Files.readAllBytes(otherFile);
             newAfterDiscard = Files.readAllBytes(thirdFile);
-            formAfterDiscard = window.readProfile(TheProfileWindowTest::theFieldsText);
+            formAfterDiscard = window.awaitingProfile(TheProfileWindowTest::theFieldsTextWhereDrawn,
+                    THIRD_SPACE::equals);
             askedWithEdits = List.copyOf(window.dialogs.choices);
 
             workingDirectoryNamed(window, working);
-            formWithNoEdit = window.readProfile(TheProfileWindowTest::theFieldsText);
+            formWithNoEdit = window.awaitingProfile(TheProfileWindowTest::theFieldsTextWhereDrawn, FIRST_EDIT::equals);
             askedInAll = window.dialogs.choices.size();
         }
 
@@ -711,7 +722,7 @@ class TheProfileWindowTest {
             asked = List.copyOf(window.dialogs.choices);
             statedInTheOld = spaceIn(workingFile);
             theNew = Files.readAllBytes(otherFile);
-            form = window.readProfile(TheProfileWindowTest::theFieldsText);
+            form = window.awaitingProfile(TheProfileWindowTest::theFieldsTextWhereDrawn, OTHER_SPACE::equals);
         }
 
         claim("the change was asked once, titled The profile, saying the profile has changes not saved in profile.yaml,"
@@ -752,7 +763,7 @@ class TheProfileWindowTest {
             asked = List.copyOf(window.dialogs.choices);
             statedInTheOld = spaceIn(workingFile);
             theNew = Files.readAllBytes(otherFile);
-            form = window.readProfile(TheProfileWindowTest::theFieldsText);
+            form = window.awaitingProfile(TheProfileWindowTest::theFieldsTextWhereDrawn, OTHER_SPACE::equals);
             outcome = window.read(root -> WindowForTests.node(root, "outcome", TextInputControl.class).getText());
         }
 
@@ -1213,6 +1224,25 @@ class TheProfileWindowTest {
 
     private static String theFieldsText(Parent root) {
         return WindowForTests.node(root, THE_FIELD, TextInputControl.class).getText();
+    }
+
+    /**
+     * What the space's field shows once the form is drawn again, its field another node than {@code drawnBefore}; null
+     * until it is.
+     */
+    private static Function<Parent, String> theFieldsTextDrawnSince(Node drawnBefore) {
+        return root -> HeadlessToolkit.nodeWithId(root, THE_FIELD).filter(field -> field != drawnBefore)
+                .filter(TextInputControl.class::isInstance).map(field -> ((TextInputControl) field).getText())
+                .orElse(null);
+    }
+
+    /**
+     * What the space's field shows, or null where the form holds no row: between the choice of another working
+     * directory and the snapshot of that choice, the form is cleared (ADR-469 §8).
+     */
+    private static String theFieldsTextWhereDrawn(Parent root) {
+        return HeadlessToolkit.nodeWithId(root, THE_FIELD).filter(TextInputControl.class::isInstance)
+                .map(field -> ((TextInputControl) field).getText()).orElse(null);
     }
 
     private static String sectionTitle(Parent root) {
