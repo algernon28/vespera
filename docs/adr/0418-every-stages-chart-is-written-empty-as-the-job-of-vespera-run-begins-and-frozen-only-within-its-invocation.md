@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-438](0438-a-steps-chart-is-kept-under-its-run-as-it-freezes-and-an-invocation-finding-the-step-finished-earlier-draws-it.md).** Of §1: the sampler reads one file, the chart kept under the run of a step it finds finished in an earlier invocation, which a step's chart is also written to as it freezes and which nothing writes empty; of its Consequences: such a step draws that chart, not one of this invocation alone. The rest of this record stands.
 
+> **Partly amended — see [ADR-470](0470-an-invocation-going-on-once-more-runs-a-second-job-its-report-running-between-the-two-the-sampler-holding-each-jobs-own.md).** Of §1 to §3: a chart is written empty as each job begins, started once and frozen once in its job, and a kind's count before the job read off the runs reading made as the job begins; where an invocation goes on once more (ADR-461 §3.5), its second job writes every chart empty and draws it again. The rest of this record stands.
+
 - **Date**: 2026-11-18
 - **Status**: accepted on 2026-11-18.
 - **Decided**: by the operator on 2026-11-18, on [#880](https://github.com/algernon28/vespera/issues/880): every stage's chart is cleared when an invocation of `vespera run` starts, the stages it only goes through finished among them, which then draw one sample or none; within one invocation a finished stage still freezes and keeps its chart. What *cleared* is and when an invocation starts for it (§1), what a chart is within its invocation (§2), a stage continued from an earlier invocation and one going through finished (§3), stage 0's samples before the census hands the job its walk (§4), what the window draws with no invocation running (§5), and which of ADR-412's rules stand (§6), are decided here.

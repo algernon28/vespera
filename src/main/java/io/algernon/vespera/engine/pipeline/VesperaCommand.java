@@ -438,7 +438,7 @@ public class VesperaCommand implements Callable<Integer> {
             // Where the relevance report wrote a floor that is not the one the scoring run was minted under, the
             // invocation goes on once more from embedding scoring, computing nothing it computed already, and no
             // third time (ADR-461 section 3.5).
-            if (ComputedValues.goesOnOnceMore(execution.getExecutionContext())) {
+            if (ComputedValues.goesOnOnceMore(execution)) {
                 log.info("The relevance cut-off computed is not the one the documents were scored under, so this"
                         + " invocation goes on once more from embedding scoring");
                 execution = start(corpusRoot, ComputedValues.computedKeys(execution.getExecutionContext()));
