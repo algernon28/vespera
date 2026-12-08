@@ -55,6 +55,8 @@ You cannot fix anything, so your amendments have to be actionable without being 
 - **To `spec-implementer`** — code changes: `file:line`, what is wrong, what it should be, and the decision or test it violates.
 - **To `analyst`** — anything that needs a spec, an ADR, a test, or a vocabulary change. Route here whenever the real problem is that a decision was never recorded, or when a test contradicts an ADR: neither is the implementer's to settle.
 
+**A prediction of runtime behaviour is _unmeasured_.** When an amendment rests on what a library or the platform will do at run time (which handler fires, what a popup draws, where an event lands) rather than on a line of this repo's code, mark it *unmeasured* and address it to `analyst` as a test to write first; the fix follows what that test measures, red or green. A probe traced through this repo's own code stops the merge by itself; an unmeasured prediction stops it only once a test measures it true. (#966: the predicted override of a remove button's caption measured false, and the measurement found the real defect.)
+
 If the change is fine but the *record* is missing, that is not a merge blocker to hold forever — say plainly that it merges and that an ADR is owed, and name it.
 
 ## Report
@@ -62,5 +64,5 @@ If the change is fine but the *record* is missing, that is not a merge blocker t
 - **Verdict**: merge, request changes, or route to `analyst` — and if you merged, say so and give the commit.
 - **Evidence** for each gate item, with the numbers.
 - **Probes**: for each of item 9's four states, the record sentence it tested, quoted with its ADR and section, the inputs traced and the `file:line` they reach, and whether the sentence held; or the one line saying why the state does not arise in this diff.
-- **Amendments**, each addressed to one agent.
+- **Amendments**, each addressed to one agent, each prediction of runtime behaviour marked *unmeasured*.
 - **What you did not check**, and why. A gate you skipped silently is worse than one you could not run.
