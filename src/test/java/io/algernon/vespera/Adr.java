@@ -3526,6 +3526,15 @@ public final class Adr {
     public static final String A_TEST_OF_A_CAPTION_RESTS_THE_POINTER_AND_DOES_NOT_ONLY_READ_ITS_TEXT = FILE
             + "0465-a-test-of-a-caption-rests-the-pointer-and-does-not-only-read-its-text.md";
 
+    /**
+     * ADR-467 -- one thread of the window's own takes one look a second and builds an immutable Snapshot, handed to the
+     * toolkit's thread with never more than one post pending, a snapshot passed over giving its output's lines to the
+     * next; a snapshot read before the operator's latest act is not drawn; the toolkit's thread only draws (amends ADR-456
+     * section 2; keeps ADR-278 section 5 as one look per snapshot, ADR-362 section 8 and ADR-417 section 2).
+     */
+    public static final String THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS = FILE
+            + "0467-the-window-reads-on-a-thread-of-its-own-and-its-toolkits-thread-only-draws.md";
+
     private Adr() {
     }
 }

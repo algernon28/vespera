@@ -80,9 +80,12 @@ class TheValuesTheNextInvocationWantsTest {
                 firstOutcome[0] = WindowForTests.node(root, "outcome", TextInputControl.class).getText();
             });
             first = savedIn(working);
-            window.act(root -> {
+            // the files are read again by the window's next reading, a look after the Save (ADR-467 section 10)
+            tooltip[0] = window.awaiting(root -> {
                 Tooltip tip = WindowForTests.node(root, id + ".title", Control.class).getTooltip();
-                tooltip[0] = tip == null ? null : tip.getText();
+                return tip == null ? null : tip.getText();
+            }, text -> text != null && text.endsWith(FILLED_IN));
+            window.act(root -> {
                 WindowForTests.node(root, id, Spinner.class).getEditor().setText("0.6");
                 WindowForTests.node(root, "wanted-save", Button.class).fire();
             });

@@ -1,0 +1,224 @@
+package io.algernon.vespera.ui;
+
+import static io.algernon.vespera.TestSteps.claim;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.algernon.vespera.Adr;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Issue;
+import io.qameta.allure.Link;
+import io.qameta.allure.Story;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextInputControl;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The window reads on a thread of its own and its toolkit's thread only draws (ADR-467): while a look of the reader's
+ * is held, the toolkit's thread answers and the window shows the last snapshot drawn; once the look goes on, the window
+ * draws what it read (§1, §9). As another working directory is chosen, the panes bound to it are cleared and disabled
+ * until the look that reads it is drawn (§8, §10).
+ *
+ * <p>Each test shows the window as the control panel shows it, on the Headless platform (ADR-342 §6), reading through
+ * {@link ReaderForTests}, which reads as the window's own reader does and holds the look the test arms; the machine's
+ * folder lies under the test's folder, so that no test reads the folder the tests are started in.
+ */
+@Epic("Operation")
+@Feature("The control panel")
+@Issue("958")
+@Link(name = "ADR-467", url = Adr.THE_WINDOW_READS_ON_A_THREAD_OF_ITS_OWN_AND_ITS_TOOLKITS_THREAD_ONLY_DRAWS, type = "adr")
+class TheWindowReadsOffTheToolkitsThreadTest {
+
+    private static final String USER = System.getProperty("user.name");
+
+    /** The size of the database as the window first draws it, and as it is grown while a look is held, in bytes. */
+    private static final int BEFORE = 1_000;
+    private static final int AFTER = 2_000;
+
+    /** How long the test holds the look: four of the reader's one-second looks. */
+    private static final Duration HELD_FOR = Duration.ofSeconds(4);
+
+    /** The longest one answer of the toolkit's may take while the look is held: half the time it is held. */
+    private static final Duration ANSWERED_WITHIN = Duration.ofSeconds(2);
+
+    /** How long the test waits for the look it armed to begin: the reader looks once a second. */
+    private static final Duration A_LOOK_BEGINS_WITHIN = Duration.ofSeconds(10);
+
+    /** How often the toolkit is asked while the look is held. */
+    private static final Duration ASKED_EVERY = Duration.ofMillis(100);
+
+    /** The prefix of the id of each row the window draws for a value wanted, followed by its key. */
+    private static final String ROW = "wanted-row-";
+
+    /** The value the first working directory's file wants, and the value the second's wants. */
+    private static final ProfileKey THE_FIRSTS = ProfileKey.RELEVANCE_SCORE_FLOOR;
+    private static final ProfileKey THE_SECONDS = ProfileKey.BOILERPLATE_DOCUMENT_FREQUENCY_FLOOR;
+
+    /** Whether every answer of the toolkit's came within the bound while the look was held, and what it showed last. */
+    private record WhileHeld(boolean answeredInTime, String shown) {
+    }
+
+    /** What the rows of the values wanted show, and whether they can be changed, read at one instant. */
+    private record Wanted(List<String> keys, boolean disabled) {
+    }
+
+    @Test
+    @Story("The window stays responsive while it reads the working directory")
+    @DisplayName("While a reading of the working directory waits, the window answers and shows what it drew last, and draws what was read once the reading goes on")
+    void whileALookWaitsTheWindowAnswersAndDrawsTheNextSnapshotOnceItComes(@TempDir Path folder) throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Files.write(working.resolve("vespera.db"), new byte[BEFORE]);
+        ControlPanelState state = aStateOver(folder);
+        state.hold(launchValues(folder, working));
+        ReaderForTests reader = new ReaderForTests(state);
+        Thread toolkit = HeadlessToolkit.onTheToolkit(Thread::currentThread);
+
+        String before;
+        boolean begun;
+        String shownLast;
+        long slowestNanos = 0;
+        String after;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            before = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::databaseSize, sized(BEFORE)::equals);
+            reader.holdTheNextLook();
+            try {
+                begun = reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                Files.write(working.resolve("vespera.db"), new byte[AFTER]);
+                shownLast = before;
+                long end = System.nanoTime() + HELD_FOR.toNanos();
+                while (System.nanoTime() < end) {
+                    long asked = System.nanoTime();
+                    shownLast = window.read(TheWindowReadsOffTheToolkitsThreadTest::databaseSize);
+                    slowestNanos = Math.max(slowestNanos, System.nanoTime() - asked);
+                    Thread.sleep(ASKED_EVERY.toMillis());
+                }
+            } finally {
+                reader.letGo();
+            }
+            after = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::databaseSize, sized(AFTER)::equals);
+        }
+        WhileHeld whileHeld = new WhileHeld(Duration.ofNanos(slowestNanos).compareTo(ANSWERED_WITHIN) < 0, shownLast);
+        Thread tookIt = reader.tookIt();
+
+        claim("before the reading is held the window shows the database's first size, " + sized(BEFORE),
+                () -> assertThat(before).isEqualTo(sized(BEFORE)));
+        claim("a reading of the working directory begins within " + A_LOOK_BEGINS_WITHIN.toSeconds()
+                        + " seconds and is held, on a thread that is not the window's drawing thread",
+                () -> assertThat(begun && tookIt != null && tookIt != toolkit).isTrue());
+        claim("while the reading is held for " + HELD_FOR.toSeconds() + " seconds, the database grown meanwhile, the"
+                        + " window answers every time within " + ANSWERED_WITHIN.toSeconds() + " seconds and still shows "
+                        + sized(BEFORE),
+                () -> assertThat(whileHeld).isEqualTo(new WhileHeld(true, sized(BEFORE))));
+        claim("once the reading goes on, the window shows the size it read, " + sized(AFTER),
+                () -> assertThat(after).isEqualTo(sized(AFTER)));
+    }
+
+    @Test
+    @Story("The window stays responsive while it reads the working directory")
+    @DisplayName("Choosing another working directory empties and disables the values wanted until that directory has been read, then shows its own")
+    void aChoiceClearsAndDisablesTheWorkingDirectorysPanesUntilItsSnapshotIsDrawn(@TempDir Path folder) throws Exception {
+        Path first = Files.createDirectories(folder.resolve("first"));
+        Path second = Files.createDirectories(folder.resolve("second"));
+        wants(first, THE_FIRSTS);
+        wants(second, THE_SECONDS);
+        ControlPanelState state = aStateOver(folder);
+        WorkingDirectoryList.store(WorkingDirectoryList.besides(LaunchValues.fileIn(folder.resolve("tmp"), USER)),
+                USER, List.of(second), line -> { });
+        state.hold(launchValues(folder, first));
+        ReaderForTests reader = new ReaderForTests(state);
+
+        Wanted asItOpened;
+        Wanted whileHeld;
+        Wanted read;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            asItOpened = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
+                    each -> each.keys().equals(List.of(THE_FIRSTS.key())));
+            reader.holdTheNextLook();
+            try {
+                choose(window, second);
+                whileHeld = window.read(TheWindowReadsOffTheToolkitsThreadTest::wanted);
+            } finally {
+                reader.letGo();
+            }
+            read = window.awaiting(TheWindowReadsOffTheToolkitsThreadTest::wanted,
+                    each -> each.keys().equals(List.of(THE_SECONDS.key())) && !each.disabled());
+        }
+
+        claim("as the window opens on the first working directory it draws the one value its file wants, enabled",
+                () -> assertThat(asItOpened).isEqualTo(new Wanted(List.of(THE_FIRSTS.key()), false)));
+        claim("the second working directory chosen while the reading is held: no value wanted is drawn, neither the"
+                        + " first's nor the second's, and the values wanted are disabled",
+                () -> assertThat(whileHeld).isEqualTo(new Wanted(List.of(), true)));
+        claim("once the reading goes on, the one value the second working directory's file wants is drawn, enabled",
+                () -> assertThat(read).isEqualTo(new Wanted(List.of(THE_SECONDS.key()), false)));
+    }
+
+    // ---- the window
+
+    /** What the header's database size line says. */
+    private static String databaseSize(Parent root) {
+        return WindowForTests.node(root, "database-size", TextInputControl.class).getText();
+    }
+
+    /** What the line says of a database of {@code bytes}, written as the window writes a size. */
+    private static String sized(int bytes) {
+        return "Database size: " + AnalysisReportView.bytes(BigDecimal.valueOf(bytes));
+    }
+
+    /** The keys of the rows of the values wanted, in order, and whether those rows are disabled. */
+    private static Wanted wanted(Parent root) {
+        Node rows = WindowForTests.node(root, "wanted", Node.class);
+        List<String> keys = WindowForTests.every(root, "wanted", Node.class).stream().map(Node::getId)
+                .filter(id -> id != null && id.startsWith(ROW)).map(id -> id.substring(ROW.length())).toList();
+        return new Wanted(keys, rows.isDisabled());
+    }
+
+    /** Chooses {@code folder}'s row in the list of working directories, as the operator does. */
+    @SuppressWarnings("unchecked")
+    private static void choose(WindowForTests window, Path folder) throws Exception {
+        window.act(root -> {
+            ListView<Path> list = WindowForTests.node(root, "working-directories", ListView.class);
+            Path row = list.getItems().stream()
+                    .filter(each -> ControlPanelState.namesTheSameFolder(each.toString(), folder.toString()))
+                    .findFirst().orElseThrow(() -> new AssertionError("the list holds no row for " + folder));
+            list.getSelectionModel().select(row);
+        });
+    }
+
+    // ---- the state
+
+    /** Writes {@code folder}'s {@code next-invocation.properties} as a {@code vespera run} wanting {@code key} writes it. */
+    private static void wants(Path folder, ProfileKey key) throws Exception {
+        Files.writeString(folder.resolve(NextInvocation.FILE_NAME),
+                "invocation=run\nwants=" + key.key() + "\nanswer=false\n", StandardCharsets.UTF_8);
+    }
+
+    /** The launch values of a corpus root under {@code folder} and the working directory {@code working}. */
+    private static LaunchValues launchValues(Path folder, Path working) throws Exception {
+        return new LaunchValues(Files.createDirectories(folder.resolve("corpus")).toString(), working.toString(), "",
+                "", "", "", "", "");
+    }
+
+    /**
+     * A state as {@link WindowForTests#aState} makes it, starting no child, its machine's folder
+     * {@code <folder>/machine/.vespera} as {@code vespera.working-dir} set on the JVM names it.
+     */
+    private static ControlPanelState aStateOver(Path folder) throws Exception {
+        ControlPanelState state = WindowForTests.aState(folder,
+                new ChildRuntime(folder.resolve("java"), folder.resolve("vespera.jar")));
+        state.useWorkingDirectoryDefault(WorkingDirectoryDefault.of(folder,
+                Map.of("vespera.working-dir", folder.resolve("machine").resolve(".vespera").toString()), Map.of()));
+        return state;
+    }
+}

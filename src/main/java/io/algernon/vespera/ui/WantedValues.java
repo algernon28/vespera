@@ -102,7 +102,7 @@ final class WantedValues {
         } catch (IOException | IllegalArgumentException unreadable) {
             // the Profile window says so
         }
-        Optional<EffectiveValues> effective = state.effectiveValues(folders.workingDirectory());
+        Optional<EffectiveValues> effective = folders.effectiveValues(state);
         Map<String, Boolean> written = folders.writtenReports();
         wanted.getChildren().add(SelectableText.line("The next invocation wants these values:"));
         for (String want : next.get().wants()) {

@@ -144,7 +144,7 @@ final class ProfileForm {
      */
     void draw(Map<ProfileKey, ProfileEdit.Stated> stated, String problem, Optional<ProfileRepair.Analysis> notInForm,
             String text, Map<String, Boolean> written) {
-        Optional<EffectiveValues> effective = state.effectiveValues(folders.workingDirectory());
+        Optional<EffectiveValues> effective = folders.effectiveValues(state);
         List<String> models = state.lastCheck().map(DockerCheck::ollamaModels).orElse(List.of());
         loadedFrom = folders.workingDirectory();
         profileRows.clear();
@@ -175,6 +175,18 @@ final class ProfileForm {
     /** Shows which reports are written on each row. */
     void showReports(Map<String, Boolean> written) {
         profileRows.forEach(each -> each.showReports(written));
+    }
+
+    /** Empties the form: the rows of the working directory read before are drawn no more (ADR-467 §8). */
+    void clear() {
+        profileRows.clear();
+        titles.clear();
+        profileBody.getChildren().clear();
+    }
+
+    /** Disables the form, or enables it: it is disabled between the choice of another working directory and that directory's first snapshot (ADR-467 §8). */
+    void disable(boolean disabled) {
+        profileBody.setDisable(disabled);
     }
 
     private Node formProblem(String text, ProfileRepair.Analysis analysis) {
