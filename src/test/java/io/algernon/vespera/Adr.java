@@ -3603,6 +3603,16 @@ public final class Adr {
     public static final String THE_WINDOWS_OWN_CHILD_DRAWS_NO_HOLDER_ROW_IN_THE_PREFLIGHT_SECTION = FILE
             + "0476-the-windows-own-child-holding-the-folders-draws-no-holder-row-in-the-preflight-section.md";
 
+    /**
+     * ADR-477 -- a step ADR-446 section 1 names no main counter, the census excepted, today the seed-corpus comparison
+     * alone, draws no chart and no words, held as text in ProgressCharts and to JobSampler's table by a test; its leg's
+     * other charts fill the grid in step order and no slot stands in its place; the jar still writes its chart file, which
+     * the window draws nothing of; no count reported stays for every step that draws a chart (amends ADR-432 sections 2,
+     * 5 and 10 and ADR-438 sections 2 and 4; keeps ADR-446, ADR-450 and ADR-455).
+     */
+    public static final String A_STEP_THAT_COUNTS_NOTHING_BY_DESIGN_DRAWS_NO_CHART = FILE
+            + "0477-a-step-that-counts-nothing-by-design-draws-no-chart-and-its-legs-other-charts-close-up.md";
+
     private Adr() {
     }
 }

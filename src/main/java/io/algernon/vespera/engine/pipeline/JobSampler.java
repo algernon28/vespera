@@ -153,7 +153,9 @@ final class JobSampler implements JobExecutionListener {
 
     /**
      * Each step's main counter, by its whole label as the step says it (ADR-446 section 1). The census (its own entries
-     * walked, ADR-412 section 2) and the seed-corpus comparison (it says no counter) have none.
+     * walked, ADR-412 section 2) and the seed-corpus comparison (it says no counter) have none. The window draws no chart
+     * for a step with none, bar the census (ADR-477), and keeps that list as text; {@code EachStepHasAChartBeneathItsLegTest}
+     * reads this field by reflection and fails where the two disagree.
      */
     private static final Map<String, String> MAIN_COUNTER = Map.ofEntries(
             Map.entry(StepNames.BYTE_LEVEL_REDUCTION, "Stage 1 (byte-level reduction, content hash)"),
