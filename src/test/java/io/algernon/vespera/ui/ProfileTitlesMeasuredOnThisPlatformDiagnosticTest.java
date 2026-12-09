@@ -32,7 +32,7 @@ class ProfileTitlesMeasuredOnThisPlatformDiagnosticTest {
             }
         }
         System.out.println("DIAG998-BEGIN\n" + String.join("\n", out) + "\nDIAG998-END");
-        throw new AssertionError("#998 diagnostic: fails on purpose so CI uploads its output");
+        throw new AssertionError("DIAG998-BEGIN\n" + String.join("\n", out) + "\nDIAG998-END");
     }
 
     private static String measured(Parent root, Stage stage, boolean everyTitle) {
