@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-472](0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md).** Of §13: the thread stops in `Cockpit.close()`, where this record names `Cockpit.closed`. The rest of this record stands.
 
+> **Partly amended — see [ADR-476](0476-the-windows-own-child-holding-the-folders-draws-no-holder-row-in-the-preflight-section.md).** Of §4: in each look the look at the child is taken before the holder lines are read, so that a line of the window's own child is never read held beside a look finding that child ended. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: minor

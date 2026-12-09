@@ -3592,6 +3592,17 @@ public final class Adr {
     public static final String THE_COCKPIT_IS_CLOSED_WITH_CLOSE_AND_THE_WINDOW_IS_DRAWN_AS_A_COCKPIT = FILE
             + "0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md";
 
+    /**
+     * ADR-476 -- in the Preflight section a held line whose pid is that of the child the snapshot's look at the child
+     * finds running draws no row, whatever its command, each line judged alone before ADR-440 section 4 compares two;
+     * the look at the child is taken before the holder lines, so neither the child's start nor its end draws it KO; a
+     * line of the pid of a child seen ended, and a line of another control panel's child, are another invocation's and
+     * KO (amends ADR-440 sections 1 and 4 and ADR-469 section 4; keeps ADR-440 sections 2 and 3, ADR-306 section 1 and
+     * ADR-278 section 4 as ADR-285 section 5 amends it).
+     */
+    public static final String THE_WINDOWS_OWN_CHILD_DRAWS_NO_HOLDER_ROW_IN_THE_PREFLIGHT_SECTION = FILE
+            + "0476-the-windows-own-child-holding-the-folders-draws-no-holder-row-in-the-preflight-section.md";
+
     private Adr() {
     }
 }
