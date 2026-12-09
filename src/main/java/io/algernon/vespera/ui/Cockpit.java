@@ -44,7 +44,8 @@ import javafx.scene.layout.VBox;
 
 /**
  * The control panel's window as one cockpit (ADR-344 §1, as ADR-432 amends it): Run and Stop, the child's output across
- * the column above the job's steps as a bar each, each leg holding a chart for each of its steps (ADR-432 §1, §2), behind
+ * the column above the job's steps as a bar each, each leg holding a chart for each of its steps but the seed-corpus
+ * comparison (ADR-432 §1, §2, ADR-477), behind
  * a divider the operator drags, and a sidebar of nine sections in their order, Profile first, which opens the Profile
  * window (ADR-389). The window holds no tabs (ADR-432 §8): an analysis report opens, by its name, in a tab of the Reports
  * window, {@link AnalysisReportsWindow}, which a change of the working directory and the cockpit's closing close
