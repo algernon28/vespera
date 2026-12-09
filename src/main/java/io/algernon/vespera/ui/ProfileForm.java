@@ -47,6 +47,7 @@ final class ProfileForm {
 
     private Node content;
     private boolean saving;
+    private Runnable afterDraw = () -> { };
 
     /** The keys the next invocation wants, whose rows are outlined (ADR-461 section 7). */
     private java.util.Set<String> asked = java.util.Set.of();
@@ -133,6 +134,14 @@ final class ProfileForm {
         return content;
     }
 
+    /**
+     * How much wider the form's rows, as laid out now, must be for the titles' column to hold every row's title whole
+     * with {@code spare} pixels to spare (ADR-389 section 3): zero where they already are, empty where no row is laid out.
+     */
+    java.util.OptionalDouble rowWidthLacking(double spare) {
+        return titles.rowWidthLacking(spare);
+    }
+
     /** Offers {@code models} in each model's choice drawn, keeping what each reads (ADR-440 §7). */
     void offerModels(List<String> models) {
         profileRows.forEach(row -> row.offerModels(models));
@@ -170,6 +179,12 @@ final class ProfileForm {
             profileBody.getChildren().add(row.node());
         }
         showTheAsked();
+        afterDraw.run();
+    }
+
+    /** Runs after each draw of the rows: the window measures its titles once rows are laid out to measure. */
+    void afterDraw(Runnable hook) {
+        afterDraw = hook;
     }
 
     /** Shows which reports are written on each row. */

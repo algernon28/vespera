@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -110,8 +111,26 @@ final class ProfileRow {
         }
 
         private double width(Region row) {
-            double widest = members.stream().mapToDouble(Titles::natural).max().orElse(0);
+            double widest = widest();
             return row.getWidth() > 0 ? Math.min(widest, row.getWidth() * MOST_OF_A_ROW) : widest;
+        }
+
+        private double widest() {
+            return members.stream().mapToDouble(Titles::natural).max().orElse(0);
+        }
+
+        /**
+         * How much wider the rows, as laid out now, must be for the column to hold the widest title and key whole, by
+         * {@code spare} pixels more than its measured width: zero where they already are, and empty where no row is laid
+         * out yet (none has a width), so that "nothing lacking" and "not measured" differ.
+         */
+        OptionalDouble rowWidthLacking(double spare) {
+            OptionalDouble row = members.stream().mapToDouble(each -> each.row.getWidth()).filter(width -> width > 0)
+                    .min();
+            if (row.isEmpty()) {
+                return OptionalDouble.empty();
+            }
+            return OptionalDouble.of(Math.max(0, (widest() + spare) / MOST_OF_A_ROW - row.getAsDouble()));
         }
     }
 
