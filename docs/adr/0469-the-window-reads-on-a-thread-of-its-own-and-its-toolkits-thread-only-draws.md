@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-472](0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md).** Of §13: the thread stops in `Cockpit.close()`, where this record names `Cockpit.closed`. The rest of this record stands.
 
+> **Partly amended — see [ADR-473](0473-a-load-disables-the-profile-form-until-its-snapshot-is-drawn-a-form-kept-staying-enabled.md).** Of §8: the Profile window's Save and Reset are disabled with `profile-form`. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: minor

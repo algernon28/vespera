@@ -1859,6 +1859,10 @@ final class Cockpit implements AutoCloseable {
                 profileKept = true;
             }
         }
+        if (!profileKept) {
+            // the form is to be drawn again: nothing is typed into it that the snapshot would wipe out (ADR-473 §1)
+            profile.disable(true);
+        }
         filesAsked++;
         acted();
     }

@@ -515,6 +515,7 @@ class TheProfileWindowTest {
         Path working = Files.createDirectories(folder.resolve("working"));
         Path profileFile = aProfileNamingTheSpace(working);
         String seedFolder = Files.createDirectories(folder.resolve("seed")).toString();
+        String seedBeforeRefusedSave = Files.createDirectories(folder.resolve("seed-before-refused-save")).toString();
 
         List<String> formAfterCancel;
         String seedRowAfterCancel;
@@ -557,8 +558,12 @@ class TheProfileWindowTest {
             typed(window, SECOND_EDIT);
             writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_SPACE_KEY, WRITTEN_MEANWHILE);
             writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_FOLDER_TITLE, TITLE_BEFORE_REFUSED_SAVE);
+            writtenMeanwhile(profileFile, ProfileKey.SEED_FOLDER, seedBeforeRefusedSave);
             window.dialogs.chosen = Optional.of(SAVE);
             loadTheFilesAgain(window);
+            // the form kept does not change: it is read once the seed row shows the folder written, the snapshot that
+            // decides the form drawn (ADR-473 §5)
+            seedRowShowing(window, seedBeforeRefusedSave);
             formAfterRefusedSave = window.readProfile(TheProfileWindowTest::spaceAndTitle);
             outcomeOfRefusedSave = window.readProfile(root -> WindowForTests.node(root, "profile-outcome",
                     TextInputControl.class).getText());
@@ -791,9 +796,13 @@ class TheProfileWindowTest {
         Path working = Files.createDirectories(folder.resolve("working"));
         Path workingFile = aProfileNamingTheSpace(working);
         Path beside = Files.createDirectories(folder.resolve("beside"));
-        byte[] asWritten = Files.readAllBytes(workingFile);
         List<String> respellings = List.of(working + File.separator,
                 beside.resolve("..").resolve(".").resolve("working").toString());
+        // a seed folder written before each spelling, as another program does: the row showing it marks that
+        // spelling's snapshot drawn (ADR-473 §5)
+        List<String> seedFolders = List.of(Files.createDirectories(folder.resolve("seed-1")).toString(),
+                Files.createDirectories(folder.resolve("seed-2")).toString());
+        List<byte[]> asWritten = new ArrayList<>();
 
         List<AnsweringDialogs.Chose> asked;
         byte[] theFile;
@@ -802,11 +811,15 @@ class TheProfileWindowTest {
             window.openProfile();
             typed(window, FIRST_EDIT);
             window.dialogs.chosen = Optional.of(CANCEL);
-            for (String respelled : respellings) {
-                workingDirectorySpelled(window, respelled);
+            for (int i = 0; i < respellings.size(); i++) {
+                writtenMeanwhile(workingFile, ProfileKey.SEED_FOLDER, seedFolders.get(i));
+                asWritten.add(Files.readAllBytes(workingFile));
+                workingDirectorySpelled(window, respellings.get(i));
             }
             asked = List.copyOf(window.dialogs.choices);
             theFile = Files.readAllBytes(workingFile);
+            // read once the last spelling's snapshot is drawn, the seed row showing the folder written before it (ADR-473 §5)
+            seedRowShowing(window, seedFolders.getLast());
             form = window.readProfile(TheProfileWindowTest::theFieldsText);
         }
 
@@ -815,8 +828,8 @@ class TheProfileWindowTest {
                         + " profile.yaml, with Save, Discard and Cancel in that order, and never with Save and Discard"
                         + " alone",
                 () -> assertThat(asked).containsExactly(THE_CHOICE, THE_CHOICE));
-        claim("Cancel writes nothing: the profile is as the test wrote it",
-                () -> assertThat(theFile).isEqualTo(asWritten));
+        claim("Cancel writes nothing: the profile is as the test last wrote it",
+                () -> assertThat(theFile).isEqualTo(asWritten.getLast()));
         claim("and keeps the edit in the form",
                 () -> assertThat(form).isEqualTo(FIRST_EDIT));
     }
@@ -828,21 +841,26 @@ class TheProfileWindowTest {
             throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
         Path workingFile = aProfileNamingTheSpace(working);
-        byte[] asWritten = Files.readAllBytes(workingFile);
+        String seedFolder = Files.createDirectories(folder.resolve("seed")).toString();
         ControlPanelState state = aStateOver(folder, working);
         state.useWorkingDirectoryDefault(WorkingDirectoryDefault.of(folder,
                 Map.of("vespera.working-dir", working.toString()), Map.of()));
 
+        byte[] asWritten;
         List<AnsweringDialogs.Chose> asked;
         byte[] theFile;
         String form;
         try (WindowForTests window = WindowForTests.shown(state)) {
             window.openProfile();
             typed(window, FIRST_EDIT);
+            // a seed folder written as another program does: the row showing it marks the load's snapshot drawn (ADR-473 §5)
+            writtenMeanwhile(workingFile, ProfileKey.SEED_FOLDER, seedFolder);
+            asWritten = Files.readAllBytes(workingFile);
             window.dialogs.chosen = Optional.of(CANCEL);
             workingDirectorySpelled(window, "");
             asked = List.copyOf(window.dialogs.choices);
             theFile = Files.readAllBytes(workingFile);
+            seedRowShowing(window, seedFolder);
             form = window.readProfile(TheProfileWindowTest::theFieldsText);
         }
 
@@ -850,7 +868,7 @@ class TheProfileWindowTest {
                         + " files is: once, titled The profile, saying the profile has changes not saved in profile.yaml,"
                         + " with Save, Discard and Cancel in that order, and never with Save and Discard alone",
                 () -> assertThat(asked).containsExactly(THE_CHOICE));
-        claim("Cancel writes nothing: the profile is as the test wrote it",
+        claim("Cancel writes nothing: the profile is as the test last wrote it",
                 () -> assertThat(theFile).isEqualTo(asWritten));
         claim("and keeps the edit in the form",
                 () -> assertThat(form).isEqualTo(FIRST_EDIT));
@@ -868,18 +886,23 @@ class TheProfileWindowTest {
         Path inCapitals = folder.resolve(WORKING_IN_CAPITALS);
         assumeThat(Files.exists(inCapitals) && Files.isSameFile(working, inCapitals))
                 .as("the temporary folder's file system finds the working directory by its name in capitals").isTrue();
-        byte[] asWritten = Files.readAllBytes(workingFile);
+        String seedFolder = Files.createDirectories(folder.resolve("seed")).toString();
 
+        byte[] asWritten;
         List<AnsweringDialogs.Chose> asked;
         byte[] theFile;
         String form;
         try (WindowForTests window = WindowForTests.shown(aStateOver(folder, working))) {
             window.openProfile();
             typed(window, FIRST_EDIT);
+            // a seed folder written as another program does: the row showing it marks the load's snapshot drawn (ADR-473 §5)
+            writtenMeanwhile(workingFile, ProfileKey.SEED_FOLDER, seedFolder);
+            asWritten = Files.readAllBytes(workingFile);
             window.dialogs.chosen = Optional.of(CANCEL);
             workingDirectoryNamed(window, inCapitals);
             asked = List.copyOf(window.dialogs.choices);
             theFile = Files.readAllBytes(workingFile);
+            seedRowShowing(window, seedFolder);
             form = window.readProfile(TheProfileWindowTest::theFieldsText);
         }
 
@@ -887,7 +910,7 @@ class TheProfileWindowTest {
                         + " files is: once, titled The profile, saying the profile has changes not saved in profile.yaml,"
                         + " with Save, Discard and Cancel in that order, and not with Save and Discard alone",
                 () -> assertThat(asked).containsExactly(THE_CHOICE));
-        claim("Cancel writes nothing: the profile is as the test wrote it",
+        claim("Cancel writes nothing: the profile is as the test last wrote it",
                 () -> assertThat(theFile).isEqualTo(asWritten));
         claim("and keeps the edit in the form",
                 () -> assertThat(form).isEqualTo(FIRST_EDIT));
@@ -1215,6 +1238,21 @@ class TheProfileWindowTest {
             WindowForTests.section(root, "seed-folder").setExpanded(true);
             WindowForTests.node(root, "seed-folder-save", Button.class).fire();
         });
+    }
+
+    /**
+     * Waits until Seed folder's row in the control panel's window shows {@code seedFolder}, which the test wrote into
+     * {@code profile.yaml} before its act: the snapshot of that act drawn, and with it the decision whether the form is
+     * kept (ADR-473 §5). A form kept does not change, so it is read after this; the test fails where the row does not
+     * show the folder within the window's bound, the form then read before that snapshot.
+     */
+    private static void seedRowShowing(WindowForTests window, String seedFolder) throws Exception {
+        String shown = window.awaiting(root -> WindowForTests.node(root, THE_SEED_ROWS_FIELD, TextInputControl.class)
+                .getText(), seedFolder::equals);
+        if (!seedFolder.equals(shown)) {
+            throw new AssertionError("Seed folder's row shows " + shown + ", not " + seedFolder
+                    + ": the snapshot of the act was not drawn");
+        }
     }
 
     /** What the Profile window's form shows for the space's key and the folder's title, in that order. */

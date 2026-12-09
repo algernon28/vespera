@@ -3592,6 +3592,15 @@ public final class Adr {
     public static final String THE_COCKPIT_IS_CLOSED_WITH_CLOSE_AND_THE_WINDOW_IS_DRAWN_AS_A_COCKPIT = FILE
             + "0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md";
 
+    /**
+     * ADR-473 -- every asking of the working directory's files again that draws the Profile window's form anew disables
+     * its rows, Save and Reset from the act until a snapshot of that act is drawn; a form Cancel or a refused Save keeps
+     * stays enabled and is not drawn; a form waiting holds no edit unsaved (amends ADR-389 section 4 and ADR-469 section
+     * 8, each with a note at its head).
+     */
+    public static final String A_LOAD_DISABLES_THE_PROFILE_FORM_UNTIL_ITS_SNAPSHOT_IS_DRAWN = FILE
+            + "0473-a-load-disables-the-profile-form-until-its-snapshot-is-drawn-a-form-kept-staying-enabled.md";
+
     private Adr() {
     }
 }
