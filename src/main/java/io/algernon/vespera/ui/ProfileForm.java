@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.Consumer;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -138,7 +139,7 @@ final class ProfileForm {
      * How much wider the form's rows, as laid out now, must be for the titles' column to hold every row's title whole
      * with {@code spare} pixels to spare (ADR-389 section 3): zero where they already are, empty where no row is laid out.
      */
-    java.util.OptionalDouble rowWidthLacking(double spare) {
+    OptionalDouble rowWidthLacking(double spare) {
         return titles.rowWidthLacking(spare);
     }
 

@@ -44,6 +44,7 @@ final class ProfileWindow {
     private Placed kept;
     private String title = TITLE;
     private boolean measured;
+    private Placed firstOpened;
 
     ProfileWindow(ProfileForm form, BorderPane cockpitRoot, Dialogs dialogs) {
         this.form = form;
@@ -83,6 +84,7 @@ final class ProfileWindow {
         }
         follow();
         stage.setTitle(title);
+        boolean first = kept == null;
         if (!stage.isShowing() && kept != null) {
             stage.setX(kept.x());
             stage.setY(kept.y());
@@ -92,7 +94,10 @@ final class ProfileWindow {
         stage.setIconified(false);
         stage.show();
         // the titles are measured in the font drawing them, laid out at the first size, and each row grows with it
-        widenToShowEveryTitle();
+        widenToShowEveryTitle(first);
+        if (first && firstOpened == null) {
+            firstOpened = placedNow();
+        }
         stage.toFront();
         stage.requestFocus();
         // the first row of a value the next invocation wants stands in view as the window opens (ADR-461 section 7)
@@ -102,18 +107,28 @@ final class ProfileWindow {
     /** Measures the window once rows are drawn in it, where it was opened before they were (ADR-469 section 8). */
     private void measureOnceDrawn() {
         if (isOpen()) {
-            widenToShowEveryTitle();
+            widenToShowEveryTitle(false);
         }
+    }
+
+    private Placed placedNow() {
+        return new Placed(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight());
     }
 
     /**
      * Widens the window, laid out at its first size, by what its rows lack for the titles' column to hold every title
      * whole: the width is measured from the titles' text, not fixed, so it holds in any font (ADR-389 section 3, #998).
      * It measures once, at the first time any row is laid out: the form is empty between the choice of another working
-     * directory and its snapshot, and then there is nothing to measure yet.
+     * directory and its snapshot, and then there is nothing to measure yet. A size or place the operator set is never
+     * changed: only a window still as large as it first opened is widened, and only the first opening centers it.
      */
-    private void widenToShowEveryTitle() {
+    private void widenToShowEveryTitle(boolean center) {
         if (measured) {
+            return;
+        }
+        if (firstOpened != null && (stage.getWidth() != firstOpened.width()
+                || stage.getHeight() != firstOpened.height())) {
+            measured = true;
             return;
         }
         root.applyCss();
@@ -125,7 +140,10 @@ final class ProfileWindow {
         measured = true;
         if (lacking.getAsDouble() > 0) {
             stage.setWidth(stage.getWidth() + Math.ceil(lacking.getAsDouble()));
-            stage.centerOnScreen();
+            if (center) {
+                stage.centerOnScreen();
+            }
+            firstOpened = placedNow();
         }
     }
 
