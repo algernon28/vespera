@@ -3626,6 +3626,18 @@ public final class Adr {
             + "0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md";
 
     /**
+     * ADR-479 -- where generation's first walk leaves a cluster turned down on a first fault, with nothing unsendable
+     * and no question longer than the room standing, the step walks once more in the same execution over those clusters
+     * alone, so a second turn-down is a repeated fault and the step records completion; the closing line says why each
+     * group is left unwritten, in words, and whether the deliverable is finished; publish's refusals say a deliverable is
+     * not finished where it is not; the window lists a deliverable only where its copy's runs reading says generation's
+     * work under its run is finished (amends ADR-319 sections 2, 3 and 5.4, ADR-111, ADR-109, ADR-393 section 7, ADR-333
+     * section 6 and ADR-439 sections 2, 6 and 7).
+     */
+    public static final String A_CLUSTER_TURNED_DOWN_ONCE_IS_ASKED_ONCE_MORE_IN_THE_SAME_INVOCATION = FILE
+            + "0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md";
+
+    /**
      * ADR-480 -- a tree an earlier publish made is taken only where its root page holds, character for character, the
      * title the publish gives its tree, stands directly under the parent and its heading names the rendering's
      * language; the operator asks by retitling it so, with no option and no question of the window's; one so titled of

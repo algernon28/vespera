@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-402](0402-a-topics-overview-cites-its-written-clusters-by-number-in-every-sentence-and-a-citation-fault-is-asked-once-more.md).** §2's completion also asks that every topic carry a written overview or a turned-down one, or have no written cluster. The rest of this record stands.
 
+> **Partly amended — see [ADR-479](0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md).** Of §2, §3 and §5.4: where the first walk leaves a cluster turned down on a first fault, and nothing unsendable and no question longer than the room stands, the same invocation walks once more over those clusters alone, the same question asked, so a second turn-down is a repeated fault under §1 and the step records completion after the last walk; a cluster turned down once is asked by the next invocation only where no second walk is made. The closing line says, after *"left unwritten"*, why each cluster is, in words, and where the step is not recorded finished that the deliverable is not finished and refused. §1, §4 and §6 stand; the rest of this record stands.
+
 - **Date**: 2026-10-22
 - **Status**: accepted on 2026-10-22.
 - **Decided**: by the operator, who decided that a cluster whose answer keeps being turned down stands as a visible hole, so that the generation step can be recorded finished and `vespera publish` can send the rendering; what "keeps being turned down" means, the kinds it covers, where the rule sits and what the reader is told are decided under delegation.

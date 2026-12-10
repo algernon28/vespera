@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-402](0402-a-topics-overview-cites-its-written-clusters-by-number-in-every-sentence-and-a-citation-fault-is-asked-once-more.md).** No repair pass asks a topic's overview again: it is asked once, or twice where its citations were turned down, and a turned-down one stands under its run. The repair pass over clusters stands.
 
+> **Partly amended — see [ADR-479](0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md).** Within one invocation a cluster turned down on a first fault is asked once more, by a second walk over such clusters alone, its call byte-identical to the first, and never a third time; so a cluster costs at most two calls in one invocation. The repair pass across invocations, the breaker counted within each walk, and the rest of this record stand.
+
 - **Date**: 2026-09-12
 - **Status**: accepted
 - **Amends**: [ADR-109](0109-a-citation-is-an-exemplar-ordinal-minted-for-one-call-and-the-check-is-that-it-is-in-range.md) — its *"nothing is **retried**"*, narrowed to **within one invocation**. Its **`Not stripped`** bullet is untouched and stands whole — that clause uses the word *repaired* for deleting an offending citation marker, which nothing here does. The section below says what changes and what does not.

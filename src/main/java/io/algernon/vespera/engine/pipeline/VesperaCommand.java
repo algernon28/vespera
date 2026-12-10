@@ -824,10 +824,13 @@ public class VesperaCommand implements Callable<Integer> {
      * rendering delivered is that of the generation run its report copy's {@code arrivedAt} names, in the tree at the
      * output folder that copy's {@code places.deliverableRoot} names, or at the root in use now where it names none
      * (§3). Five refusals are each said once, before any destination, exit 1: the copy is not kept or cannot be read,
-     * the invocation was no {@code run}, it did not reach the deliverable, no tree is at the place it drew one, and the
+     * the invocation was no {@code run}, it did not reach the deliverable or reached one whose writing is not finished
+     * (ADR-479 §5), no tree is at the place it drew one, and the
      * tree there was drawn again for another generation run or working directory (§2). Each destination then finds
      * {@code <tree>/<plugin's name>}, and is refused where the invocation drew none (§4). The jar asks nothing before
-     * it replaces a later rendering with an earlier one (§4). Without it a publish is as ADR-393 §7 has it (§5).
+     * it replaces a later rendering with an earlier one (§4). Without it a publish is as ADR-393 §7 has it (§5), bar that a
+     * deliverable whose generation step is not recorded finished is refused as not finished, and a finished one holding no
+     * rendering of the destination as holding none, each in its own line (ADR-479 §5).
      */
     @Component
     @Command(name = "publish", description = "Delivers the rendering of the generation run the last vespera run's report copy names in arrivedAt,"
@@ -1040,29 +1043,41 @@ public class VesperaCommand implements Callable<Integer> {
             Optional<String> generation;
             if (lastRunInvocation.isPresent()) {
                 String arrived = lastRunInvocation.get().generationRun();
-                if (arrived == null
-                        || !finished.getOrDefault(arrived, Set.of()).contains(StepNames.GENERATION)) {
+                if (arrived == null) {
                     return stopped(plugin, bare
                             ? "vespera publish sent nothing: the last vespera run did not reach the deliverable."
                                     + " Run vespera run to the deliverable, and publish again."
                             : "vespera publish sent nothing to " + plugin.name() + ": the last vespera run did not"
                                     + " reach the deliverable. Run vespera run to the deliverable, and publish again.");
                 }
+                if (!finished.getOrDefault(arrived, Set.of()).contains(StepNames.GENERATION)) {
+                    // The run drew its deliverable, and its writing is not finished (ADR-479 section 5).
+                    return stopped(plugin, (bare
+                                    ? "vespera publish sent nothing: "
+                                    : "vespera publish sent nothing to " + plugin.name() + ": ")
+                            + "the deliverable the last vespera run reached is not finished. Run vespera run, whose"
+                            + " last line says what is left unwritten and why, and publish again once its"
+                            + " deliverable is finished.");
+                }
                 Path drawn = renderingOf(plugin, arrived);
-                generation = Files.isRegularFile(drawn.resolve(plugin.listName()))
-                        || Files.isRegularFile(drawn.resolve(Plugin.DRAWING_STATE_FILE_NAME))
-                                ? Optional.of(arrived)
-                                : Optional.empty();
+                if (!Files.isRegularFile(drawn.resolve(plugin.listName()))
+                        && !Files.isRegularFile(drawn.resolve(Plugin.DRAWING_STATE_FILE_NAME))) {
+                    return stopped(plugin, (bare
+                                    ? "vespera publish sent nothing: "
+                                    : "vespera publish sent nothing to " + plugin.name() + ": ")
+                            + "the deliverable the last vespera run reached holds no " + (bare ? "Confluence" : plugin.name())
+                            + " rendering. Run vespera run to the deliverable, and publish again.");
+                }
+                generation = Optional.of(arrived);
             } else {
                 generation = lastDrawn(plugin, finished, runs);
-            }
-            if (generation.isEmpty()) {
-                return stopped(plugin, bare
-                        ? "vespera publish sent nothing: no Confluence rendering is drawn in this working directory."
-                                + " Run vespera run to the deliverable, and publish again."
-                        : "vespera publish sent nothing to " + plugin.name() + ": no " + plugin.name()
-                                + " rendering is drawn in this working directory. Run vespera run to the deliverable,"
-                                + " and publish again.");
+                if (generation.isEmpty()) {
+                    return stopped(plugin, (bare
+                                    ? "vespera publish sent nothing: "
+                                    : "vespera publish sent nothing to " + plugin.name() + ": ")
+                            + "no finished deliverable of this working directory holds a " + (bare ? "Confluence" : plugin.name())
+                            + " rendering. Run vespera run to the deliverable, and publish again.");
+                }
             }
             return deliverRendering(plugin, renderingOf(plugin, generation.get()), generation.get());
         }
@@ -1092,7 +1107,7 @@ public class VesperaCommand implements Callable<Integer> {
         }
 
         /**
-         * What the invocation named delivers, or the line refusing it (ADR-439 §2, §3): the five refusals in their
+         * What the invocation named delivers, or the line refusing it (ADR-439 §2, §3): the six refusals in their
          * order, each whole.
          *
          * @return an {@link Earlier}, or the refusal's line as a {@link String}
@@ -1111,9 +1126,13 @@ public class VesperaCommand implements Callable<Integer> {
                         + kept.command() + ", which draws no deliverable." + nameAnother;
             }
             String generation = kept.generationRun();
-            if (generation == null || !finished.getOrDefault(generation, Set.of()).contains(StepNames.GENERATION)) {
+            if (generation == null) {
                 return "vespera publish sent nothing: the invocation " + invocation
                         + " did not reach the deliverable." + nameAnother;
+            }
+            if (!finished.getOrDefault(generation, Set.of()).contains(StepNames.GENERATION)) {
+                return "vespera publish sent nothing: the deliverable the invocation " + invocation
+                        + " reached is not finished." + nameAnother;
             }
             DeliverableRoot drawnAt = kept.deliverableRoot() == null ? deliverableRoot
                     : DeliverableRoot.of(kept.deliverableRoot());

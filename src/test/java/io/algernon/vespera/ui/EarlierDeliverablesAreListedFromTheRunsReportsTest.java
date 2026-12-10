@@ -24,8 +24,9 @@ import org.junit.jupiter.api.io.TempDir;
  * logs}, each {@code vespera run}'s that reached a generation run and names the output folder it drew in, one row for
  * each generation run, from the newest copy that reached it, newest first; listed only where its tree still stands, at
  * the unnamed root its folder there and at a named root its marker naming this working directory and that run, and
- * holds a destination's list; the row the newest run's copy reached marked as the latest. Read from the copies and the
- * trees' markers and lists alone, never the database.
+ * holds a destination's list, and only where that copy's runs reading says the generation step's work under its run is
+ * finished (ADR-479 §6); the row the newest run's copy reached marked as the latest. Read from the copies and the trees'
+ * markers and lists alone, never the database.
  */
 @Epic("Operation")
 @Feature("The control panel")
@@ -44,6 +45,14 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
     private static final String SECOND = "bbbb000000000002";
 
     private static final String THIRD = "cccc000000000003";
+
+    /** What a runs reading says of a generation run whose step is recorded finished, and of one whose step is not. */
+    private static final String FINISHED = "finished";
+
+    private static final String NOT_FINISHED = "not finished";
+
+    /** A copy holding no runs reading at all. */
+    private static final String NO_RUNS_READING = null;
 
     @TempDir
     Path workingDirectory;
@@ -137,6 +146,29 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
                 });
     }
 
+    @Test
+    @Story("The window lists the earlier deliverables of a working folder")
+    @DisplayName("A deliverable whose writing its run did not finish is not listed, and none is the latest, though an earlier finished one stays")
+    @Issue("1011")
+    @Link(name = "ADR-479", url = Adr.A_CLUSTER_TURNED_DOWN_ONCE_IS_ASKED_ONCE_MORE_IN_THE_SAME_INVOCATION, type = "adr")
+    void aDeliverableWhoseWritingIsNotFinishedIsNotListedAndNoRowIsLatest() throws IOException {
+        Path first = unnamedTree(FIRST, "confluence");
+        unnamedTree(SECOND, "confluence", "website");
+        unnamedTree(THIRD, "confluence", "website");
+        copy("20261207T080000Z", "run", "2026-12-07T08:00:00.000Z", FIRST, unnamedRoot());
+        copy("20261208T080000Z", "run", "2026-12-08T08:00:00.000Z", SECOND, unnamedRoot(), NO_RUNS_READING);
+        copy("20261209T084626Z", "run", "2026-12-09T08:46:26.000Z", THIRD, unnamedRoot(),
+                runsReadingSaying(NOT_FINISHED));
+
+        List<EarlierDeliverable> rows = EarlierDeliverable.of(workingDirectory, ROME);
+
+        claim("only the first generation's deliverable is listed, and not as the latest: the newest run's copy says the"
+                        + " writing of the generation it reached is not finished, though its folder holds both lists,"
+                        + " and the copy before it says nothing of whether its generation's writing finished",
+                () -> assertThat(rows).containsExactly(new EarlierDeliverable("20261207T080000Z", "2026-12-07 09:00",
+                        CORPUS_ROOT, first, List.of("confluence"), false)));
+    }
+
     private String unnamedRoot() {
         return workingDirectory.resolve("deliverable").toAbsolutePath().normalize().toString();
     }
@@ -166,10 +198,29 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
     /**
      * The copy {@code logs/report-<id>.json} of an ended invocation of {@code command}, in ADR-362 §3's shape, its
      * {@code arrivedAt} naming {@code generation} under the generation stage where it is not null, and {@code
-     * places.deliverableRoot} {@code deliverableRoot}, or {@code null}.
+     * places.deliverableRoot} {@code deliverableRoot}, or {@code null}; its runs reading says that generation's step is
+     * recorded finished, as the copy of a run that finished its writing says, and is absent where it reached none.
      */
     private void copy(String id, String command, String started, String generation, String deliverableRoot)
             throws IOException {
+        copy(id, command, started, generation, deliverableRoot,
+                generation == null ? NO_RUNS_READING : runsReadingSaying(FINISHED));
+    }
+
+    /**
+     * A runs reading made as the job ended, holding the generation run the copy arrived at, saying {@code state} of it
+     * (ADR-269 §5), beside an arrangement run that is finished.
+     */
+    private static String runsReadingSaying(String state) {
+        return "{\"read\":\"end\",\"rows\":[{\"walk\":1,\"stage\":\"arrangement\",\"ordinal\":1,\"stepsFinished\":1,"
+                + "\"stepsOf\":1,\"state\":\"finished\",\"thisInvocation\":true,\"verdicts\":{}},{\"walk\":1,"
+                + "\"stage\":\"generation\",\"ordinal\":1,\"stepsFinished\":" + (FINISHED.equals(state) ? 1 : 0)
+                + ",\"stepsOf\":1,\"state\":\"" + state + "\",\"thisInvocation\":true,\"verdicts\":{}}]}";
+    }
+
+    /** The copy, as above, holding {@code runs} as its runs reading, or none where it is null. */
+    private void copy(String id, String command, String started, String generation, String deliverableRoot,
+            String runs) throws IOException {
         String arrivedAt = generation == null ? "[]"
                 : "[{\"stage\":\"arrangement\",\"run\":\"arrangement-of-" + id + "\"},{\"stage\":\"generation\","
                         + "\"run\":\"" + generation + "\"}]";
@@ -179,7 +230,7 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
                 + "\",\"interval\":1},\"places\":{\"workingDirectory\":" + json(workingDirectory.toString())
                 + ",\"corpusRoot\":" + ("run".equals(command) ? json(CORPUS_ROOT) : "null") + ",\"deliverableRoot\":"
                 + (deliverableRoot == null ? "null" : json(deliverableRoot)) + "},\"steps\":[],\"legs\":[],"
-                + "\"arrivedAt\":" + arrivedAt + ",\"next\":null}";
+                + "\"arrivedAt\":" + arrivedAt + (runs == null ? "" : ",\"runs\":" + runs) + ",\"next\":null}";
         Path logs = Files.createDirectories(workingDirectory.resolve("logs"));
         Files.writeString(logs.resolve("report-" + id + ".json"), report, StandardCharsets.UTF_8);
     }
