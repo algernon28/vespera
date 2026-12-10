@@ -133,6 +133,7 @@ final class ProfileForm {
         reset.setId("profile-reset");
         saveButton = save;
         resetButton = reset;
+        // ADR-473 §1: a window opened during the wait shows Save and Reset disabled
         save.setDisable(disabled);
         reset.setDisable(disabled);
         save.setOnAction(event -> saveNow());
@@ -214,7 +215,7 @@ final class ProfileForm {
     /**
      * Disables the form, or enables it: it is disabled between the choice of another working directory and that
      * directory's first snapshot (ADR-469 §8), and from a load that will redraw it until its snapshot is drawn
-     * (ADR-473), Save and Reset with it.
+     * (ADR-473 §1, §4), Save and Reset with it.
      */
     void disable(boolean disabled) {
         this.disabled = disabled;
