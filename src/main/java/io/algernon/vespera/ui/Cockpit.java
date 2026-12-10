@@ -1831,6 +1831,8 @@ final class Cockpit implements AutoCloseable {
      * Asks for the working directory's files again, as ADR-469 §10 has it: the reader reads them at its next look, and
      * the files drawn are the snapshot's. Where the Profile window holds an edit not saved, it is asked about first, on
      * the toolkit's thread, before the look is asked for (ADR-389 §4).
+     * Where the form is to be drawn again, it is disabled from this act until that snapshot is drawn; a form kept by
+     * Cancel or by a refused Save is neither disabled nor redrawn (ADR-473 §1, §2).
      */
     private void loadFiles() {
         if (seedRow == null) {

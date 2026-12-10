@@ -20,6 +20,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextInputControl;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,7 +30,8 @@ import org.junit.jupiter.api.io.TempDir;
  * asking of the working directory's files again that draws the form anew disables its rows, Save and Reset from the act
  * until a snapshot of that act is drawn, and the form waiting holds no edit unsaved (§1, §3); a form Cancel keeps stays
  * enabled, and an edit typed in it while the load waits is kept (§2), read once Seed folder's row shows what the same
- * snapshot drew (§5).
+ * snapshot drew (§5); the control panel's window closed while a Save's load waits asks nothing (§3); and the Profile
+ * window opened while a load waits shows the form disabled, opened for the first time or again (§1).
  *
  * <p>Each test shows the window as the control panel shows it, on the Headless platform (ADR-342 §6), with dialogs the
  * test answers, reading through {@link ReaderForTests}, which reads as the window's own reader does and holds the look
@@ -145,6 +147,58 @@ class TheProfileFormWaitsForTheFilesALoadAskedForTest {
     }
 
     @Test
+    @Story("An edit of the profile is not lost by closing a window")
+    @DisplayName("Closing the control panel's window while the files a Save of the profile form asked for wait asks nothing, the form waiting holding no edit unsaved")
+    void closingTheCockpitWhileTheFilesASaveAskedForWaitAsksNothing(@TempDir Path folder) throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        aProfileNamingTheSpace(working);
+        ControlPanelState state = aStateOver(folder, working);
+        ReaderForTests reader = new ReaderForTests(state);
+
+        boolean begun;
+        Form whileHeld;
+        int askedWhileHeld;
+        boolean cockpitShowing;
+        boolean profileShowing;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            window.openProfile();
+            window.awaitingProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form,
+                    Form.of(SPACE, "", false)::equals);
+            Stage profile = window.profileWindow();
+            typed(window, FIRST_EDIT);
+            reader.holdTheNextLook();
+            try {
+                window.actOnProfile(root -> WindowForTests.node(root, "profile-save", Button.class).fire());
+                begun = reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                whileHeld = window.readProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form);
+                // the close request is answered on the toolkit's thread before this returns: a question would be
+                // asked by now
+                WindowForTests.closeAsTheOperatorDoes(window.stage);
+                askedWhileHeld = window.dialogs.choices.size();
+            } finally {
+                reader.letGo();
+            }
+            cockpitShowing = window.closedAsTheOperatorDoesAndAwaited();
+            profileShowing = HeadlessToolkit.onTheToolkit(profile::isShowing);
+        }
+
+        claim("a reading of the working directory begins within " + A_LOOK_BEGINS_WITHIN.toSeconds()
+                        + " seconds of the Save and is held, the form holding the value saved, disabled",
+                () -> {
+                    assertThat(begun).isTrue();
+                    assertThat(whileHeld).isEqualTo(Form.of(FIRST_EDIT, "", true));
+                });
+        claim("the control panel's window, closed meanwhile as the operator closes it, asks nothing: the form waiting"
+                        + " holds no edit unsaved, the value just saved not asked about again",
+                () -> assertThat(askedWhileHeld).isZero());
+        claim("and the control panel's window and the profile window close",
+                () -> {
+                    assertThat(cockpitShowing).isFalse();
+                    assertThat(profileShowing).isFalse();
+                });
+    }
+
+    @Test
     @Story("An edit of the profile is not lost by loading the files again")
     @DisplayName("A load of the working directory's files asked with no edit in the profile form disables the form until its snapshot is drawn, which shows what the file now states")
     void aLoadAskedWithNoEditDisablesTheFormUntilItsSnapshotDrawsWhatTheFileNowStates(@TempDir Path folder)
@@ -182,6 +236,113 @@ class TheProfileFormWaitsForTheFilesALoadAskedForTest {
         claim("while it is held, the form shows the folder's title as it was loaded, none, the title the other program"
                         + " wrote not yet read, and its rows, its Save and its Reset are disabled",
                 () -> assertThat(whileHeld).isEqualTo(Form.of(SPACE, "", true)));
+        claim("once the reading goes on, the form shows the title written, \"" + TITLE_WRITTEN + "\", its rows, Save and"
+                        + " Reset enabled, nothing having been asked",
+                () -> {
+                    assertThat(drawn).isEqualTo(Form.of(SPACE, TITLE_WRITTEN, false));
+                    assertThat(asked).isZero();
+                });
+    }
+
+    @Test
+    @Story("An edit of the profile is not lost by loading the files again")
+    @DisplayName("The profile window opened for the first time while a load asked with no edit waits shows the form disabled until the load's snapshot is drawn")
+    void theProfileWindowOpenedForTheFirstTimeWhileALoadWaitsShowsTheFormDisabled(@TempDir Path folder)
+            throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path profileFile = aProfileNamingTheSpace(working);
+        String seedFolder = Files.createDirectories(folder.resolve("seed")).toString();
+        writtenMeanwhile(profileFile, ProfileKey.SEED_FOLDER, seedFolder);
+        ControlPanelState state = aStateOver(folder, working);
+        ReaderForTests reader = new ReaderForTests(state);
+
+        String seedRow;
+        boolean begun;
+        Form opened;
+        Form drawn;
+        int asked;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            // the files drawn a first time, Seed folder's row showing them, the Profile window never opened
+            seedRow = window.awaiting(root -> WindowForTests.node(root, THE_SEED_ROWS_FIELD, TextInputControl.class)
+                    .getText(), seedFolder::equals);
+            writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_FOLDER_TITLE, TITLE_WRITTEN);
+            reader.holdTheNextLook();
+            try {
+                loadTheFilesAgain(window);
+                begun = reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                window.openProfile();
+                opened = window.readProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form);
+            } finally {
+                reader.letGo();
+            }
+            drawn = window.awaitingProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form,
+                    Form.of(SPACE, TITLE_WRITTEN, false)::equals);
+            asked = window.dialogs.choices.size();
+        }
+
+        claim("the files are drawn a first time, Seed folder's row showing the folder the file states, the profile window"
+                        + " never opened",
+                () -> assertThat(seedRow).isEqualTo(seedFolder));
+        claim("a reading of the working directory begins within " + A_LOOK_BEGINS_WITHIN.toSeconds()
+                        + " seconds of Seed folder's Save and is held; the profile window, opened for the first time"
+                        + " meanwhile, shows the form as last drawn, the folder's title none, its rows, its Save and its"
+                        + " Reset disabled",
+                () -> {
+                    assertThat(begun).isTrue();
+                    assertThat(opened).isEqualTo(Form.of(SPACE, "", true));
+                });
+        claim("once the reading goes on, the form shows the title written, \"" + TITLE_WRITTEN + "\", its rows, Save and"
+                        + " Reset enabled, nothing having been asked",
+                () -> {
+                    assertThat(drawn).isEqualTo(Form.of(SPACE, TITLE_WRITTEN, false));
+                    assertThat(asked).isZero();
+                });
+    }
+
+    @Test
+    @Story("An edit of the profile is not lost by loading the files again")
+    @DisplayName("The profile window closed, then opened again while a load asked with no edit waits, shows the form disabled until the load's snapshot is drawn")
+    void theProfileWindowOpenedAgainWhileALoadWaitsShowsTheFormDisabled(@TempDir Path folder) throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path profileFile = aProfileNamingTheSpace(working);
+        ControlPanelState state = aStateOver(folder, working);
+        ReaderForTests reader = new ReaderForTests(state);
+
+        boolean showingAfterClosed;
+        boolean begun;
+        Form openedAgain;
+        Form drawn;
+        int asked;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            window.openProfile();
+            window.awaitingProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form,
+                    Form.of(SPACE, "", false)::equals);
+            showingAfterClosed = WindowForTests.closeAsTheOperatorDoes(window.profileWindow());
+            writtenMeanwhile(profileFile, ProfileKey.CONFLUENCE_FOLDER_TITLE, TITLE_WRITTEN);
+            reader.holdTheNextLook();
+            try {
+                loadTheFilesAgain(window);
+                begun = reader.begunWithin(A_LOOK_BEGINS_WITHIN);
+                window.openProfile();
+                openedAgain = window.readProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form);
+            } finally {
+                reader.letGo();
+            }
+            drawn = window.awaitingProfile(TheProfileFormWaitsForTheFilesALoadAskedForTest::form,
+                    Form.of(SPACE, TITLE_WRITTEN, false)::equals);
+            asked = window.dialogs.choices.size();
+        }
+
+        claim("the profile window, opened on the form drawn and closed as the operator closes it, closes",
+                () -> assertThat(showingAfterClosed).isFalse());
+        claim("a reading of the working directory begins within " + A_LOOK_BEGINS_WITHIN.toSeconds()
+                        + " seconds of Seed folder's Save, asked with the window closed, and is held; the window opened"
+                        + " again meanwhile shows the form as last drawn, the folder's title none, its rows, its Save"
+                        + " and its Reset disabled",
+                () -> {
+                    assertThat(begun).isTrue();
+                    assertThat(openedAgain).isEqualTo(Form.of(SPACE, "", true));
+                });
         claim("once the reading goes on, the form shows the title written, \"" + TITLE_WRITTEN + "\", its rows, Save and"
                         + " Reset enabled, nothing having been asked",
                 () -> {

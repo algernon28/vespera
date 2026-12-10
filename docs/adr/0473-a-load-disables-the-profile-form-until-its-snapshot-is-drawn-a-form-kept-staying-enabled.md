@@ -74,7 +74,10 @@ The form is disabled whether or not the Profile window is open: the window opene
 | Method | What it holds |
 | --- | --- |
 | `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.aSaveOfTheFormDisablesItUntilItsSnapshotIsDrawnAndClosingItMeanwhileAsksNothing` | §1, §3: an edit saved by the form's Save as a look is held: the form holds the value saved, its rows, Save and Reset disabled, and the Profile window closed meanwhile closes asking nothing; released, the form opened again is drawn anew, the value saved in it, enabled |
+| `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.closingTheCockpitWhileTheFilesASaveAskedForWaitAsksNothing` | §3: an edit saved by the form's Save as a look is held: the form holds the value saved, disabled, and the control panel's window closed meanwhile asks nothing; released, it and the Profile window close |
 | `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.aLoadAskedWithNoEditDisablesTheFormUntilItsSnapshotDrawsWhatTheFileNowStates` | §1: no edit, the folder's title written into `profile.yaml` and Seed folder's Save pressed as a look is held: the form shows the title as it was, disabled; released, it shows the title written, enabled |
+| `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.theProfileWindowOpenedForTheFirstTimeWhileALoadWaitsShowsTheFormDisabled` | §1's last sentence: no edit, the Profile window never opened, the folder's title written into `profile.yaml` and Seed folder's Save pressed as a look is held: the window opened meanwhile shows the form as last drawn, its rows, Save and Reset disabled; released, it shows the title written, enabled, nothing asked |
+| `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.theProfileWindowOpenedAgainWhileALoadWaitsShowsTheFormDisabled` | §1's last sentence: no edit, the Profile window opened and closed, the folder's title written into `profile.yaml` and Seed folder's Save pressed as a look is held: the window opened again meanwhile shows the form as last drawn, its rows, Save and Reset disabled; released, it shows the title written, enabled, nothing asked |
 | `ui.TheProfileFormWaitsForTheFilesALoadAskedForTest.aFormKeptByCancelStaysEnabledAndAnEditTypedWhileTheLoadWaitsIsKept` | §2, §5: an edit, a seed folder written into `profile.yaml`, and Seed folder's Save answered Cancel as a look is held: asked once, the form enabled and holding the edit; a second edit typed; released, once Seed folder's row shows the folder written, the form holds the second edit, enabled |
 
 Each shows the window through `ReaderForTests`, which holds the look, as ADR-469's tests do.
@@ -84,9 +87,11 @@ Each shows the window through `ReaderForTests`, which holds the look, as ADR-469
 | Method | What happens |
 | --- | --- |
 | `ui.TheProfileWindowTest.loadingTheFilesAgainWithAnEditUnsavedAsksSaveDiscardOrCancelFirst` | before the refused Save it writes a second seed folder into `profile.yaml`, and reads the form once Seed folder's row shows it (§5); its claims stand |
-| `ui.TheProfileWindowTest.namingTheSameWorkingDirectoryAnotherWayAsksSaveDiscardOrCancelAsAnyLoad` | before each spelling it writes a seed folder of its own, and reads the form once Seed folder's row shows the last (§5); its claims stand |
+| `ui.TheProfileWindowTest.namingTheSameWorkingDirectoryAnotherWayAsksSaveDiscardOrCancelAsAnyLoad` | before each spelling it writes a seed folder of its own, and reads the form once Seed folder's row shows the last (§5); its claims stand. Cancel writing nothing is read for each spelling: the file read right after each act is the file as the test wrote it just before that act, so a write by the first spelling is not hidden by the second's seed folder written over it |
 | `ui.TheProfileWindowTest.emptyingTheFieldWhereItStandsForTheSameFolderAsksSaveDiscardOrCancelAsAnyLoad` | as the one above, for its one act |
 | `ui.TheProfileWindowTest.onWindowsTheWorkingDirectoryNamedInOtherCaseAsksSaveDiscardOrCancelAsAnyLoad` | as the one above, for its one act |
+| `ui.TheWindowReadsOffTheToolkitsThreadTest.aChoiceClearsAndDisablesTheWorkingDirectorysPanesUntilItsSnapshotIsDrawn` | §4: what it reads of the Profile window holds whether `profile-save` and `profile-reset` are disabled; while the look is held they are disabled with `profile-form`, and enabled once the second working directory is drawn; its other claims stand |
+| `ui.TheWindowReadsOffTheToolkitsThreadTest.aChoiceBackToTheFolderLastReadIsDrawnAgainOnceItsSnapshotComes` | §4: as the one above, while the look is held and once the first working directory is drawn again |
 
 ## What the implementation owes
 

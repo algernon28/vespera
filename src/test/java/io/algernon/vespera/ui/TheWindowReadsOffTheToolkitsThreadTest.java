@@ -83,9 +83,11 @@ class TheWindowReadsOffTheToolkitsThreadTest {
 
     /**
      * What the main window and the Profile window show of the working directory chosen, read at one instant: the
-     * values wanted, whether the ending's tab is there, and whether the profile's form holds rows and is disabled.
+     * values wanted, whether the ending's tab is there, whether the profile's form holds rows and is disabled, and
+     * whether its Save and its Reset are each disabled (ADR-473 §4).
      */
-    private record Drawn(Wanted wanted, boolean endingTab, boolean formHoldsRows, boolean formDisabled) {
+    private record Drawn(Wanted wanted, boolean endingTab, boolean formHoldsRows, boolean formDisabled,
+            boolean saveDisabled, boolean resetDisabled) {
     }
 
     /** A {@code vespera run} that ended, as its report says: completed, exit code 0, no step run. */
@@ -210,17 +212,20 @@ class TheWindowReadsOffTheToolkitsThreadTest {
         }
 
         claim("as the window opens on the first working directory it draws the one value its file wants, enabled; the"
-                        + " tab of how its last command ended; and the profile's rows, enabled",
+                        + " tab of how its last command ended; and the profile's rows, its Save and its Reset, enabled",
                 () -> assertThat(asItOpened).isEqualTo(
-                        new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false)));
+                        new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false, false, false)));
         claim("the second working directory chosen while the reading is held: no value wanted is drawn, neither the"
                         + " first's nor the second's, and the values wanted are disabled; no tab of how a command ended is"
-                        + " there; and the profile's form holds no row and is disabled",
-                () -> assertThat(whileHeld).isEqualTo(new Drawn(new Wanted(List.of(), true), false, false, true)));
+                        + " there; and the profile's form holds no row and is disabled, its Save and its Reset with it"
+                        + " (ADR-473 §4)",
+                () -> assertThat(whileHeld).isEqualTo(
+                        new Drawn(new Wanted(List.of(), true), false, false, true, true, true)));
         claim("once the reading goes on, the one value the second working directory's file wants is drawn, enabled; the"
-                        + " tab of how its last command ended is there again; and the profile's rows are drawn, enabled",
+                        + " tab of how its last command ended is there again; and the profile's rows are drawn,"
+                        + " enabled, its Save and its Reset with them",
                 () -> assertThat(read).isEqualTo(
-                        new Drawn(new Wanted(List.of(THE_SECONDS.key()), false), true, true, false)));
+                        new Drawn(new Wanted(List.of(THE_SECONDS.key()), false), true, true, false, false, false)));
     }
 
     @Test
@@ -258,16 +263,21 @@ class TheWindowReadsOffTheToolkitsThreadTest {
             }
             read = awaitingDrawn(window, TheWindowReadsOffTheToolkitsThreadTest::allDrawn);
         }
-        Drawn drawnOfTheFirst = new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false);
+        Drawn drawnOfTheFirst = new Drawn(new Wanted(List.of(THE_FIRSTS.key()), false), true, true, false, false,
+                false);
 
         claim("as the window opens on the first working directory it draws the one value its file wants, the tab of how"
-                        + " its last command ended and the profile's rows, all enabled",
+                        + " its last command ended and the profile's rows, all enabled, the profile's Save and Reset"
+                        + " too",
                 () -> assertThat(asItOpened).isEqualTo(drawnOfTheFirst));
         claim("the second working directory chosen and then the first again while the reading is held: nothing of"
-                        + " either is drawn, and what is left is disabled",
-                () -> assertThat(whileHeld).isEqualTo(new Drawn(new Wanted(List.of(), true), false, false, true)));
+                        + " either is drawn, and what is left is disabled, the profile's Save and Reset among it"
+                        + " (ADR-473 §4)",
+                () -> assertThat(whileHeld).isEqualTo(
+                        new Drawn(new Wanted(List.of(), true), false, false, true, true, true)));
         claim("once the readings go on, the first working directory's value wanted, the tab of how its last command"
-                        + " ended and the profile's rows are drawn again, enabled",
+                        + " ended and the profile's rows are drawn again, enabled, the profile's Save and Reset with"
+                        + " them",
                 () -> assertThat(read).isEqualTo(drawnOfTheFirst));
     }
 
@@ -404,9 +414,11 @@ class TheWindowReadsOffTheToolkitsThreadTest {
             Node body = WindowForTests.node(root, "profile-form", Node.class);
             boolean rows = HeadlessToolkit.everyNodeUnder(body).stream()
                     .anyMatch(each -> each.getStyleClass().contains("profile-row"));
-            return new boolean[] {rows, body.isDisabled()};
+            return new boolean[] {rows, body.isDisabled(),
+                    WindowForTests.node(root, "profile-save", Button.class).isDisabled(),
+                    WindowForTests.node(root, "profile-reset", Button.class).isDisabled()};
         });
-        return new Drawn(wanted, endingTab, form[0], form[1]);
+        return new Drawn(wanted, endingTab, form[0], form[1], form[2], form[3]);
     }
 
     /** What {@link #drawn} reads once {@code until} holds of it, read again every tenth of a second; what it read last where {@link #DRAWN_WITHIN} passes first. */
@@ -423,7 +435,7 @@ class TheWindowReadsOffTheToolkitsThreadTest {
     /** Whether everything {@link Drawn} reads is drawn and enabled. */
     private static boolean allDrawn(Drawn drawn) {
         return !drawn.wanted().keys().isEmpty() && !drawn.wanted().disabled() && drawn.endingTab()
-                && drawn.formHoldsRows() && !drawn.formDisabled();
+                && drawn.formHoldsRows() && !drawn.formDisabled() && !drawn.saveDisabled() && !drawn.resetDisabled();
     }
 
     /** What the Folders section draws of the working directory chosen. */

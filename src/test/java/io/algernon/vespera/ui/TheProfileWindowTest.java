@@ -802,10 +802,13 @@ class TheProfileWindowTest {
         // spelling's snapshot drawn (ADR-473 §5)
         List<String> seedFolders = List.of(Files.createDirectories(folder.resolve("seed-1")).toString(),
                 Files.createDirectories(folder.resolve("seed-2")).toString());
-        List<byte[]> asWritten = new ArrayList<>();
+        // the profile as the test wrote it just before each spelling, and as it is right after that spelling's act,
+        // which asks and is answered before it returns: read only after the last, a write by the first would hide in
+        // the next seed's write, which keeps the rest of the file
+        List<String> asWritten = new ArrayList<>();
+        List<String> afterEach = new ArrayList<>();
 
         List<AnsweringDialogs.Chose> asked;
-        byte[] theFile;
         String form;
         try (WindowForTests window = WindowForTests.shown(aStateOver(folder, working))) {
             window.openProfile();
@@ -813,11 +816,11 @@ class TheProfileWindowTest {
             window.dialogs.chosen = Optional.of(CANCEL);
             for (int i = 0; i < respellings.size(); i++) {
                 writtenMeanwhile(workingFile, ProfileKey.SEED_FOLDER, seedFolders.get(i));
-                asWritten.add(Files.readAllBytes(workingFile));
+                asWritten.add(Files.readString(workingFile, StandardCharsets.UTF_8));
                 workingDirectorySpelled(window, respellings.get(i));
+                afterEach.add(Files.readString(workingFile, StandardCharsets.UTF_8));
             }
             asked = List.copyOf(window.dialogs.choices);
-            theFile = Files.readAllBytes(workingFile);
             // read once the last spelling's snapshot is drawn, the seed row showing the folder written before it (ADR-473 §5)
             seedRowShowing(window, seedFolders.getLast());
             form = window.readProfile(TheProfileWindowTest::theFieldsText);
@@ -828,8 +831,9 @@ class TheProfileWindowTest {
                         + " profile.yaml, with Save, Discard and Cancel in that order, and never with Save and Discard"
                         + " alone",
                 () -> assertThat(asked).containsExactly(THE_CHOICE, THE_CHOICE));
-        claim("Cancel writes nothing: the profile is as the test last wrote it",
-                () -> assertThat(theFile).isEqualTo(asWritten.getLast()));
+        claim("Cancel writes nothing, whichever the spelling: after each, the profile is as the test wrote it just"
+                        + " before",
+                () -> assertThat(afterEach).containsExactlyElementsOf(asWritten));
         claim("and keeps the edit in the form",
                 () -> assertThat(form).isEqualTo(FIRST_EDIT));
     }
