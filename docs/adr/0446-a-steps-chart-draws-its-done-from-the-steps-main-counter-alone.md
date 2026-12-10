@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-459](0459-a-steps-done-is-its-main-counters-count-at-every-reading-and-not-only-at-its-lines.md).** Of §2: `done` is the count the main counter has reached at the sample, once it has counted one item in the invocation, whether or not it has said a line; where it has counted none, the sample holds no `done`. §1, §2's other bullets and §3 stand.
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of §1: generation's main counter is `Stage 6b (generation, clusters)`, the clusters its first walk goes through, and `Stage 6b (generation, survivors copied)` is another of its counters. Of the Consequences: generation's chart holds no `done` only until its walk's first cluster, and says *no count reported* where its walk goes through none, whatever it copies. The rest of this record stands.
+
 - **Date**: 2026-11-23
 - **Status**: accepted on 2026-11-23.
 - **Release**: patch

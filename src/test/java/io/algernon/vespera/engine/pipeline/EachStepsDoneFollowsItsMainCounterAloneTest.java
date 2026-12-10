@@ -125,7 +125,8 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
      * The twelve steps whose {@code done} is their main counter's, in job order, each with the labels the shipped step
      * says; shared with {@code EachStepsDoneIsItsMainCountersCountAtEveryReadingTest} (ADR-459), so the labels are held in
      * one place. Embedding scoring says a main counter too, but its {@code done} is the characters it has embedded
-     * (ADR-467), which {@code EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest} holds.
+     * (ADR-467), which {@code EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest} holds. Generation's main counter is
+     * the clusters its first walk goes through, and its survivors copied another counter (ADR-481 section 1).
      */
     static final List<Counted> THE_TABLE = List.of(
             new Counted(StepNames.BYTE_LEVEL_REDUCTION, StageModules.BYTE_LEVEL_REDUCTION.stage(),
@@ -152,7 +153,7 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
             new Counted(StepNames.ARRANGEMENT, StageModules.ARRANGEMENT.stage(),
                     "Stage 6a (arrangement, members gathered)", "Stage 6a (arrangement, scores read)"),
             new Counted(StepNames.GENERATION, StageModules.GENERATION.stage(),
-                    "Stage 6b (generation, survivors copied)", "Stage 6b (generation, manifest rows)"));
+                    "Stage 6b (generation, clusters)", "Stage 6b (generation, survivors copied)"));
 
     @TempDir
     Path workingDirectory;
@@ -165,6 +166,7 @@ class EachStepsDoneFollowsItsMainCounterAloneTest {
      */
     @Test
     @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+    @Link(name = "ADR-481", url = Adr.GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("Each step whose done counts its main loop's items draws it from the step's main counter alone, a later line of another of its counters moving nothing, and a step of one counter keeping it")
     void eachStepsDoneIsItsMainCountersAndNoOtherCounterOfTheStepMovesIt() throws IOException {
