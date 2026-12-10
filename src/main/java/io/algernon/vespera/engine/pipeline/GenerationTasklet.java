@@ -373,7 +373,7 @@ class GenerationTasklet implements Tasklet {
                     Map<ClusterSlot, List<DocumentCluster>> held = new HashMap<>();
 
                     RepeatedFaults repeatedFaults = new RepeatedFaults(clusterFaults, generation);
-                    GenerationProgress progress = progressLines(documentsOpened, repeatedFaults);
+                    GenerationProgress progress = progressLines(documentsOpened, repeatedFaults, false);
                     ClusterExemplars exemplarsOf = recorded -> {
                                 // The fault standing against the cluster is read before its question is put (ADR-319 §4).
                                 repeatedFaults.asking(recorded);
@@ -450,7 +450,7 @@ class GenerationTasklet implements Tasklet {
                                 modelName,
                                 contextWindow,
                                 stageRuns.deliverableLanguage(),
-                                progressLines(documentsOpened, repeatedFaults));
+                                progressLines(documentsOpened, repeatedFaults, true));
                         askedOnceMore = true;
                     }
 
@@ -662,12 +662,15 @@ class GenerationTasklet implements Tasklet {
     /**
      * The four lines the walk's progress earns, each about one cluster, written under this class's own
      * logger so that what the operator reads is unchanged by where the walk lives (ADR-093, ADR-190). It also
-     * opens the {@code Stage 6b (generation, clusters)} counter when the walk announces its total, and ticks it
-     * once at the end of each cluster's path (ADR-192 section 5). And it writes the two lines of the walk's
+     * opens the counter of the given label when the walk announces its total, and ticks it
+     * once at the end of each cluster's path (ADR-192 section 5). The first walk's label is
+     * {@code Stage 6b (generation, clusters)}, generation's main counter; the second walk (ADR-479) counts on
+     * {@code Stage 6b (generation, clusters asked once more)}, so the main counter is not reopened (ADR-481). And it writes the two lines of the walk's
      * one read, the standing faults, as {@code synthesis} reports them (ADR-193 section 7, ADR-204 section 3):
      * timed, and not reached where the walk stops on five answers turned down in a row.
      */
-    private static GenerationProgress progressLines(StageProgress documentsOpened, RepeatedFaults repeatedFaults) {
+    private static GenerationProgress progressLines(
+            StageProgress documentsOpened, RepeatedFaults repeatedFaults, boolean secondWalk) {
         ReportedStatements reads = ReportedStatements.saying()
                 .timed(SynthesisStatement.STANDING_FAULTS, STAGE, "the standing faults")
                 .build();
@@ -691,7 +694,9 @@ class GenerationTasklet implements Tasklet {
 
             @Override
             public void toGoThrough(long clusters) {
-                gone = StageProgress.over("Stage 6b (generation, clusters)", clusters);
+                gone = secondWalk
+                        ? StageProgress.over("Stage 6b (generation, clusters asked once more)", clusters)
+                        : StageProgress.over("Stage 6b (generation, clusters)", clusters);
             }
 
             @Override

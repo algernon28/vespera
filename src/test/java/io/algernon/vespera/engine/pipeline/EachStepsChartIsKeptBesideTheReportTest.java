@@ -192,7 +192,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
                     "embedding-scoring"),
             new Worked(StepNames.RELEVANCE_FLOOR, "Stage 5e (relevance floor, below-threshold verdicts)", 7,
                     "embedding-scoring"),
-            new Worked(StepNames.GENERATION, "Stage 6b (generation, survivors copied)", 8, "generation"));
+            new Worked(StepNames.GENERATION, "Stage 6b (generation, clusters)", 8, "generation"));
 
     /** The lines each worked step's chart plots: its done, then each kind of verdict it records, in that order. */
     private static final Map<String, List<String>> LINES_OF = Map.of(
@@ -264,6 +264,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
     @Test
     @Issue("934")
     @Link(name = "ADR-446", url = Adr.A_STEPS_CHART_DRAWS_ITS_DONE_FROM_ITS_MAIN_COUNTER_ALONE, type = "adr")
+    @Link(name = "ADR-481", url = Adr.GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("Each step's chart plots its own count done, then a line for each kind of verdict that step records, in the vocabulary's order, under the run that step works under")
     void eachStepsChartPlotsItsOwnDoneAndTheKindsOfVerdictItRecords() throws IOException {

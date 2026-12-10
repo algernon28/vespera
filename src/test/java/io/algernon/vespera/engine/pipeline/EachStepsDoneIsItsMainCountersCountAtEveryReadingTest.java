@@ -200,6 +200,7 @@ class EachStepsDoneIsItsMainCountersCountAtEveryReadingTest {
      */
     @Test
     @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+    @Link(name = "ADR-481", url = Adr.GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("Each step whose done counts its main loop's items draws it from its main counter before it says any line, whatever another of its counters has counted")
     void everyStepsDoneIsItsMainCountersCountBeforeEitherOfItsCountersSaysALine() throws IOException {
