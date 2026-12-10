@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-402](0402-a-topics-overview-cites-its-written-clusters-by-number-in-every-sentence-and-a-citation-fault-is-asked-once-more.md).** For a topic's overview only: every sentence carries a citation, every citation is a number the call sent, and an answer turned down by this check is asked for once more, by a second question with one fixed paragraph added. A cluster's synthesis doc is checked as this record says.
 
+> **Partly amended — see [ADR-479](0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md).** Of *"Not regenerated"*, as ADR-111 narrowed it to within one invocation: within one invocation a cluster whose answer is turned down on a first fault is asked once more, by the same question, nothing of the first answer reaching it, and never a third time. The rest of this record stands.
+
 - **Date**: 2026-09-12
 - **Status**: accepted
 - **Amends**: [ADR-026](0026-generated-content-verified-mechanically-and-by-human-review.md) — its mechanical check is made concrete here, and its human review is relocated, because the consolidation gate that record named no longer exists.

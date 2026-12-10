@@ -11,18 +11,21 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * One row of the window's <i>Earlier deliverables</i>: a generation run that a kept {@code vespera run} reached and
- * whose tree still stands, shown by the date of the invocation that last reached it and never by a run id (ADR-439 §6;
- * ADR-098). Read from the copies in {@code logs} and, of each tree, its marker and whether each destination's list is
- * there: no database is opened, no lock taken and no other file of a tree read (ADR-285 §3, ADR-429 §5). In
+ * whose tree still stands and whose writing its copy says is finished (ADR-479 §6), shown by the date of the
+ * invocation that last reached it and never by a run id (ADR-439 §6; ADR-098). Read from the copies in
+ * {@code logs} and, of each tree, its marker and whether each destination's list is there: no database is opened, no
+ * lock taken and no other file of a tree read (ADR-285 §3, ADR-429 §5). In
  * {@code java.base} alone.
  *
  * @param invocation the id of the newest copy that reached the generation run, which a publish names (ADR-439 §1)
@@ -47,7 +50,8 @@ public record EarlierDeliverable(String invocation, String started, String corpu
     private static final String GENERATION_RUN_KEY = "generation-run=";
 
     /** What a kept {@code vespera run}'s copy holds of what this reads. */
-    private record Run(String id, String started, String corpusRoot, String generationRun, String deliverableRoot) {
+    private record Run(String id, String started, String corpusRoot, String generationRun, String deliverableRoot,
+            boolean writingFinished) {
     }
 
     public EarlierDeliverable {
@@ -99,9 +103,15 @@ public record EarlierDeliverable(String invocation, String started, String corpu
             String latest = runs.getFirst().generationRun();
             Path folder = workingDirectory.toAbsolutePath().normalize();
             Map<String, EarlierDeliverable> rows = new LinkedHashMap<>();
+            Set<String> notFinished = new HashSet<>();
             for (Run run : runs) {
                 if (run.generationRun() == null || run.deliverableRoot() == null
-                        || rows.containsKey(run.generationRun())) {
+                        || rows.containsKey(run.generationRun()) || notFinished.contains(run.generationRun())) {
+                    continue;
+                }
+                if (!run.writingFinished()) {
+                    // the newest copy that reached the run says its writing is not finished (ADR-479 §6)
+                    notFinished.add(run.generationRun());
                     continue;
                 }
                 Optional<Path> tree = standing(folder, run.deliverableRoot(), run.generationRun());
@@ -169,6 +179,23 @@ public record EarlierDeliverable(String invocation, String started, String corpu
                         : Optional.empty();
     }
 
+    /**
+     * Whether the copy says the generation step's work under its run is finished: its {@code runs.rows} hold a row whose
+     * {@code stage} is {@code generation}, whose {@code thisInvocation} is true and whose {@code state} is {@code
+     * finished} (ADR-479 §6).
+     */
+    private static boolean writingFinished(Map<?, ?> report) {
+        if (report.get("runs") instanceof Map<?, ?> runs && runs.get("rows") instanceof List<?> rows) {
+            for (Object row : rows) {
+                if (row instanceof Map<?, ?> each && "generation".equals(each.get("stage"))
+                        && Boolean.TRUE.equals(each.get("thisInvocation")) && "finished".equals(each.get("state"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** The kept copies of {@code vespera run}s, newest first, as ADR-393 §7 reads and orders them. */
     private static List<Run> runsOf(Path workingDirectory) {
         record Copy(Path file, String stamp, long number) {
@@ -215,7 +242,7 @@ public record EarlierDeliverable(String invocation, String started, String corpu
                     }
                 }
                 runs.add(new Run(copy.stamp(), (String) invocation.get("started"), (String) places.get("corpusRoot"),
-                        generation, (String) places.get("deliverableRoot")));
+                        generation, (String) places.get("deliverableRoot"), writingFinished(report)));
             } catch (IOException | RuntimeException passedOver) {
                 // a copy that cannot be read is passed over
             }

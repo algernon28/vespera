@@ -43,12 +43,12 @@ import tools.jackson.databind.JsonNode;
  * step finishes with it (ADR-319): what makes a fault a repeated one, when the step records completion, that nothing
  * more is asked under the run once it has, and what the report and the publish make of it.
  *
- * <p><b>One sequence is built once for the class</b>, since it is three invocations long and five tests read it
- * (REVIEW.md, "shares its setup"): the fixture's one cluster answered with writing that ends with a stray closing
- * brace, the shape ADR-162 turns down, on the invocation that first reaches the writing and on the next one, and a
- * third invocation after that. What each test claims is read off what {@link #aClusterTurnedDownTwiceAndRunAgain}
- * kept after each invocation, because the tree is drawn again in place by every invocation and what the first one
- * drew is gone by the time a test runs. The four tests of the boundary build their own sequences.
+ * <p><b>One sequence is built once for the class</b> (REVIEW.md, "shares its setup"): the fixture's one cluster
+ * answered with writing that ends with a stray closing brace, the shape ADR-162 turns down, every time it is asked; the
+ * invocation that first reaches the writing asks it, and asks it once more before it ends (ADR-479 §2), a publish
+ * follows, and a second invocation after that. What the test claims is read off what {@link
+ * #aClusterTurnedDownTwiceAndRunAgain} kept after each invocation, because the tree is drawn again in place by every
+ * invocation and what the first one drew is gone by the time a test runs.
  *
  * <p>The report says <em>group</em> where the code says cluster (ADR-122), as {@link GenerationFaultInvocationTest}
  * explains.
@@ -84,8 +84,12 @@ class RepeatedFaultInvocationTest {
     /** Every invocation over an unchanged archive works under one generation run, so its work is continued. */
     private static final int ONE_GENERATION_RUN = 1;
 
-    /** One question put on each of the two invocations that reach the cluster unwritten. */
-    private static final int A_QUESTION_ON_EACH_OF_TWO_INVOCATIONS = 2;
+    /** The two questions the first invocation puts the cluster: the first, and the one more after it is turned down. */
+    private static final int TWO_QUESTIONS_IN_ONE_INVOCATION = 2;
+
+    /** The line beneath the reason on the page of a cluster that stands without writing. */
+    private static final String THE_STANDING_LINE = "Its answer was turned down each time it was asked, so this group"
+            + " stands without writing; running the same command again asks nothing more about it.";
 
     @TempDir
     static Path workingDirectory;
@@ -114,31 +118,29 @@ class RepeatedFaultInvocationTest {
 
     /**
      * What the sequence built once for the class left after each of its invocations. Static, as the working directory
-     * is, so the five tests that read it share one build: the first of them to run builds it.
+     * is, so a test that reads it shares one build: the first to run builds it.
      */
     private static AfterAnInvocation afterTheFirst;
 
     private static AfterAnInvocation afterTheSecond;
 
-    private static AfterAnInvocation afterTheThird;
-
-    /** The renderings the publish asked for, when it was made after the second invocation. */
+    /** The renderings the publish asked for, when it was made after the first invocation. */
     private static final List<String> publishAskedFor = new ArrayList<>();
 
-    /** How the publish made after the second invocation ended. */
+    /** How the publish made after the first invocation ended. */
     private static int publishExit;
 
     /** The generation run the sequence worked under. */
     private static RunId theSequencesRun;
 
     /**
-     * Builds the sequence five tests read, once for the class: the fixture's one cluster answered with writing ending
-     * in a stray brace on the first invocation that reaches the writing and on the next, a publish after the second,
-     * and a third invocation with that answer still scripted, forgotten only once it has run. Not a {@code @BeforeAll}: the Spring context, and the beans it
-     * needs, are there for a test method and not for a static method before them.
+     * Builds the sequence once for the class: the fixture's one cluster answered with writing ending in a stray brace
+     * every time it is asked, the first invocation that reaches the writing, a publish after it, and a second invocation
+     * with that answer still scripted, forgotten only once it has run. Not a {@code @BeforeAll}: the Spring context, and
+     * the beans it needs, are there for a test method and not for a static method before them.
      */
     private void aClusterTurnedDownTwiceAndRunAgain() throws IOException {
-        if (afterTheThird != null) {
+        if (afterTheSecond != null) {
             return;
         }
         GenerationScriptedBeans.forgetScriptedAnswers();
@@ -146,52 +148,54 @@ class RepeatedFaultInvocationTest {
         GenerationScriptedBeans.answerFor(theOnlyCluster(), anAnswerEndingWithAStrayBrace());
 
         afterTheFirst = anInvocationOver(theSequencesRoot);
-        afterTheSecond = anInvocationOver(theSequencesRoot);
         theSequencesRun = new RunId(generationRuns(theSequencesRoot).getLast());
 
         Recording publisher = new Recording(publishAskedFor);
         publishExit = new VesperaCommand.Publish(new Ledger(jdbcTemplate), publisher, workingDirectory, "").call();
 
-        afterTheThird = anInvocationOver(theSequencesRoot);
+        afterTheSecond = anInvocationOver(theSequencesRoot);
         GenerationScriptedBeans.forgetScriptedAnswers();
     }
 
     @Test
     @Story("A group whose answer keeps being turned down stands without writing, and the work is recorded as done")
-    @DisplayName("A group turned down again on the next run is the last thing left, and the work is recorded as done")
+    @DisplayName("A group turned down again when the same run asks it once more stands, and the work is recorded as done")
     @Link(name = "ADR-116", url = Adr.A_RUNS_COMPLETION_IS_RECORDED_PER_STEP, type = "adr")
+    @Link(name = "ADR-479", url = Adr.A_CLUSTER_TURNED_DOWN_ONCE_IS_ASKED_ONCE_MORE_IN_THE_SAME_INVOCATION, type = "adr")
     void recordsTheWorkAsDoneWhenTheOnlyClusterLeftIsTurnedDownAgain() throws IOException {
         aClusterTurnedDownTwiceAndRunAgain();
         claim(
-                "the first time the group was asked, its answer ended with a closing brace that belongs to nothing and"
-                        + " was turned down, the invocation succeeded, and the work was not recorded as done: an answer"
-                        + " turned down once is asked again",
+                "the first invocation that reached the writing succeeded and asked the group "
+                        + TWO_QUESTIONS_IN_ONE_INVOCATION + " times: its answer, ending with a closing brace that belongs"
+                        + " to nothing, was turned down, and the same invocation asked it once more before it ended,"
+                        + " under " + ONE_GENERATION_RUN + " record of writing over the archive",
                 () -> {
                     assertThat(afterTheFirst.exitCode()).isZero();
-                    assertThat(afterTheFirst.finished()).isFalse();
-                });
-        claim(
-                "the next invocation asked it again, one question on each of the two, "
-                        + A_QUESTION_ON_EACH_OF_TWO_INVOCATIONS + " in all, under the same "
-                        + ONE_GENERATION_RUN + " record of writing over the archive",
-                () -> {
-                    assertThat(afterTheSecond.questionsSoFar()).isEqualTo(A_QUESTION_ON_EACH_OF_TWO_INVOCATIONS);
+                    assertThat(afterTheFirst.questionsSoFar()).isEqualTo(TWO_QUESTIONS_IN_ONE_INVOCATION);
                     assertThat(generationRuns(theSequencesRoot)).hasSize(ONE_GENERATION_RUN);
                 });
         claim(
-                "and its answer was turned down again for the same brace, so " + ONE_REASON_KEPT + " reason is kept,"
+                "its answer was turned down again for the same brace, so " + ONE_REASON_KEPT + " reason is kept,"
                         + " the second one",
-                () -> assertThat(afterTheSecond.reasons()).singleElement().satisfies(kept -> {
+                () -> assertThat(afterTheFirst.reasons()).singleElement().satisfies(kept -> {
                     assertThat(kept.fault().kind()).isEqualTo(ClusterFaultKind.SCHEMA_VIOLATION);
                     assertThat(kept.fault().detail()).isEqualTo(THE_STRAY_BRACE_DETAIL);
                 }));
         claim(
-                "and the work is now recorded as done: the group's last two answers were both turned down for what"
-                        + " they wrote, it is the only thing left unwritten, and nothing else keeps the work open, so the"
-                        + " finished pages can be sent",
+                "and the work is recorded as done by that invocation: the group's last two answers were both turned"
+                        + " down for what they wrote, it is the only thing left unwritten, and nothing else keeps the work"
+                        + " open, so its page says it stands and a publish after it sends the finished pages",
                 () -> {
-                    assertThat(afterTheSecond.exitCode()).isZero();
-                    assertThat(afterTheSecond.finished()).isTrue();
+                    assertThat(afterTheFirst.finished()).isTrue();
+                    assertThat(afterTheFirst.lineUnderTheReason()).isEqualTo(THE_STANDING_LINE);
+                    assertThat(publishExit).isZero();
+                    assertThat(publishAskedFor).singleElement().asString().startsWith(theSequencesRun.value() + " at ");
+                });
+        claim(
+                "and the next invocation asks nothing more about it, the group still standing",
+                () -> {
+                    assertThat(afterTheSecond.questionsSoFar()).isEqualTo(TWO_QUESTIONS_IN_ONE_INVOCATION);
+                    assertThat(afterTheSecond.lineUnderTheReason()).isEqualTo(THE_STANDING_LINE);
                 });
     }
 

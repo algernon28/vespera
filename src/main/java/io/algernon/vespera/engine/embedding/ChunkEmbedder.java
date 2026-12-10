@@ -56,8 +56,12 @@ public class ChunkEmbedder {
      * Embeds {@code text} — one chunk at {@code ordinal} within the document {@code contentHash} names,
      * cut by the chunker/rule identity pair — under {@code modelName}, storing the result unless a
      * vector already exists under the exact identity this call would compose.
+     *
+     * <p>Returns the tokens the runtime reported for the chunk (ADR-478): the {@code prompt_eval_count} of each call
+     * that answered, summed over the pieces of a chunk split as ADR-144 has it, a call that reported none counting 0
+     * and the refused call nothing. The runtime is the only tokenizer (ADR-091); nothing here estimates.
      */
-    public void embed(
+    public long embed(
             String contentHash,
             String chunkerIdentity,
             String chunkingRuleIdentity,
@@ -65,13 +69,15 @@ public class ChunkEmbedder {
             String text,
             String modelName) {
         ModelArtefact artefact = ollamaClient.artefactOf(modelName);
-        float[] vector = embedRejectingOverflow(text, modelName);
+        long[] tokens = {0L};
+        float[] vector = embedRejectingOverflow(text, modelName, tokens);
         EmbedderIdentity identity =
                 EmbedderIdentity.withoutInstruction(modelName, artefact.digest(), artefact.weightDtype(), vector.length);
         if (vectorCache.exists(contentHash, chunkerIdentity, chunkingRuleIdentity, ordinal, identity.value())) {
-            return;
+            return tokens[0];
         }
         vectorCache.put(contentHash, chunkerIdentity, chunkingRuleIdentity, ordinal, identity.value(), vector);
+        return tokens[0];
     }
 
     /**
@@ -82,12 +88,12 @@ public class ChunkEmbedder {
      * embedder does not answer reaches the caller.
      */
     public float[] embedAlone(String text, String modelName) {
-        return embedRejectingOverflow(text, modelName);
+        return embedRejectingOverflow(text, modelName, new long[1]);
     }
 
-    private float[] embedRejectingOverflow(String text, String modelName) {
+    private float[] embedRejectingOverflow(String text, String modelName, long[] tokens) {
         try {
-            return callOnce(text, modelName);
+            return callOnce(text, modelName, tokens);
         } catch (NonTransientAiException rejected) {
             // ADR-144: only a refusal on length is the input's fault. Any other refusal would come back
             // for every piece too, so splitting it only multiplies the calls before the same failure.
@@ -98,16 +104,22 @@ public class ChunkEmbedder {
             if (halves.size() < 2) {
                 throw rejected;
             }
-            float[] first = embedRejectingOverflow(halves.get(0), modelName);
-            float[] second = embedRejectingOverflow(halves.get(1), modelName);
+            float[] first = embedRejectingOverflow(halves.get(0), modelName, tokens);
+            float[] second = embedRejectingOverflow(halves.get(1), modelName, tokens);
             return averaged(first, second);
         }
     }
 
-    private float[] callOnce(String text, String modelName) {
+    private float[] callOnce(String text, String modelName, long[] tokens) {
         EmbeddingRequest request = new EmbeddingRequest(
                 List.of(text), OllamaEmbeddingOptions.builder().model(modelName).truncate(false).build());
-        return embeddingModel.call(request).getResult().getOutput();
+        var response = embeddingModel.call(request);
+        var usage = response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        Integer reported = usage == null ? null : usage.getPromptTokens();
+        if (reported != null && reported > 0) {
+            tokens[0] += reported;
+        }
+        return response.getResult().getOutput();
     }
 
     /** Ollama's refusal of an input past its limit under {@code truncate: false}, as #272 recorded it. */

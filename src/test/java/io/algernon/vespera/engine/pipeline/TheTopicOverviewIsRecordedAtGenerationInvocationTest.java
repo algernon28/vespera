@@ -69,6 +69,9 @@ import org.springframework.test.context.DynamicPropertySource;
 class TheTopicOverviewIsRecordedAtGenerationInvocationTest {
 
     /** The writing model the approval of the two tests reading one generation run names. */
+    /** A count of a question read past any window a profile may name, so the answer is turned down for its length. */
+    private static final int A_COUNT_PAST_EVERY_WINDOW = 1 << 24;
+
     private static final String GENERATION_MODEL = "a-named-writing-model:8b";
 
     /** The writing model the approval of the turned-down overview names, so that its generation run is another. */
@@ -254,8 +257,11 @@ class TheTopicOverviewIsRecordedAtGenerationInvocationTest {
         EveryGateOpen.throughStageFive(profileStore, seeds);
         cli.run("run", root.toString());
         EveryGateOpen.approve(profileStore, ArrangementGate.shortNameOf(new RunId(runOf(root, "arrangement"))), GENERATION_MODEL);
+        // A question read past any window the profile may name: a first fault the same invocation does not ask again
+        // (ADR-479 section 2), so the cluster is left for the next invocation, as one turned down for what it wrote no longer is.
         GenerationScriptedBeans.answerFor(SeedScriptedExtractionBeans.A_DOCUMENT_ON_PUMPS, ScriptedAnswer.saying(
-                GenerationScriptedBeans.GENERATED_TITLE, GenerationScriptedBeans.GENERATED_PROSE + " }"));
+                GenerationScriptedBeans.GENERATED_TITLE, GenerationScriptedBeans.GENERATED_PROSE)
+                .havingRead(A_COUNT_PAST_EVERY_WINDOW));
 
         cli.run("run", root.toString());
         int firstExit = cli.getExitCode();
@@ -275,7 +281,7 @@ class TheTopicOverviewIsRecordedAtGenerationInvocationTest {
         cli.run("run", root.toString());
 
         claim("the first invocation that writes reports success, and leaves the generation step unfinished, a group"
-                        + " turned down once being asked again",
+                        + " whose question was read past the window being asked again by the next",
                 () -> {
                     assertThat(firstExit).isZero();
                     assertThat(finishedFirst).isFalse();

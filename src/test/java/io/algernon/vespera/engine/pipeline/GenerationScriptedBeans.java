@@ -123,6 +123,36 @@ class GenerationScriptedBeans {
     }
 
     /**
+     * Scripts the answers the cluster named {@code label} gets, one for each time its writing is asked for, in the
+     * order given: the first question gets the first, the second the second, and every question after the last the
+     * last. The counting call before each question is answered as the answer of that question would have it.
+     *
+     * <p>Kept for the claims of ADR-479 that turn on what one invocation does with a cluster asked twice: an answer
+     * turned down and then believed is the one case a fixture answering every question alike cannot script. Read before
+     * {@link #answerFor}'s answers, and dropped with them.
+     */
+    static void answersInTurnFor(String label, ScriptedAnswer... answers) {
+        IN_TURN.put(label, List.of(answers));
+        ASKED_IN_TURN.put(label, 0);
+    }
+
+    /** Answers scripted in turn, by the cluster's name; and how many of each have been asked for so far. */
+    private static final Map<String, List<ScriptedAnswer>> IN_TURN = new LinkedHashMap<>();
+
+    private static final Map<String, Integer> ASKED_IN_TURN = new LinkedHashMap<>();
+
+    /** The cluster named in {@code question} that answers are scripted in turn for, if one is. */
+    private static String scriptedInTurn(String question) {
+        return IN_TURN.keySet().stream().filter(question::contains).findFirst().orElse(null);
+    }
+
+    /** The answer the next question about {@code label} gets, of those scripted in turn for it. */
+    private static ScriptedAnswer nextInTurn(String label) {
+        List<ScriptedAnswer> answers = IN_TURN.get(label);
+        return answers.get(Math.min(ASKED_IN_TURN.get(label), answers.size() - 1));
+    }
+
+    /**
      * Something a test wants to happen while the model is being asked, run inside every call before
      * the answer is chosen.
      *
@@ -160,6 +190,8 @@ class GenerationScriptedBeans {
     /** Drops every scripted answer, so nothing a test wrote outlives it. */
     static void forgetScriptedAnswers() {
         BY_LABEL.clear();
+        IN_TURN.clear();
+        ASKED_IN_TURN.clear();
         callsMade = 0;
         countingCallsMade = 0;
         namingCallsMade = 0;
@@ -310,7 +342,8 @@ class GenerationScriptedBeans {
             if (refusing.test(prompt.getContents())) {
                 throw new NonTransientAiException(refusalText);
             }
-            ScriptedAnswer answer = BY_LABEL.entrySet().stream()
+            String inTurn = scriptedInTurn(prompt.getContents());
+            ScriptedAnswer answer = inTurn != null ? nextInTurn(inTurn) : BY_LABEL.entrySet().stream()
                     .filter(scripted -> prompt.getContents().contains(scripted.getKey()))
                     .map(Map.Entry::getValue)
                     .findFirst()
@@ -343,6 +376,9 @@ class GenerationScriptedBeans {
                                 .build());
             }
             callsMade++;
+            if (inTurn != null) {
+                ASKED_IN_TURN.merge(inTurn, 1, Integer::sum);
+            }
             PROMPTS_SENT.add(prompt.getContents());
             duringEachCall.run();
             if (!answer.carriesAnAnswer()) {

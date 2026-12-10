@@ -16,6 +16,8 @@
 
 > **Partly amended — see [ADR-439](0439-a-publish-may-name-an-earlier-run-by-its-invocation-and-the-control-panel-lists-the-earlier-deliverables.md).** Of §6: `publish` takes `--invocation <id>` beside `--to`, and where it is given each destination's rendering is the one in the tree of the generation run that invocation reached, at the output folder its report names; a report not kept, an invocation that was no `vespera run` or did not reach the deliverable, and a tree no longer there or drawn again for another generation run or working directory are each refused before any destination, and a rendering that invocation did not draw is refused for its destination. The rest of this record stands.
 
+> **Partly amended — see [ADR-479](0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md).** Of §6's line where no rendering of a destination is found, the last minted run being taken where no copy of a `vespera run`'s report is kept: *"no finished deliverable of this working directory holds a <name> rendering"*. The rest of this record stands.
+
 - **Date**: 2026-11-02
 - **Status**: accepted on 2026-11-02.
 - **Decided**: by the operator on 2026-11-02: the ruling in bold at the head of each of §1 to §12, the order of §13 and the refusals under Alternatives refused marked as theirs. What a section adds beneath its ruling is what building it needs, and Decided here lists each such choice.

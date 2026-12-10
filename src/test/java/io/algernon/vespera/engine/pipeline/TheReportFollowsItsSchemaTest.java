@@ -110,6 +110,33 @@ class TheReportFollowsItsSchemaTest {
                 });
     }
 
+    /**
+     * ADR-478 §3: a report whose embedding scoring has finished, its tokens held, writes {@code progress.doneUnit}; the
+     * schema's optional field is held against that report, written by the job's listener as
+     * {@code EmbeddingScoringsChartCountsTheTokensTheRuntimeReportedTest} drives it.
+     */
+    @Test
+    @Story("The report follows its schema")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @DisplayName("A report that names embedding scoring's count in tokens follows the schema, its doneUnit among the fields the schema names")
+    void aReportNamingEmbeddingScoringsCountInTokensFollowsTheSchema(@TempDir Path working) throws IOException {
+        JsonNode schema = TheReportFile.parse(Files.readString(SCHEMA, StandardCharsets.UTF_8));
+        EmbeddingScoringsChartCountsTheTokensTheRuntimeReportedTest.embeddingScoringFinishesReportingItsTokensIn(working);
+        JsonNode report = TheReportFile.in(working);
+
+        List<String> units = new ArrayList<>();
+        for (JsonNode step : report.get("steps")) {
+            JsonNode unit = step.path("progress").path("doneUnit");
+            if (unit.isString()) {
+                units.add(step.get("name").asString() + ": " + unit.asString());
+            }
+        }
+        claim("the report names embedding scoring's done in tokens, and no other step's unit",
+                () -> assertThat(units).containsExactly(StepNames.EMBEDDING_SCORING + ": tokens"));
+        List<String> problems = SchemaWalker.problems(report, schema);
+        claim("and it follows the schema, field by field", () -> assertThat(problems).isEmpty());
+    }
+
     @Test
     @Story("The report follows its schema")
     @DisplayName("The schema's format is the jar's, and it uses only type, properties, required, items, enum, const, additionalProperties and description, every field described")

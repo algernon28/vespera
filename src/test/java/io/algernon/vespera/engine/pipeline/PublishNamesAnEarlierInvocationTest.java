@@ -38,8 +38,9 @@ import picocli.CommandLine;
  * {@code logs} names in {@code arrivedAt}, and not the one the last {@code vespera run} reached (ADR-439 §1, §4); its
  * tree is looked for at the output folder the copy names in {@code places.deliverableRoot}, not at the one named now
  * (§3). An id not of an invocation's form is refused with exit 2; a copy not kept or unreadable, an invocation that was
- * no {@code vespera run}, one that did not reach the deliverable, a tree no longer at its place and a tree drawn again
- * for another generation run are each refused once, before any destination, exit 1, in a line of their own (§2, §3); and
+ * no {@code vespera run}, one that did not reach the deliverable, one whose deliverable is not finished (ADR-479 §5), a
+ * tree no longer at its place and a tree drawn again for another generation run are each refused once, before any
+ * destination, exit 1, in a line of their own (§2, §3); and
  * a rendering that invocation did not draw is refused for its destination (§4).
  *
  * <p>A bare publish is Confluence's, so each test asks a publisher that sends nothing which run it was given, as
@@ -201,7 +202,8 @@ class PublishNamesAnEarlierInvocationTest {
 
     @Test
     @Story("A publish may name an earlier run")
-    @DisplayName("A run named that stopped before the deliverable, or whose drawing did not finish, is refused")
+    @DisplayName("A run named that stopped before the deliverable is refused as not reaching it, and one whose deliverable is not finished as not finished")
+    @Link(name = "ADR-479", url = Adr.A_CLUSTER_TURNED_DOWN_ONCE_IS_ASKED_ONCE_MORE_IN_THE_SAME_INVOCATION, type = "adr")
     void anInvocationThatDidNotReachTheDeliverableIsRefused() throws IOException {
         Ledger ledger = new Ledger(jdbcTemplate);
         WalkId walk = ledger.walks().startWalk(workingDirectory.resolve("corpus"));
@@ -222,10 +224,11 @@ class PublishNamesAnEarlierInvocationTest {
                         stoppedBefore.errors().strip()))
                         .containsExactly(CommandLine.ExitCode.SOFTWARE, 0, "vespera publish sent nothing: the"
                                 + " invocation 20261110T080000Z did not reach the deliverable." + NAME_ANOTHER));
-        claim("and so is one whose generation's step is not recorded finished, though its folder holds a page list",
+        claim("and one whose generation's step is not recorded finished, though its folder holds a page list, is"
+                        + " refused as a deliverable not finished, and not as one the run did not reach",
                 () -> assertThat(List.of(notFinished.exit(), notFinished.asked().size(), notFinished.errors().strip()))
                         .containsExactly(CommandLine.ExitCode.SOFTWARE, 0, "vespera publish sent nothing: the"
-                                + " invocation " + EARLIER + " did not reach the deliverable." + NAME_ANOTHER));
+                                + " deliverable the invocation " + EARLIER + " reached is not finished." + NAME_ANOTHER));
     }
 
     @Test

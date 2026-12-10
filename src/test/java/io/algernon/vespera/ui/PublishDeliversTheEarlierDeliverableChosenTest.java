@@ -154,7 +154,10 @@ class PublishDeliversTheEarlierDeliverableChosenTest {
         }
     }
 
-    /** The copy {@code logs/report-<id>.json} of an ended {@code vespera run} that reached {@code generation}. */
+    /**
+     * The copy {@code logs/report-<id>.json} of an ended {@code vespera run} that reached {@code generation} and finished
+     * its writing, its runs reading saying so (ADR-479 §6).
+     */
     private static void copy(Path workingDirectory, String id, String started, String generation, String root)
             throws IOException {
         String report = "{\"format\":" + InvocationReportFile.FORMAT + ",\"invocation\":{\"id\":\"" + id
@@ -162,7 +165,10 @@ class PublishDeliversTheEarlierDeliverableChosenTest {
                 + "\",\"state\":\"ended\",\"outcome\":\"completed\",\"exitCode\":0,\"writtenAt\":\"" + started
                 + "\",\"interval\":1},\"places\":{\"workingDirectory\":" + json(workingDirectory.toString())
                 + ",\"corpusRoot\":\"/archives/Letters\",\"deliverableRoot\":" + json(root) + "},\"steps\":[],"
-                + "\"legs\":[],\"arrivedAt\":[{\"stage\":\"generation\",\"run\":\"" + generation + "\"}],\"next\":null}";
+                + "\"legs\":[],\"arrivedAt\":[{\"stage\":\"generation\",\"run\":\"" + generation + "\"}],"
+                + "\"runs\":{\"read\":\"end\",\"rows\":[{\"walk\":1,\"stage\":\"generation\",\"ordinal\":1,"
+                + "\"stepsFinished\":1,\"stepsOf\":1,\"state\":\"finished\",\"thisInvocation\":true,"
+                + "\"verdicts\":{}}]},\"next\":null}";
         Path logs = Files.createDirectories(workingDirectory.resolve("logs"));
         Files.writeString(logs.resolve("report-" + id + ".json"), report, StandardCharsets.UTF_8);
     }

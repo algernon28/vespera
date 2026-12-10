@@ -342,7 +342,8 @@ final class ProgressCharts {
             StepChartFile.Chart drawn = kept.get(entry.getKey());
             boolean frozen = drawn != null && drawn.finishedAt() != null;
             chart.getData().clear();
-            chart.setTitle(entry.getKey() + (frozen ? ", finished at " + finishedAt(drawn.finishedAt()) : ""));
+            chart.setTitle(entry.getKey() + (frozen ? ", finished at " + finishedAt(drawn.finishedAt()) : "")
+                    + (frozen ? tokensInAll(drawn) : ""));
             if (frozen && !chart.getStyleClass().contains("frozen")) {
                 chart.getStyleClass().add("frozen");
             } else if (!frozen) {
@@ -352,7 +353,9 @@ final class ProgressCharts {
             setAxes(chart, drawn);
             // ADR-467 §4: decided at each reading, as the chart's words are
             ((NumberAxis) chart.getYAxis()).setLabel(
-                    drawn != null && drawn.doneInCharacters() ? "Done (characters)" : axisOf(entry.getKey()));
+                    drawn != null && "tokens".equals(drawn.doneUnit()) ? "Done (tokens)"
+                            : drawn != null && "characters".equals(drawn.doneUnit()) ? "Done (characters)"
+                            : axisOf(entry.getKey()));
             showsThePlot(chart, holdsAPoint(drawn));
             if (drawn == null) {
                 chart.setLegendVisible(false);
@@ -381,6 +384,20 @@ final class ProgressCharts {
             // a legend for two lines or more, decided at each reading (ADR-365 §1)
             chart.setLegendVisible(drawn.lines().size() >= 2);
         }
+    }
+
+    /** ADR-478: a frozen chart in tokens ends its title with its last done, grouped, and the unit; none with no point. */
+    private static String tokensInAll(StepChartFile.Chart drawn) {
+        if (!"tokens".equals(drawn.doneUnit())) {
+            return "";
+        }
+        for (StepChartFile.Line line : drawn.lines()) {
+            if (line.name().equals("done") && !line.values().isEmpty()) {
+                long last = Math.round(line.values().getLast());
+                return String.format(Locale.ROOT, ", %,d tokens", last);
+            }
+        }
+        return "";
     }
 
     /** The time of a frozen chart's title, the day named where it is not the day the window draws it on (ADR-438 §4). */

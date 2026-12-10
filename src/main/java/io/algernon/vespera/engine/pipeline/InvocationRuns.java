@@ -58,6 +58,16 @@ class InvocationRuns {
     /** Where the count of clusters standing without writing is handed to the account (ADR-319 §5.2). */
     private static final String CLUSTERS_STANDING = "vespera.generation.clusters-standing-without-writing";
 
+    /** Where whether the generation step's work is recorded finished is handed to the closing line (ADR-479 §3). */
+    private static final String WORK_FINISHED = "vespera.generation.work-finished";
+
+    /** Where the counts of clusters left unwritten, by reason, are handed to the closing line (ADR-479 §3). */
+    private static final String UNWRITTEN_TURNED_DOWN_TWICE = "vespera.generation.unwritten-turned-down-twice";
+
+    private static final String UNWRITTEN_TURNED_DOWN_ONCE = "vespera.generation.unwritten-turned-down-once";
+    private static final String UNWRITTEN_TOO_LONG = "vespera.generation.unwritten-too-long";
+    private static final String UNWRITTEN_NOTHING_READ = "vespera.generation.unwritten-nothing-read";
+
     /** Where the corpus root's walk is handed to the job; outside {@link #KEY_PREFIX}, which {@link #all} reads as runs (ADR-382 §7). */
     private static final String CORPUS_WALK = "vespera.invocation-walk.corpus";
 
@@ -188,6 +198,32 @@ class InvocationRuns {
     /** The count {@link #recordClustersStanding} recorded; 0 where none was recorded. */
     int clustersStanding() {
         return executionContext.getInt(CLUSTERS_STANDING, 0);
+    }
+
+    /**
+     * Records whether the generation step's work under its run is recorded finished, or was found so, and how many
+     * clusters are left unwritten for each reason, for the closing line (ADR-479 §3, §4).
+     */
+    void recordWhatIsLeftUnwritten(boolean workFinished, NextAction.UnwrittenReasons reasons) {
+        executionContext.putString(WORK_FINISHED, String.valueOf(workFinished));
+        executionContext.putInt(UNWRITTEN_TURNED_DOWN_TWICE, reasons.turnedDownTwice());
+        executionContext.putInt(UNWRITTEN_TURNED_DOWN_ONCE, reasons.turnedDownOnce());
+        executionContext.putInt(UNWRITTEN_TOO_LONG, reasons.tooLong());
+        executionContext.putInt(UNWRITTEN_NOTHING_READ, reasons.nothingRead());
+    }
+
+    /** Whether the work is recorded finished; true where {@link #recordWhatIsLeftUnwritten} recorded nothing. */
+    boolean workIsFinished() {
+        return Boolean.parseBoolean(executionContext.getString(WORK_FINISHED, "true"));
+    }
+
+    /** The counts {@link #recordWhatIsLeftUnwritten} recorded; none where it recorded nothing. */
+    NextAction.UnwrittenReasons unwrittenReasons() {
+        return new NextAction.UnwrittenReasons(
+                executionContext.getInt(UNWRITTEN_TURNED_DOWN_TWICE, 0),
+                executionContext.getInt(UNWRITTEN_TURNED_DOWN_ONCE, 0),
+                executionContext.getInt(UNWRITTEN_TOO_LONG, 0),
+                executionContext.getInt(UNWRITTEN_NOTHING_READ, 0));
     }
 
     /** The run this invocation minted or continued for {@code stage}, if it has run yet this invocation. */

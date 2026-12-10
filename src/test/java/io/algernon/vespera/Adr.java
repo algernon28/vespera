@@ -3622,6 +3622,42 @@ public final class Adr {
     public static final String A_STEP_THAT_COUNTS_NOTHING_BY_DESIGN_DRAWS_NO_CHART = FILE
             + "0477-a-step-that-counts-nothing-by-design-draws-no-chart-and-its-legs-other-charts-close-up.md";
 
+    /**
+     * ADR-478 -- ChunkEmbedder.embed returns the tokens the runtime reported for a chunk, its prompt_eval_count, a split
+     * chunk's pieces summed; embedding scoring's chart done is their sum in the invocation, held from the first token
+     * reported, its file's doneUnit tokens and its axis Done (tokens); the report's done and total stay the characters
+     * while the step runs and are its tokens once it has finished, progress naming them with doneUnit; a frozen chart in
+     * tokens and report.html's progress cell give the total; a runtime reporting none leaves the chart with no point and
+     * the report in characters (amends ADR-467 sections 3, 4, 6 and 7, ADR-432 sections 2 and 6 and ADR-362 sections 3
+     * and 5).
+     */
+    public static final String EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED = FILE
+            + "0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md";
+
+    /**
+     * ADR-479 -- where generation's first walk leaves a cluster turned down on a first fault, with nothing unsendable
+     * and no question longer than the room standing, the step walks once more in the same execution over those clusters
+     * alone, so a second turn-down is a repeated fault and the step records completion; the closing line says why each
+     * group is left unwritten, in words, and whether the deliverable is finished; publish's refusals say a deliverable is
+     * not finished where it is not; the window lists a deliverable only where its copy's runs reading says generation's
+     * work under its run is finished (amends ADR-319 sections 2, 3 and 5.4, ADR-111, ADR-109, ADR-393 section 7, ADR-333
+     * section 6 and ADR-439 sections 2, 6 and 7).
+     */
+    public static final String A_CLUSTER_TURNED_DOWN_ONCE_IS_ASKED_ONCE_MORE_IN_THE_SAME_INVOCATION = FILE
+            + "0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md";
+
+    /**
+     * ADR-480 -- a tree an earlier publish made is taken only where its root page holds, character for character, the
+     * title the publish gives its tree, stands directly under the parent and its heading names the rendering's
+     * language; the operator asks by retitling it so, with no option and no question of the window's; one so titled of
+     * the other language, under another parent or of no language stops the publish before any write; every other is
+     * left, its heading unread, said in a line, and a new tree made beside it; a taken tree is named before the first
+     * page and in the closing line; the trash step keeps to the tree being published (amends ADR-328 section 6, ADR-378
+     * sections 5 and 7, ADR-398 section 5 and ADR-320 section 4; keeps ADR-398 section 6).
+     */
+    public static final String A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE = FILE
+            + "0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md";
+
     private Adr() {
     }
 }
