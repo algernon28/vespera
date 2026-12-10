@@ -3649,6 +3649,13 @@ public final class Adr {
     public static final String A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE = FILE
             + "0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md";
 
+    /**
+     * ADR-481 -- a chart's seconds are counted to the millisecond, so that a step run within one second draws a line
+     * (amends ADR-450 section 4).
+     */
+    public static final String A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE = FILE
+            + "0481-a-charts-seconds-are-counted-to-the-millisecond-so-that-a-step-run-within-one-second-draws-a-line.md";
+
     private Adr() {
     }
 }

@@ -871,9 +871,9 @@ final class JobSampler implements JobExecutionListener {
             .toList();
 
     /** One sample of a chart: its second, the count done where a counter said one, and each kind's count. */
-    private record Point(long seconds, Long done, long[] kinds, boolean origin) {
+    private record Point(double seconds, Long done, long[] kinds, boolean origin) {
 
-        Point(long seconds, Long done, long[] kinds) {
+        Point(double seconds, Long done, long[] kinds) {
             this(seconds, done, kinds, false);
         }
     }
@@ -1155,11 +1155,12 @@ final class JobSampler implements JobExecutionListener {
     }
 
     /** The chart's own second for a sample taken at the instant given, the first of the job being second 0. */
-    private long secondOf(KeptChart chart, Instant at) {
+    private double secondOf(KeptChart chart, Instant at) {
         if (chart.firstSampleAt == null) {
             chart.firstSampleAt = at;
         }
-        return Math.max(0, Duration.between(chart.firstSampleAt, at).getSeconds());
+        // to the millisecond, so that a step run and finished within one second draws two points apart (ADR-481)
+        return Math.max(0, Duration.between(chart.firstSampleAt, at).toMillis() / 1000.0);
     }
 
     /** What a step's chart is kept under: the walk handed for the census, the run the invocation reached otherwise. */
@@ -1198,7 +1199,7 @@ final class JobSampler implements JobExecutionListener {
             chart.firstSampleAt = stepStart;
             chart.points.add(new Point(0, null, kindsOf(stage, runs, baseline, discardedBaseline), true));
         }
-        long seconds = secondOf(chart, now);
+        double seconds = secondOf(chart, now);
         Long done = null;
         if (stage.runStage() == null) {
             Long walk = walkWalked.get();
