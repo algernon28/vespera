@@ -76,6 +76,12 @@ class OllamaClientIT {
     @Autowired
     private OllamaClient client;
 
+    @Autowired
+    private ChunkEmbedder chunkEmbedder;
+
+    /** How many words the chunk of ADR-478's measurement holds, each one token in the model's vocabulary. */
+    private static final int WORDS_OF_ONE_TOKEN = 100;
+
     @Test
     @Story("The runtime reports what it is serving")
     @DisplayName("A real container reports a manifest digest and a weight dtype for a pulled model")
@@ -96,5 +102,30 @@ class OllamaClientIT {
                 "and the weight dtype arrives beside it in the same call, which is what lets one request"
                         + " compose both runtime-reported parts of an embedder identity",
                 () -> assertThat(artefact.weightDtype()).isNotBlank());
+    }
+
+    /**
+     * ADR-478 §1 and §6, measured as ADR-468 asks of a claim about what the runtime does: the pinned Ollama's answer to an
+     * embedding call carries the tokens it evaluated, and Spring AI hands them to {@link ChunkEmbedder#embed}, which
+     * returns them. A chunk of 100 words of one token each cannot be reported at fewer than 100, whatever the runtime
+     * adds to an input; a runtime whose answer carried no count would return 0.
+     */
+    @Test
+    @Issue("1008")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @Link(name = "ADR-468", url = Adr.AN_AMENDMENT_PREDICTING_RUNTIME_BEHAVIOUR_IS_UNMEASURED, type = "adr")
+    @Story("The runtime reports the tokens of what it embeds")
+    @DisplayName("A real container reports the tokens of a chunk it embeds, and embedding the chunk returns them")
+    void aRealContainerReportsTheTokensOfAChunkItEmbeds() throws Exception {
+        TestcontainersConfiguration.pull(ollama, MODEL);
+        String chunk = String.join(" ", java.util.Collections.nCopies(WORDS_OF_ONE_TOKEN, "hello"));
+
+        long tokens = chunkEmbedder.embed("0".repeat(SHA_256_HEX_LENGTH - 1) + "7", "docling-hybrid-chunker-v1",
+                "words-512-v1", 0, chunk, MODEL);
+
+        claim("the chunk of " + WORDS_OF_ONE_TOKEN + " words, each one token, is reported at no fewer than "
+                        + WORDS_OF_ONE_TOKEN + " tokens: the runtime's answer carries its count, and the count reaches"
+                        + " the caller",
+                () -> assertThat(tokens).isGreaterThanOrEqualTo(WORDS_OF_ONE_TOKEN));
     }
 }

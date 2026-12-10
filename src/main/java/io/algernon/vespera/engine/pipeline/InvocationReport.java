@@ -176,7 +176,14 @@ final class InvocationReport {
     /** One step of the job at a write. */
     record Step(
             String name, String state, long read, long written, long skipped, Instant started, Instant ended,
-            Long seconds, String progress, Long done, Long total) {}
+            Long seconds, String progress, Long done, Long total, String doneUnit) {
+
+        /** A step whose progress is in the unit of its main counter, naming none (ADR-478). */
+        Step(String name, String state, long read, long written, long skipped, Instant started, Instant ended,
+                Long seconds, String progress, Long done, Long total) {
+            this(name, state, read, written, skipped, started, ended, seconds, progress, done, total, null);
+        }
+    }
 
     /** The step removing occurrences now or last (ADR-268). */
     record Removing(
@@ -736,6 +743,10 @@ final class InvocationReport {
             // ADR-459 section 4: given where the step has a line or its main counter a count, the line null where none
             if (step.progress() != null || step.done() != null) {
                 progress = object("line", step.progress(), "done", step.done(), "total", step.total());
+                // ADR-478: written only where done and total are tokens
+                if (step.doneUnit() != null) {
+                    progress.put("doneUnit", step.doneUnit());
+                }
             }
             each.put("progress", progress);
             tree.add(each);
