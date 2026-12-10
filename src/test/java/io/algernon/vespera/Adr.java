@@ -3669,6 +3669,13 @@ public final class Adr {
     public static final String GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH = FILE
             + "0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md";
 
+    /**
+     * ADR-482 -- a chart's seconds are counted to the millisecond, so that a step run within one second draws a line
+     * (amends ADR-450 section 4).
+     */
+    public static final String A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE = FILE
+            + "0482-a-charts-seconds-are-counted-to-the-millisecond-so-that-a-step-run-within-one-second-draws-a-line.md";
+
     private Adr() {
     }
 }

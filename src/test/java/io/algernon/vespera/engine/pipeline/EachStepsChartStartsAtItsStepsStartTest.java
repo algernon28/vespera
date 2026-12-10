@@ -24,6 +24,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * ADR-450 §4: a step's chart starts at its step's start, second 0, its {@code done} 0 there once a later sample holds a
  * {@code done}, so that a step going through between two readings draws a line from 0 to its count, not a lone point.
+ * ADR-482 §1: a sample's second is counted in whole milliseconds, so that a step run within one second does too.
  *
  * <p>The job's listener is driven as {@code EachStepsChartIsKeptBesideTheReportTest} drives it, the sampler's one reading
  * made on the test's thread {@link #FIRST_READING} seconds after the job, and its steps, started.
@@ -129,11 +131,49 @@ class EachStepsChartStartsAtItsStepsStartTest {
                         .allSatisfy(line -> assertThat(line.seconds()).containsExactly(0.0, (double) FIRST_READING)));
     }
 
+    @Test
+    @Story("The window shows how each step has gone")
+    @DisplayName("A step that starts and finishes within one second, counting 0, draws a line from its start to the reading, not a lone point")
+    @Link(name = "ADR-482", url = Adr.A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE,
+            type = "adr")
+    void aStepThatRunsWithinOneSecondDrawsALineNotALonePoint() throws IOException {
+        JobSampler sampler = aSamplerReadingAfter(SUB_SECOND_READING);
+        JobExecution job = aJob();
+        sampler.beforeJob(job);
+        StepExecution census = aStep(job, StepNames.CENSUS, BatchStatus.STARTED, 0, null);
+        LoggerFactory.getLogger(WalkRecorder.class).info(
+                "Stage 0 (census): {} entries walked so far, {} directories entered, under walk {}", 0, 0, THE_WALK);
+        new InvocationRuns(job.getExecutionContext()).recordCorpusWalk(new WalkId(THE_WALK));
+        census.setStatus(BatchStatus.COMPLETED);
+        census.setEndTime(at(0));
+        readsOnce(sampler);
+
+        Chart chart = Chart.in(fileOf(StepNames.CENSUS));
+        claim("the chart's done holds two samples of 0, at second 0 its start and at second 0.437 the reading 437.6 ms"
+                        + " later, counted in whole milliseconds, so that its two points are apart and the window draws a"
+                        + " line between them",
+                () -> assertThat(chart.lines()).containsExactly(new Line("done",
+                        List.of(0.0, SUB_SECOND_READING_AS_WRITTEN), List.of(0.0, 0.0))));
+    }
+
     // ---- the job
 
+    /**
+     * A reading 437.6 ms after the job and its step started, within their first second, and not on a whole millisecond,
+     * so that a second counted to a tenth (0.4), rounded (0.438) or past the millisecond (0.4376) is told apart.
+     */
+    private static final Duration SUB_SECOND_READING = Duration.ofMillis(437).plusNanos(600_000);
+
+    /** The second that reading is written at: its whole milliseconds, 437, in seconds. */
+    private static final double SUB_SECOND_READING_AS_WRITTEN = 0.437;
+
     private JobSampler aSampler() {
+        return aSamplerReadingAfter(Duration.ofSeconds(FIRST_READING));
+    }
+
+    private JobSampler aSamplerReadingAfter(Duration afterTheJob) {
         JobSampler sampler = new JobSampler(workingDirectory, NO_SCHEDULED_WRITE_MEANWHILE,
-                Clock.fixed(JOB_START.plusSeconds(FIRST_READING), ZONE), Map::of,
+                Clock.fixed(JOB_START.plus(afterTheJob), ZONE), Map::of,
                 () -> new JobSampler.RunsRead(List.of(), Map.of(), Map.of()));
         InvocationReport report = aReport(workingDirectory);
         sampler.handTo(report);

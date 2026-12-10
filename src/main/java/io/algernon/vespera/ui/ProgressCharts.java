@@ -294,7 +294,8 @@ final class ProgressCharts {
     /**
      * A tick of time, {@code seconds} into the job, on an axis ticked every {@code spacing} seconds (ADR-371 §4): in the
      * largest of {@code s}, {@code min} and {@code h} in which the spacing is at least 1, so that two ticks side by side
-     * never read alike, to one decimal at most, grouped by thousands. A spacing not above 0 reads in seconds.
+     * never read alike, to one decimal at most, grouped by thousands. A spacing not above 0 reads in seconds; a spacing
+     * under 1 s is written to as many decimals as it needs, up to six (ADR-482 section 2).
      */
     static String timeTick(double seconds, double spacing) {
         String[] units = {"s", "min", "h"};
@@ -304,7 +305,14 @@ final class ProgressCharts {
             unit++;
         }
         String sign = seconds < 0 ? "-" : "";
-        return sign + trimmed(String.format(Locale.ROOT, "%,.1f", Math.abs(seconds) / lengths[unit])) + " " + units[unit];
+        int decimals = 1;
+        if (spacing > 0 && spacing < 1) {
+            while (decimals < 6 && Math.abs(spacing * Math.pow(10, decimals) - Math.rint(spacing * Math.pow(10, decimals))) > 1e-9) {
+                decimals++;
+            }
+        }
+        return sign + trimmed(String.format(Locale.ROOT, "%,." + decimals + "f", Math.abs(seconds) / lengths[unit])) + " "
+                + units[unit];
     }
 
     /** A value axis tick shortened: 1.5K from 1,500, 2M from 2,000,000, then B and T; below 1,000 as it is. */

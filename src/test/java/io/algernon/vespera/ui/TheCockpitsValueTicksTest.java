@@ -65,6 +65,13 @@ class TheCockpitsValueTicksTest {
                         ProgressCharts.tickText("Cluster(s)", 5_400, 1_800)))
                         .as("a tick of a value axis in seconds, and of one whose (s) is a plural")
                         .containsExactly("90 min", "5.4K"));
+        claim("on an axis of a step that ran within one second, the ticks' spacing under 1 s is written to the decimals it"
+                        + " needs, so that ticks side by side never read alike: every 0.25 s, 0, 0.25, 0.5 s; every 0.05 s,"
+                        + " 0.05, 0.1, 0.15 s; every 0.005 s, 0.005, 0.01 s",
+                () -> assertThat(List.of(ticks(0.25, 0, 0.25, 0.5), ticks(0.05, 0.05, 0.1, 0.15), ticks(0.005, 0.005, 0.01)))
+                        .as("each sub-second axis's ticks, by spacing")
+                        .containsExactly(List.of("0 s", "0.25 s", "0.5 s"), List.of("0.05 s", "0.1 s", "0.15 s"),
+                                List.of("0.005 s", "0.01 s")));
     }
 
     /** The elapsed-time axis's labels of {@code seconds}, on an axis ticked every {@code spacing} seconds. */
