@@ -44,9 +44,10 @@ import org.springframework.web.util.HtmlUtils;
  * checked against its digest, and every file it lists is checked to stand at its size. A refusal there sends nothing.
  *
  * <p><b>Then</b> the totals are printed, the space and the parent are found, and the pages of the tree are found by
- * their label and their key. Where none is keyed {@code root}, the parent is asked whether it is a folder or a page and
- * its children are listed, any answer but a success stopping the publish, and the one tree an earlier publish made
- * under it is found by its root page's property (ADR-328 §6); the tree's root page standing under another parent
+ * their label and their key. Where none is keyed {@code <code>:root}, the page titled as the tree is looked up: one
+ * keyed {@code root} or {@code <run>:root}, under the parent, its heading naming this language, is an earlier tree and
+ * is taken; any other earlier tree is left as it stands, said in a line, the parent's children being listed for that
+ * (ADR-480); the tree's root page standing under another parent
  * stops the publish (ADR-328 §4). Every page of the list whose title is not that of the page standing for its key, a
  * page of the earlier tree to be taken included, is looked up by its title, by reads alone: another page so titled stops the
  * publish before anything is written (ADR-320 §3, ADR-328 §7). <b>Then</b> the earlier tree, if any, is taken: its
@@ -346,6 +347,7 @@ public class Publisher {
         private int filesUnchanged;
         private int leftAsTheyStand;
         private int removed;
+        private int takenPages;
         private int removalNumber;
         private int removalTotal;
         private int fileNumber;
@@ -414,14 +416,34 @@ public class Publisher {
                 Optional<SitePage> own = api.pageTitled(spaceId, treeRootTitle);
                 if (own.isPresent()) {
                     Optional<Property> property = api.property(own.get().id());
-                    if (property.isEmpty() || !property.get().key().equals(rootKey)) {
-                        throw new TheSiteRefusedThePublishException("a page titled " + treeRootTitle + " stands in the"
-                                + " space and is not the page " + rootKey + " of this rendering, so it was left as it"
-                                + " stands");
+                    String notOurs = "a page titled " + treeRootTitle + " stands in the space and is not the page "
+                            + rootKey + " of this rendering, so it was left as it stands";
+                    if (property.isPresent() && property.get().key().equals(rootKey)) {
+                        root = new Standing(own.get(), property.get());
+                    } else if (property.isPresent() && isEarlierRootKey(property.get().key())
+                            && parent.equals(own.get().parentId())) {
+                        // An earlier tree titled as this tree is taken if its heading names this language (ADR-480).
+                        Optional<DeliverableLanguage> drawnIn = headingsLanguage(own.get());
+                        if (drawnIn.isEmpty()) {
+                            String title = own.get().title();
+                            throw new TheSiteRefusedThePublishException("the parent holds the tree " + title + " an"
+                                    + " earlier publish made, and its root page's heading is neither "
+                                    + FixedWords.theDeliverable(DeliverableLanguage.ENGLISH).strip() + " nor "
+                                    + FixedWords.theDeliverable(DeliverableLanguage.ITALIAN).strip() + ", so the"
+                                    + " language it was drawn in cannot be told. Put the heading back, or move the page "
+                                    + title + " from under the parent named");
+                        }
+                        if (drawnIn.get() != language) {
+                            throw new TheSiteRefusedThePublishException(notOurs);
+                        }
+                        toTake = earlierTree(new Standing(own.get(), property.get()), parent, found);
+                    } else {
+                        throw new TheSiteRefusedThePublishException(notOurs);
                     }
-                    root = new Standing(own.get(), property.get());
                 } else {
-                    toTake = earlierTree(parent, found);
+                    for (String left : leftTrees(parent)) {
+                        out.accept(left);
+                    }
                 }
             }
             if (root != null && !parent.equals(root.page().parentId())) {
@@ -445,9 +467,6 @@ public class Publisher {
                         byTitle.put(page.key(), at);
                     }
                 }
-            }
-            for (String left : toTake.left()) {
-                out.accept(left);
             }
             take(toTake, found);
             for (Page page : pages) {
@@ -521,63 +540,42 @@ public class Publisher {
         }
 
         /**
-         * Where no page is keyed {@code root}: the root page of a tree an earlier publish made under the parent, if
-         * there is one, found by its property whatever labels it carries, and its pages, root last, and those a
-         * stopped taking half took (ADR-328 §6). Two such trees stop the publish.
+         * Where no page is titled as the tree: every root page of a tree an earlier publish made under the parent,
+         * found by its property whatever labels it carries, is left as it stands and said in a line; no heading is read
+         * (ADR-480 §3).
          */
-        private Earlier earlierTree(String parent, Map<String, Standing> found) throws InterruptedException {
+        private List<String> leftTrees(String parent) throws InterruptedException {
             List<ConfluenceApi.Child> children = api.children(parent, api.isFolder(parent)).orElseThrow(() ->
                     new TheSiteRefusedThePublishException("the site answered HTTP 404 while listing the children of the"
                             + " parent " + parent + ", which it holds"));
-            List<EarlierRoot> roots = new ArrayList<>();
+            List<String> left = new ArrayList<>();
             for (ConfluenceApi.Child child : children) {
                 if (!child.type().isEmpty() && !child.type().equals("page")) {
                     continue;
                 }
                 Optional<Property> property = api.property(child.id());
-                if (property.isPresent() && (property.get().key().equals("root")
-                        || EARLIER_KEY.matcher(property.get().key()).matches()
-                        && property.get().key().endsWith(":root"))) {
+                if (property.isPresent() && isEarlierRootKey(property.get().key())) {
                     Optional<SitePage> page = api.page(child.id());
                     if (page.isPresent()) {
-                        roots.add(new EarlierRoot(new Standing(page.get(), property.get()),
-                                headingsLanguage(page.get())));
+                        left.add("the tree " + page.get().title() + " an earlier publish made is left as it stands: a"
+                                + " publish takes an earlier tree only where its root page is titled " + treeRootTitle);
                     }
                 }
             }
-            if (roots.isEmpty()) {
-                return Earlier.NONE;
-            }
-            for (EarlierRoot root : roots) {
-                if (root.drawnIn().isEmpty()) {
-                    String title = root.at().page().title();
-                    throw new TheSiteRefusedThePublishException("the parent holds the tree " + title + " an earlier"
-                            + " publish made, and its root page's heading is neither "
-                            + FixedWords.theDeliverable(DeliverableLanguage.ENGLISH).strip() + " nor "
-                            + FixedWords.theDeliverable(DeliverableLanguage.ITALIAN).strip() + ", so the language it was"
-                            + " drawn in cannot be told. Put the heading back, or move the page " + title
-                            + " from under the parent named");
-                }
-            }
-            List<EarlierRoot> ofThisLanguage = roots.stream().filter(root -> root.drawnIn().get() == language).toList();
-            List<String> left = new ArrayList<>();
-            for (EarlierRoot root : roots) {
-                if (root.drawnIn().get() != language) {
-                    left.add("the tree " + root.at().page().title() + " an earlier publish made was drawn in "
-                            + root.drawnIn().get().englishName() + ", and is left as it stands for a publish in "
-                            + root.drawnIn().get().englishName() + " to take");
-                }
-            }
-            if (ofThisLanguage.size() > 1) {
-                throw new TheSiteRefusedThePublishException("the parent holds " + ofThisLanguage.size()
-                        + " trees an earlier publish made in " + language.englishName() + ", "
-                        + String.join(", ", ofThisLanguage.stream().map(r -> r.at().page().title()).toList())
-                        + ", and one can be taken as the tree " + treeRootTitle + ". Remove all but the one to keep");
-            }
-            if (ofThisLanguage.isEmpty()) {
-                return new Earlier(List.of(), List.of(), "", left);
-            }
-            Standing earlierRoot = ofThisLanguage.getFirst().at();
+            return left;
+        }
+
+        private static boolean isEarlierRootKey(String key) {
+            return key.equals("root") || EARLIER_KEY.matcher(key).matches() && key.endsWith(":root");
+        }
+
+        /**
+         * The tree an earlier publish made whose root page is titled as this tree, stands under the parent and whose
+         * heading names this language: its pages, root last, and those a stopped taking half took (ADR-480 §3,
+         * ADR-378 §5).
+         */
+        private Earlier earlierTree(Standing earlierRoot, String parent, Map<String, Standing> found)
+                throws InterruptedException {
             String earlierKey = earlierRoot.property().key();
             String run = earlierKey.equals("root") ? "" : earlierKey.substring(0, earlierKey.indexOf(':'));
             String earlierLabel = run.isEmpty()
@@ -633,7 +631,7 @@ public class Publisher {
                 }
             }
             taken.add(new Taken(earlierRoot, rootKey, earlierLabel));
-            return new Earlier(taken, unlabelled, earlierLabel, left);
+            return new Earlier(taken, unlabelled, earlierLabel);
         }
 
         /**
@@ -673,9 +671,6 @@ public class Publisher {
             return under;
         }
 
-        /** An earlier tree's root page as the site holds it, and the language its heading names, if it names one. */
-        private record EarlierRoot(Standing at, Optional<DeliverableLanguage> drawnIn) {}
-
         /**
          * The language the root page's heading names: the text of the body's first {@code h1}, its markup taken out,
          * its character references read and its whitespace folded, being a language's heading words or beginning with
@@ -700,10 +695,10 @@ public class Publisher {
 
         /**
          * What an earlier publish's tree needs: its pages to take, root last, those a stopped taking half took, to
-         * unlabel, and the lines saying which earlier trees of another language are left.
+         * unlabel.
          */
-        private record Earlier(List<Taken> taken, List<String> unlabelled, String label, List<String> left) {
-            static final Earlier NONE = new Earlier(List.of(), List.of(), "", List.of());
+        private record Earlier(List<Taken> taken, List<String> unlabelled, String label) {
+            static final Earlier NONE = new Earlier(List.of(), List.of(), "");
         }
 
         /** A place read without its padding: {@code 01.10} is {@code 1.10}. */
@@ -718,16 +713,15 @@ public class Publisher {
             return String.join(".", numbers);
         }
 
-        /** Takes the earlier tree's pages as this tree's, the root page last, and says so (ADR-328 §6). */
+        /** Takes the earlier tree's pages as this tree's, the root page last, and says so (ADR-328 §6, ADR-480 §5). */
         private void take(Earlier earlier, Map<String, Standing> found) throws InterruptedException {
             List<Taken> toTake = earlier.taken();
             if (toTake.isEmpty()) {
                 return;
             }
-            String rootTitle = toTake.getLast().at().page().title();
-            out.accept("the tree " + rootTitle + " an earlier publish made is taken as the tree " + treeRootTitle
-                    + ": its " + (toTake.size() == 1 ? "1 page is" : toTake.size() + " pages are")
-                    + " retitled and updated in place");
+            takenPages = toTake.size();
+            out.accept("the tree " + treeRootTitle + " an earlier publish made is taken as this tree: its "
+                    + (toTake.size() == 1 ? "1 page is" : toTake.size() + " pages are") + " updated in place");
             for (String id : earlier.unlabelled()) {
                 takeLabelOff(id, earlier.label(), id);
             }
@@ -986,6 +980,11 @@ public class Publisher {
                     .append(" unchanged) and ").append(files).append(files == 1 ? " file (" : " files (")
                     .append(filesAdded).append(" added, ").append(filesReplaced).append(" replaced, ")
                     .append(filesUnchanged).append(" unchanged)");
+            if (takenPages > 0) {
+                line.append("; ").append(takenPages).append(takenPages == 1
+                        ? " page of a tree an earlier publish made was taken into it"
+                        : " pages of a tree an earlier publish made were taken into it");
+            }
             if (removed > 0) {
                 line.append("; ").append(removed).append(removed == 1
                         ? " page the rendering no longer has was removed"

@@ -33,16 +33,20 @@ import org.junit.jupiter.api.io.TempDir;
  * The Confluence rendering is one tree under the parent, which every publish updates in place, whichever generation
  * run drew it (ADR-328): a page is matched by its place; a page the rendering no longer has is moved to the trash after
  * every page is sent, deepest first, one with anything under it, or one the site refuses to delete, being left and said;
- * a tree an earlier publish made with its run's marker in its titles is taken and retitled in place, a taking stopped
- * half way ending on the next publish; and a title a page outside the tree holds, for a page created, retitled or
+ * a tree an earlier publish made with its run's marker in its titles, its root page titled as the tree, is taken and
+ * retitled in place, a taking stopped half way ending on the next publish; and a title a page outside the tree holds, for a page created, retitled or
  * taken, a parent the site will not say is a folder or a page or will not list, a tree under another parent and a page
  * list of the earlier format stop the publish before anything is written. Against a stub; every text is synthetic.
  *
  * <p><b>One tree for each deliverable language</b> (ADR-378): an English and an Italian rendering are two trees under
  * the one parent, each titled, labelled and keyed by its language's code, and a publish of one writes to no page of the
- * other; a tree an earlier publish made is left by a publish in the other language and taken by the one its root page's
- * heading names, one whose heading names neither, or two of one language, stopping the publish; and a language's tree
- * standing under another parent stops its own publish alone.
+ * other; and a language's tree standing under another parent stops its own publish alone.
+ *
+ * <p><b>An earlier tree is taken only where the operator asks</b> (ADR-480): a tree an earlier publish made is taken
+ * only where its root page holds the title the publish gives its tree, stands under the parent and its heading names
+ * the rendering's language; one so titled of the other language, under another parent or of no language, stops the
+ * publish; every other, one the operator retitled among them, is left whole, said in a line, and a new tree is made
+ * beside it, nothing of it moved to the trash.
  *
  * <p>It also holds, since this is the one class publishing to the stub, what ADR-308 §2 and §3 decide of every publish:
  * each request goes to the configured {@code https} host alone, an {@code http} address is refused and a link to
@@ -112,13 +116,20 @@ class PublishUpdatesOneTreeInPlaceIT {
     /** A root page's body whose heading someone took out, so it names no language. */
     private static final String A_ROOT_BODY_WITH_NO_HEADING = "<p>An earlier body.</p>";
 
-    /** What the English publish says of an earlier tree drawn in Italian, which it leaves (ADR-378 §7). */
-    private static final String LEFT_FOR_AN_ITALIAN_PUBLISH = " an earlier publish made was drawn in Italian, and is"
-            + " left as it stands for a publish in Italian to take";
+    /** A title the operator gave an earlier tree's root page to keep it, and the title a publish then gave its tree. */
+    private static final String RETITLED_TO_KEEP_IT = "vespera_old";
 
-    /** What the Italian publish says of an earlier tree drawn in English, which it leaves (ADR-378 §7). */
-    private static final String LEFT_FOR_AN_ENGLISH_PUBLISH = " an earlier publish made was drawn in English, and is"
-            + " left as it stands for a publish in English to take";
+    private static final String STATED_ROOT_TITLE = "vespera";
+
+    private static final String THE_STATED_ITALIAN_TREE = "vespera_it";
+
+    /** A page of the earlier tree the rendering no longer has, which a taking would move to the trash (ADR-328 §5). */
+    private static final String THE_EARLIER_FORMER_TOPIC_TITLE = "Former seeds (2)";
+
+    /** The line a publish stopped by a title holding no key of the tree begins with, for the Italian root (ADR-320 §3). */
+    private static final String STOPPED_BY_THE_ITALIAN_ROOTS_TITLE = "vespera publish stopped: a page titled"
+            + " Vespera_it stands in the space and is not the page it:root of this rendering, so it was left as it"
+            + " stands.";
 
     /** A generation run an earlier publish sent under ADR-310, its marker in every title, and its marker. */
     private static final String EARLIER_RUN = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
@@ -348,44 +359,75 @@ class PublishUpdatesOneTreeInPlaceIT {
     }
 
     @Test
-    @Story("A tree an earlier publish made is taken as this tree")
-    @DisplayName("Two trees an earlier publish made in English under the parent stop an English publish before anything is written, naming both, and an Italian publish under them makes its own tree")
-    void twoTreesWithTheirMarkerUnderTheParentStopThePublishBeforeAnyWrite() throws IOException {
+    @Story("A tree an earlier publish made is taken only where the operator asks")
+    @Issue("1014")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("A tree an earlier publish made, its top page retitled by the operator, is left whole by a publish under another title, which makes a new tree beside it")
+    void aTreeTheOperatorRetitledIsLeftWholeAndANewTreeIsMadeBesideIt() throws IOException {
+        Path tree = folder.resolve("it");
+        Rendering italian = Rendering.drawnIn(tree, Rendering.ITALIAN);
+        try (StubConfluence site = StubConfluence.start()) {
+            List<String> earlier = new ArrayList<>(aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID,
+                    RETITLED_TO_KEEP_IT, tree, AN_ITALIAN_ROOT_BODY));
+            earlier.add(site.aPageAnEarlierPublishMade(earlier.getFirst(), THE_EARLIER_FORMER_TOPIC_TITLE,
+                    THE_EARLIER_LABEL, "2", Map.of()).id);
+            List<String> before = whollyById(site, earlier);
+            List<String> lines = new ArrayList<>();
+            Publisher.Outcome outcome = publishTitled(site, italian, STATED_ROOT_TITLE, lines);
+            List<String> made = site.pages().stream().filter(page -> !earlier.contains(page.id))
+                    .map(page -> described(page) + " under " + (page.parentId.equals(StubConfluence.PARENT_ID)
+                            ? "the parent" : earlier.contains(page.parentId) ? "the earlier tree" : "the new tree"))
+                    .toList();
+
+            claim("the publish went to its end creating three pages, the new tree's",
+                    () -> assertThat(List.of(outcome.published(), outcome.closingLine())).containsExactly(true,
+                            closingLineOf(Rendering.ITALIAN_MARKER, THE_STATED_ITALIAN_TREE) + "3 pages (3 created, 0"
+                                    + " updated, 0 unchanged) and 3 files (3 added, 0 replaced, 0 unchanged)"));
+            claim("the new tree's top page stands directly under the parent, beside the earlier one, every page"
+                            + " titled, labelled and keyed as the Italian tree",
+                    () -> assertThat(made).containsExactly(
+                            THE_STATED_ITALIAN_TREE + " [vespera-it] it:root under the parent",
+                            "Seeds (1 · it) [vespera-it] it:1 under the new tree",
+                            "Payroll and leave (1.1 · it) [vespera-it] it:1.1 under the new tree"));
+            claim("a line said the earlier tree is left as it stands, and none that a tree is taken",
+                    () -> assertThat(List.of(lines.contains(leftLine(RETITLED_TO_KEEP_IT, THE_STATED_ITALIAN_TREE)),
+                            lines.stream().anyMatch(line -> line.contains("an earlier publish made is taken"))))
+                            .containsExactly(true, false));
+            claim("every page of the earlier tree, the one the rendering no longer has among them, holds the title,"
+                            + " parent, body, labels, property and files it held, at the same versions",
+                    () -> assertThat(whollyById(site, earlier)).isEqualTo(before));
+            claim("the publish sent no request but a read naming any of them",
+                    () -> assertThat(writesNaming(site, earlier)).isEmpty());
+            claim("and it moved nothing to the trash", () -> assertThat(site.trash()).isEmpty());
+        }
+    }
+
+    @Test
+    @Story("A tree an earlier publish made is taken only where the operator asks")
+    @Issue("1014")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("Two trees an earlier publish made in English under the parent are both left by an English publish, each said, and a new tree is made beside them")
+    void twoTreesAnEarlierPublishMadeInOneLanguageAreBothLeftAndANewTreeIsMadeBesideThem() throws IOException {
         Path tree = folder.resolve("tree");
         Rendering rendering = Rendering.drawnIn(tree);
-        Rendering italian = Rendering.drawnIn(folder.resolve("it"), Rendering.ITALIAN);
         try (StubConfluence site = StubConfluence.start()) {
             List<String> earlier = new ArrayList<>(anEarlierTree(site, tree, EARLIER_RUN, EARLIER_MARKER));
             earlier.addAll(anEarlierTree(site, tree, ANOTHER_EARLIER_RUN, ANOTHER_EARLIER_MARKER));
-            List<String> before = describedById(site, earlier);
-            Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
-            List<StubConfluence.Request> sentByTheEnglishPublish = site.sent();
-            site.forgetTheRequests();
-            List<String> italianLines = new ArrayList<>();
-            Publisher.Outcome italianOutcome = publish(site, italian, italian.run(), italianLines);
+            List<String> before = whollyById(site, earlier);
+            List<String> lines = new ArrayList<>();
+            Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, lines);
 
-            claim("the English publish stopped, saying two trees an earlier publish made in English stand under the"
-                            + " parent, naming both their root pages",
-                    () -> assertThat(List.of(outcome.published(),
-                            outcome.closingLine().startsWith(
-                                    "vespera publish stopped: the parent holds 2 trees an earlier publish made in"
-                                            + " English, "),
-                            outcome.closingLine().contains("Vespera " + EARLIER_MARKER),
-                            outcome.closingLine().contains("Vespera " + ANOTHER_EARLIER_MARKER)))
-                            .containsExactly(false, true, true, true));
-            claim("and it sent nothing but reads", () -> assertThat(sentByTheEnglishPublish).isNotEmpty()
-                    .allSatisfy(request -> assertThat(request.method()).isEqualTo("GET")));
-            claim("the Italian publish under the same parent went to its end, creating its own three pages",
-                    () -> assertThat(List.of(italianOutcome.published(), italianOutcome.closingLine().contains(
-                            "tree Vespera_it: 3 pages (3 created, 0 updated, 0 unchanged)")))
+            claim("the English publish went to its end, creating its own three pages",
+                    () -> assertThat(List.of(outcome.published(), outcome.closingLine().contains(
+                            "tree Vespera_en: 3 pages (3 created, 0 updated, 0 unchanged)")))
                             .containsExactly(true, true));
-            claim("saying of each English tree that it is left for an English publish to take",
-                    () -> assertThat(italianLines).contains(
-                            "the tree Vespera " + EARLIER_MARKER + LEFT_FOR_AN_ENGLISH_PUBLISH,
-                            "the tree Vespera " + ANOTHER_EARLIER_MARKER + LEFT_FOR_AN_ENGLISH_PUBLISH));
-            claim("and the six pages of the two English trees stand as they stood, titled, labelled and keyed as an"
-                            + " earlier publish left them",
-                    () -> assertThat(describedById(site, earlier)).isEqualTo(before));
+            claim("saying of each earlier tree that it is left as it stands",
+                    () -> assertThat(lines).contains(
+                            leftLine("Vespera " + EARLIER_MARKER, Rendering.ROOT_TITLE),
+                            leftLine("Vespera " + ANOTHER_EARLIER_MARKER, Rendering.ROOT_TITLE)));
+            claim("and the six pages of the two earlier trees stand as they stood, no request but a read naming any",
+                    () -> assertThat(List.of(whollyById(site, earlier), writesNaming(site, earlier)))
+                            .containsExactly(before, List.of()));
         }
     }
 
@@ -439,14 +481,16 @@ class PublishUpdatesOneTreeInPlaceIT {
     }
 
     @Test
-    @Story("A tree an earlier publish made is taken as this tree")
-    @DisplayName("The tree an earlier publish made with no language is left by an English publish and taken by an Italian one, its root page's heading being Italian")
-    void theTreeOfTheEarlierFormIsLeftByTheOtherLanguageAndTakenByTheLanguageItsHeadingNames() throws IOException {
+    @Story("A tree an earlier publish made is taken only where the operator asks")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("A tree an earlier publish made in Italian, its top page titled Vespera_it, is left by an English publish and taken by an Italian one, which says so before its first page and in its closing line")
+    void anEarlierTreeTitledAsTheTreeIsTakenByItsLanguageAndLeftByTheOther() throws IOException {
         Path italianTree = folder.resolve("it");
         Rendering english = Rendering.drawnIn(folder.resolve("en"));
         Rendering italian = Rendering.drawnIn(italianTree, Rendering.ITALIAN);
         try (StubConfluence site = StubConfluence.start()) {
-            List<String> earlier = aTreeOfTheEarlierForm(site, italianTree, AN_ITALIAN_ROOT_BODY);
+            List<String> earlier = aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, italian.rootTitle(),
+                    italianTree, AN_ITALIAN_ROOT_BODY);
             List<String> before = describedById(site, earlier);
             List<String> englishLines = new ArrayList<>();
             Publisher.Outcome englishOutcome = publish(site, english, english.run(), englishLines);
@@ -457,22 +501,22 @@ class PublishUpdatesOneTreeInPlaceIT {
             List<String> italianLines = new ArrayList<>();
             Publisher.Outcome italianOutcome = publish(site, italian, italian.run(), italianLines);
 
-            claim("the English publish went to its end creating a tree of its own, and said why it left the earlier one",
+            claim("the English publish went to its end creating a tree of its own, and said it left the earlier one",
                     () -> assertThat(List.of(englishOutcome.published(),
                             englishOutcome.closingLine().contains("tree Vespera_en: 3 pages (3 created, 0 updated, 0"
                                     + " unchanged)"),
-                            englishLines.contains("the tree " + THE_EARLIER_ROOT_TITLE + LEFT_FOR_AN_ITALIAN_PUBLISH)))
+                            englishLines.contains(leftLine(italian.rootTitle(), english.rootTitle()))))
                             .containsExactly(true, true, true));
             claim("the earlier tree's three pages stood after it as they stood before it",
                     () -> assertThat(afterTheEnglishPublish).isEqualTo(before));
-            claim("the Italian publish went to its end creating no page, the earlier tree's three updated",
-                    () -> assertThat(List.of(italianOutcome.published(), italianOutcome.closingLine().contains(
-                            "tree Vespera_it: 3 pages (0 created, 3 updated, 0 unchanged)")))
-                            .containsExactly(true, true));
+            claim("the Italian publish went to its end creating no page, the earlier tree's three updated, its closing"
+                            + " line saying they were taken",
+                    () -> assertThat(italianOutcome.closingLine()).isEqualTo(
+                            closingLineOf(Rendering.ITALIAN_MARKER, italian.rootTitle()) + "3 pages (0 created, 3"
+                                    + " updated, 0 unchanged) and 3 files (0 added, 0 replaced, 3 unchanged)"
+                                    + takenClause(3)));
             claim("and said before the first page that it took the earlier tree as the Italian one",
-                    () -> assertThat(italianLines).contains("the tree " + THE_EARLIER_ROOT_TITLE + " an earlier"
-                            + " publish made is taken as the tree Vespera_it: its 3 pages are retitled and updated in"
-                            + " place"));
+                    () -> assertThat(italianLines).contains(takenLine(italian.rootTitle(), 3)));
             claim("the earlier tree's pages keep their addresses, retitled with the Italian code, labelled vespera-it"
                             + " alone and keyed by the code and their place",
                     () -> assertThat(describedById(site, earlier)).containsExactly(
@@ -488,24 +532,74 @@ class PublishUpdatesOneTreeInPlaceIT {
     }
 
     @Test
-    @Story("A tree an earlier publish made is taken as this tree")
-    @DisplayName("A tree an earlier publish made whose root page's heading names neither language stops the publish before anything is written")
+    @Story("A tree an earlier publish made is taken only where the operator asks")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("A tree an earlier publish made, its top page titled Vespera_it, drawn in English or standing under another parent, stops an Italian publish before anything is written, naming the title")
+    void anEarlierTreeOfTheOtherLanguageOrUnderAnotherParentTitledAsTheTreeStopsThePublishBeforeAnyWrite()
+            throws IOException {
+        Map<String, String> cases = new java.util.LinkedHashMap<>();
+        cases.put("drawn in English under the parent", StubConfluence.PARENT_ID);
+        cases.put("drawn in Italian under another parent", StubConfluence.OTHER_PARENT_ID);
+        for (Map.Entry<String, String> one : cases.entrySet()) {
+            Path tree = folder.resolve("it-" + one.getValue());
+            Rendering italian = Rendering.drawnIn(tree, Rendering.ITALIAN);
+            try (StubConfluence site = StubConfluence.start()) {
+                List<String> earlier = aTreeOfTheEarlierForm(site, one.getValue(), italian.rootTitle(), tree,
+                        one.getValue().equals(StubConfluence.PARENT_ID) ? AN_ENGLISH_ROOT_BODY : AN_ITALIAN_ROOT_BODY);
+                List<String> before = whollyById(site, earlier);
+                Publisher.Outcome outcome = publish(site, italian, italian.run(), new ArrayList<>());
+
+                claim("a tree " + one.getKey() + ": the publish stopped, naming the title its top page holds",
+                        () -> assertThat(List.of(outcome.published(),
+                                outcome.closingLine().startsWith(STOPPED_BY_THE_ITALIAN_ROOTS_TITLE)))
+                                .as(outcome.closingLine()).containsExactly(false, true));
+                claim("a tree " + one.getKey() + ": it sent nothing but reads, and the earlier tree stands as it stood",
+                        () -> assertThat(List.of(site.sent().stream().allMatch(request -> request.method().equals("GET")),
+                                whollyById(site, earlier))).containsExactly(true, before));
+            }
+        }
+    }
+
+    @Test
+    @Story("A tree an earlier publish made is taken only where the operator asks")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("A tree an earlier publish made whose top page's heading names neither language stops the publish before anything is written where its top page is titled as the tree, and is left where it is not")
     void anEarlierTreeWhoseHeadingNamesNeitherLanguageStopsThePublishBeforeAnyWrite() throws IOException {
         Path tree = folder.resolve("tree");
         Rendering rendering = Rendering.drawnIn(tree);
         try (StubConfluence site = StubConfluence.start()) {
-            aTreeOfTheEarlierForm(site, tree, A_ROOT_BODY_WITH_NO_HEADING);
+            aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, Rendering.ROOT_TITLE, tree,
+                    A_ROOT_BODY_WITH_NO_HEADING);
             Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
 
-            claim("the publish stopped, saying the earlier tree's language cannot be told from its heading",
+            claim("titled as the tree, the publish stopped, saying the earlier tree's language cannot be told from its"
+                            + " heading",
                     () -> assertThat(List.of(outcome.published(), outcome.closingLine().startsWith(
-                            "vespera publish stopped: the parent holds the tree " + THE_EARLIER_ROOT_TITLE + " an"
+                            "vespera publish stopped: the parent holds the tree " + Rendering.ROOT_TITLE + " an"
                                     + " earlier publish made, and its root page's heading is neither Deliverable nor"
                                     + " Base di conoscenza, so the language it was drawn in cannot be told")))
-                            .containsExactly(false, true));
+                            .as(outcome.closingLine()).containsExactly(false, true));
             claim("and it sent nothing but reads, so no tree was made beside it",
                     () -> assertThat(site.sent()).isNotEmpty()
                             .allSatisfy(request -> assertThat(request.method()).isEqualTo("GET")));
+        }
+        Path another = folder.resolve("another");
+        Rendering untitled = Rendering.drawnIn(another);
+        try (StubConfluence site = StubConfluence.start()) {
+            List<String> earlier = aTreeOfTheEarlierForm(site, another, A_ROOT_BODY_WITH_NO_HEADING);
+            List<String> before = whollyById(site, earlier);
+            List<String> lines = new ArrayList<>();
+            Publisher.Outcome outcome = publish(site, untitled, Rendering.RUN, lines);
+
+            claim("titled " + THE_EARLIER_ROOT_TITLE + ", it is left, said in a line, and the publish goes to its end"
+                            + " creating its own tree",
+                    () -> assertThat(List.of(outcome.published(),
+                            outcome.closingLine().contains("tree Vespera_en: 3 pages (3 created, 0 updated, 0"
+                                    + " unchanged)"),
+                            lines.contains(leftLine(THE_EARLIER_ROOT_TITLE, Rendering.ROOT_TITLE))))
+                            .as(outcome.closingLine()).containsExactly(true, true, true));
+            claim("and the earlier tree stands as it stood",
+                    () -> assertThat(whollyById(site, earlier)).isEqualTo(before));
         }
     }
 
@@ -832,12 +926,14 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A tree an earlier publish made is taken as this tree")
-    @DisplayName("A tree an earlier version published with its run's characters, headed in English, is taken by an English publish as Vespera_en, its places read without their padding")
+    @Link(name = "ADR-480", url = Adr.A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE, type = "adr")
+    @DisplayName("A tree an earlier version published with its run's characters, headed in English, its top page titled Vespera_en, is taken by an English publish as Vespera_en, its places read without their padding")
     void aTreeOfTheMarkersFormHeadedInEnglishIsTakenAsVesperaEnItsPlacesUnpadded() throws IOException {
         Path tree = folder.resolve("tree");
         Rendering rendering = Rendering.drawnIn(tree);
         try (StubConfluence site = StubConfluence.start()) {
             List<String> earlier = anEarlierTree(site, tree, EARLIER_RUN, EARLIER_MARKER);
+            retitle(site, earlier.getFirst(), Rendering.ROOT_TITLE);
             List<String> lines = new ArrayList<>();
             Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, lines);
 
@@ -846,8 +942,7 @@ class PublishUpdatesOneTreeInPlaceIT {
                             "tree Vespera_en: 3 pages (0 created, 3 updated, 0 unchanged)")))
                             .containsExactly(true, true));
             claim("and said before the first page that it took the earlier tree as the English one",
-                    () -> assertThat(lines).contains("the tree Vespera " + EARLIER_MARKER + " an earlier publish made"
-                            + " is taken as the tree Vespera_en: its 3 pages are retitled and updated in place"));
+                    () -> assertThat(lines).contains(takenLine(Rendering.ROOT_TITLE, 3)));
             claim("its pages keep their addresses, retitled, labelled vespera-en alone, the label with the run's"
                             + " characters taken off, and keyed by the code and their place read without its padding",
                     () -> assertThat(describedById(site, earlier)).containsExactly(
@@ -867,7 +962,8 @@ class PublishUpdatesOneTreeInPlaceIT {
         Path tree = folder.resolve("it");
         Rendering italian = Rendering.drawnIn(tree, Rendering.ITALIAN);
         try (StubConfluence site = StubConfluence.start()) {
-            List<String> earlier = aTreeOfTheEarlierForm(site, tree, AN_ITALIAN_ROOT_BODY);
+            List<String> earlier = aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, italian.rootTitle(), tree,
+                    AN_ITALIAN_ROOT_BODY);
             site.refuseToTakeALabelOff(earlier.get(1), FORBIDDEN);
             Publisher.Outcome first = publish(site, italian, italian.run(), new ArrayList<>());
             Object rootKeyAfterTheFirst = site.pages().getFirst().property.get("key");
@@ -902,7 +998,8 @@ class PublishUpdatesOneTreeInPlaceIT {
             Path tree = folder.resolve("tree-" + status);
             Rendering rendering = Rendering.drawnIn(tree);
             try (StubConfluence site = StubConfluence.start()) {
-                List<String> earlier = aTreeOfTheEarlierForm(site, tree, AN_ITALIAN_ROOT_BODY);
+                List<String> earlier = aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, Rendering.ROOT_TITLE,
+                        tree, AN_ITALIAN_ROOT_BODY);
                 site.answerTheBodyReadOf(earlier.getFirst(), status);
                 Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
 
@@ -924,14 +1021,14 @@ class PublishUpdatesOneTreeInPlaceIT {
         Path tree = folder.resolve("it");
         Rendering italian = Rendering.drawnIn(tree, Rendering.ITALIAN);
         try (StubConfluence site = StubConfluence.start()) {
-            aTreeOfTheEarlierForm(site, tree, AN_ITALIAN_ROOT_BODY_IN_MARKUP);
+            aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, italian.rootTitle(), tree,
+                    AN_ITALIAN_ROOT_BODY_IN_MARKUP);
             List<String> lines = new ArrayList<>();
             Publisher.Outcome outcome = publish(site, italian, italian.run(), lines);
 
             claim("the publish went to its end, taking the earlier tree as the Italian one",
-                    () -> assertThat(List.of(outcome.published(), lines.contains("the tree " + THE_EARLIER_ROOT_TITLE
-                            + " an earlier publish made is taken as the tree Vespera_it: its 3 pages are retitled and"
-                            + " updated in place"))).containsExactly(true, true));
+                    () -> assertThat(List.of(outcome.published(), lines.contains(takenLine(italian.rootTitle(), 3))))
+                            .containsExactly(true, true));
         }
     }
 
@@ -944,7 +1041,8 @@ class PublishUpdatesOneTreeInPlaceIT {
         try (StubConfluence site = StubConfluence.start()) {
             StubConfluence.Page outside = site.aPageAnEarlierPublishMade(StubConfluence.OTHER_PARENT_ID,
                     A_PAGE_OF_ONE_KEY_OUTSIDE, THE_EARLIER_LABEL, THE_GROUPS_EARLIER_KEY, Map.of());
-            List<String> earlier = aTreeOfTheEarlierForm(site, tree, AN_ITALIAN_ROOT_BODY);
+            List<String> earlier = aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, italian.rootTitle(), tree,
+                    AN_ITALIAN_ROOT_BODY);
             StubConfluence.Page later = site.aPageAnEarlierPublishMade(earlier.get(1), A_LATER_PAGE_OF_ONE_KEY,
                     THE_EARLIER_LABEL, THE_GROUPS_EARLIER_KEY, Map.of());
             List<String> strays = List.of(outside.id, later.id);
@@ -1060,6 +1158,50 @@ class PublishUpdatesOneTreeInPlaceIT {
         return site.publisher(new ArrayList<>()).publish(rendering.confluence(), run, folder, lines::add);
     }
 
+    /** A publish whose shell states the root page's title {@code stated} (ADR-398 §2). */
+    private Publisher.Outcome publishTitled(StubConfluence site, Rendering rendering, String stated, List<String> lines) {
+        Map<String, String> environment = Map.of(StubConfluence.EMAIL_VARIABLE, StubConfluence.USER,
+                ConfluenceSite.TOKEN_VARIABLE, StubConfluence.TOKEN, ROOT_TITLE_VARIABLE, stated);
+        return site.publisher(environment::get, StubConfluence.BASE_URL, StubConfluence.PARENT_ID, "",
+                new ArrayList<>()).publish(rendering.confluence(), rendering.run(), folder, lines::add);
+    }
+
+    /** The line a publish says of an earlier tree it leaves, titled {@code title}, its own tree being {@code tree}. */
+    private static String leftLine(String title, String tree) {
+        return "the tree " + title + " an earlier publish made is left as it stands: a publish takes an earlier tree"
+                + " only where its root page is titled " + tree;
+    }
+
+    /** The line a publish says before its first page of an earlier tree it takes as its tree {@code tree}. */
+    private static String takenLine(String tree, int pages) {
+        return "the tree " + tree + " an earlier publish made is taken as this tree: its " + pages
+                + (pages == 1 ? " page is" : " pages are") + " updated in place";
+    }
+
+    /** The closing line's clause of an earlier tree taken (ADR-480 §5). */
+    private static String takenClause(int pages) {
+        return "; " + pages + (pages == 1 ? " page of a tree an earlier publish made was taken into it"
+                : " pages of a tree an earlier publish made were taken into it");
+    }
+
+    /** Gives the page {@code id} the title {@code title}, as the operator retitles a page on the site. */
+    private static void retitle(StubConfluence site, String id, String title) {
+        site.pages().stream().filter(page -> page.id.equals(id)).findFirst().orElseThrow().title = title;
+    }
+
+    /**
+     * The pages of {@code ids}, in that order, each whole: its id, title, parent, version, body, labels, property and
+     * its version, and its files with their comments.
+     */
+    private static List<String> whollyById(StubConfluence site, List<String> ids) {
+        return ids.stream().map(id -> site.pages().stream().filter(page -> page.id.equals(id)).findFirst()
+                .map(page -> page.id + " " + page.title + " under " + page.parentId + " v" + page.version + " "
+                        + page.body + " " + new TreeSet<>(page.labels) + " " + page.property + " v"
+                        + page.propertyVersion + " " + page.files.values().stream()
+                        .map(file -> file.name + "=" + file.comment).sorted().toList())
+                .orElse(id + " not in the space")).toList();
+    }
+
     /** The closing line of a publish that went to its end, to the colon after the tree it names (ADR-378 §7). */
     private static String closingLineOf(String marker, String tree) {
         return "vespera publish sent the rendering of generation run " + marker + " to " + StubConfluence.SITE_HOST
@@ -1094,8 +1236,13 @@ class PublishUpdatesOneTreeInPlaceIT {
      */
     private static List<String> aTreeOfTheEarlierForm(StubConfluence site, Path tree, String rootBody)
             throws IOException {
-        StubConfluence.Page root = site.aPageAnEarlierPublishMade(StubConfluence.PARENT_ID, THE_EARLIER_ROOT_TITLE,
-                THE_EARLIER_LABEL, "root",
+        return aTreeOfTheEarlierForm(site, StubConfluence.PARENT_ID, THE_EARLIER_ROOT_TITLE, tree, rootBody);
+    }
+
+    /** {@link #aTreeOfTheEarlierForm}, under {@code parentId}, its root page titled {@code rootTitle}. */
+    private static List<String> aTreeOfTheEarlierForm(StubConfluence site, String parentId, String rootTitle, Path tree,
+            String rootBody) throws IOException {
+        StubConfluence.Page root = site.aPageAnEarlierPublishMade(parentId, rootTitle, THE_EARLIER_LABEL, "root",
                 Map.of(Rendering.LISTING, Files.readAllBytes(tree.resolve(Rendering.LISTING))));
         root.body = rootBody;
         StubConfluence.Page topic = site.aPageAnEarlierPublishMade(root.id, THE_EARLIER_TOPIC_TITLE,
