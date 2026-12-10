@@ -180,6 +180,9 @@ final class JobSampler implements JobExecutionListener {
     /** Guarded by {@link #writing}: what each step's main counter had reached as the current reading began (ADR-459). */
     private final Map<String, StageProgress.Reached> mainReached = new HashMap<>();
 
+    /** Guarded by {@link #writing}: ADR-478: the tokens embedding scoring holds at this reading, read once; null before its first positive count. */
+    private Long tokensReached;
+
     /**
      * One reading made at a write (ADR-267 section 2, ADR-268 section 4): {@code survivors} is -1 and
      * {@code outcomeStep} null where no step has recorded what entered it.
@@ -444,21 +447,6 @@ final class JobSampler implements JobExecutionListener {
             executions.put(execution.getStepName(), execution);
         }
         ShutGates shutGates = new ShutGates(job.getExecutionContext());
-        // ADR-459: each main counter is read once at this reading, count and total off one counter, and the charts and
-        // the report both take it from here, so that the bar and the chart agree
-        mainReached.clear();
-        for (Map.Entry<String, String> main : MAIN_COUNTER.entrySet()) {
-            StepExecution execution = executions.get(main.getKey());
-            // ADR-467: embedding scoring's is the characters it has embedded, and not its main counter's count
-            StageProgress.Reached reached = execution == null ? null
-                    : StepNames.EMBEDDING_SCORING.equals(main.getKey())
-                            ? CharactersEmbedded.reachedBy(execution)
-                            : StageProgress.reachedBy(execution, main.getValue());
-            if (reached != null) {
-                mainReached.put(main.getKey(), reached);
-            }
-        }
-
         Map<String, String> states = new LinkedHashMap<>();
         String running = null;
         for (String step : STEPS_IN_JOB_ORDER) {
@@ -468,6 +456,23 @@ final class JobSampler implements JobExecutionListener {
             states.put(step, state);
             if (state.equals("running")) {
                 running = step;
+            }
+        }
+
+        // ADR-459: each main counter is read once at this reading, count and total off one counter, and the charts and
+        // the report both take it from here, so that the bar and the chart agree
+        mainReached.clear();
+        StepExecution scoringExecution = executions.get(StepNames.EMBEDDING_SCORING);
+        tokensReached = scoringExecution == null ? null : TokensEmbedded.reachedBy(scoringExecution);
+        for (Map.Entry<String, String> main : MAIN_COUNTER.entrySet()) {
+            StepExecution execution = executions.get(main.getKey());
+            // ADR-467: embedding scoring's is the characters it has embedded, and not its main counter's count
+            StageProgress.Reached reached = execution == null ? null
+                    : StepNames.EMBEDDING_SCORING.equals(main.getKey())
+                            ? CharactersEmbedded.reachedBy(execution)
+                            : StageProgress.reachedBy(execution, main.getValue());
+            if (reached != null) {
+                mainReached.put(main.getKey(), reached);
             }
         }
         Duration elapsed = Duration.between(started, now);
@@ -549,6 +554,13 @@ final class JobSampler implements JobExecutionListener {
                     ? null : execution.getStartTime().atZone(zone).toInstant();
             Instant end = execution == null || execution.getEndTime() == null
                     ? null : execution.getEndTime().atZone(zone).toInstant();
+            // ADR-478: once finished in this invocation with tokens held, done and total are the tokens, read at this reading
+            boolean tokensTotal = StepNames.EMBEDDING_SCORING.equals(step) && "finished".equals(state)
+                    && tokensReached != null;
+            if (tokensTotal) {
+                barDone = tokensReached;
+                barTotal = tokensReached;
+            }
             steps.add(new InvocationReport.Step(
                     step,
                     state,
@@ -560,7 +572,8 @@ final class JobSampler implements JobExecutionListener {
                     start == null ? null : Math.max(0, Duration.between(start, end == null ? now : end).getSeconds()),
                     lastLine.get(step),
                     barDone,
-                    barTotal));
+                    barTotal,
+                    tokensTotal ? "tokens" : null));
             if ("stopped at a gate".equals(state)) {
                 gateKeys.put(step, shutGates.keyOf(step));
             }
@@ -1195,6 +1208,10 @@ final class JobSampler implements JobExecutionListener {
             // ADR-459 section 1: the step's main counter's count at this sample, none before its first item
             StageProgress.Reached reached = mainReached.get(stage.step());
             done = reached == null ? null : reached.count();
+            if (StepNames.EMBEDDING_SCORING.equals(stage.step())) {
+                // ADR-478: the tokens the runtime reported, and nothing in their place
+                done = tokensReached;
+            }
         }
         chart.points.add(new Point(seconds, done, kindsOf(stage, runs, nowRecorded, nowDiscarded)));
         thin(chart);
@@ -1282,10 +1299,10 @@ final class JobSampler implements JobExecutionListener {
         tree.put("key", new LinkedHashMap<>(chart.key));
         tree.put("finishedAt", chart.finishedAt);
         tree.put("finishedEarlier", chart.finishedEarlier);
-        // ADR-467 section 4: embedding scoring's done is characters; a chart drawn from a kept one carries its unit
+        // ADR-467 section 4: embedding scoring's done is tokens (ADR-478); a chart drawn from a kept one carries its unit
         String doneUnit = chart.finishedEarlier && chart.keptLines != null
                 ? chart.keptDoneUnit
-                : StepNames.EMBEDDING_SCORING.equals(stage.step()) && !chart.key.isEmpty() ? "characters" : null;
+                : StepNames.EMBEDDING_SCORING.equals(stage.step()) && !chart.key.isEmpty() ? "tokens" : null;
         if (doneUnit != null) {
             tree.put("doneUnit", doneUnit);
         }

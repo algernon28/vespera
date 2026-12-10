@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -42,14 +43,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * ADR-467 §2 and §5, end to end: what embedding scoring's step tells {@code CharactersEmbedded} as it chunks, embeds
- * and finishes each occurrence, and that a step run again after one that did not finish counts from nothing over the
- * whole total. A corpus of one survivor whose conversion the chunker cuts in two, and one usable seed of one chunk.
+ * ADR-467 §2 and §5 and ADR-478 §2, §3 and §7, end to end: what embedding scoring's step tells {@code CharactersEmbedded}
+ * as it chunks, embeds and finishes each occurrence, and {@code TokensEmbedded} as each chunk's call returns the tokens
+ * the runtime reported; that a step run again after one that did not finish counts both from nothing; and that once it
+ * has finished, its frozen chart's last point and the report's count and total of it are its tokens. A corpus of one
+ * survivor whose conversion the chunker cuts in two, and one usable seed of one chunk.
  *
- * <p>At each call to the embedding model made on embedding scoring's thread, the scripted model reads what the measure
- * has reached under the step bound to that thread, as the sampler would at a reading there: before the chunk it is
- * asked for is counted. In the first invocation the model fails the call for the survivor's second chunk, so the step
- * fails and records no completion, the survivor's first chunk stored; the second invocation runs the step whole.
+ * <p>At each call to the embedding model made on embedding scoring's thread, the scripted model reads what both measures
+ * have reached under the step bound to that thread, as the sampler would at a reading there: before the chunk it is
+ * asked for is counted. Every answer reports {@link #TOKENS_A_CALL} tokens. In the first invocation the model fails the
+ * call for the survivor's second chunk, so the step fails and records no completion, the survivor's first chunk stored;
+ * the second invocation runs the step whole.
  */
 @CascadeSliceTest
 @Import({SeedScriptedExtractionBeans.class, EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest.Beans.class})
@@ -57,6 +61,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Feature("The control panel")
 @Issue("975")
 @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+@Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
 class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -70,11 +75,20 @@ class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
     /** How many chunks the chunker cuts the survivor's conversion into. */
     private static final long THE_SURVIVORS_CHUNKS = 2;
 
+    /** The tokens the scripted model reports for every call it answers. */
+    private static final int TOKENS_A_CALL = 7;
+
+    /** The chunks the second invocation embeds: the survivor's two and the seed's one. */
+    private static final int CHUNKS_IN_ALL = 3;
+
     /**
      * What the measure had reached at each call the model was asked on embedding scoring's thread, in the invocation
      * {@link #invocation} names, null where it held nothing. Static, as the bean is built once for the context.
      */
     private static final List<List<StageProgress.Reached>> READINGS = Collections.synchronizedList(new ArrayList<>());
+
+    /** What the tokens' measure had reached at each of the same calls, null where it held nothing. */
+    private static final List<List<Long>> TOKEN_READINGS = Collections.synchronizedList(new ArrayList<>());
 
     /** Whether the model fails {@link #THE_CALL_THAT_FAILS} in the invocation running. */
     private static volatile boolean failing;
@@ -95,6 +109,7 @@ class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
                     if (context != null
                             && StepNames.EMBEDDING_SCORING.equals(context.getStepExecution().getStepName())) {
                         READINGS.getLast().add(CharactersEmbedded.reachedBy(context.getStepExecution()));
+                        TOKEN_READINGS.getLast().add(TokensEmbedded.reachedBy(context.getStepExecution()));
                         callsInTheInvocation++;
                         if (failing && callsInTheInvocation == THE_CALL_THAT_FAILS) {
                             throw new IllegalStateException("the scripted model fails the survivor's second chunk");
@@ -102,7 +117,8 @@ class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
                     }
                     float[] ones = new float[DIMENSION];
                     Arrays.fill(ones, 1f);
-                    return new EmbeddingResponse(List.of(new Embedding(ones, 0)), new EmbeddingResponseMetadata());
+                    return new EmbeddingResponse(List.of(new Embedding(ones, 0)),
+                            new EmbeddingResponseMetadata("a-scripted-model", new DefaultUsage(TOKENS_A_CALL, 0)));
                 }
 
                 @Override
@@ -143,7 +159,7 @@ class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
 
     @Test
     @Story("The window shows how each step has gone")
-    @DisplayName("Embedding scoring's done moves with each chunk it embeds, and an invocation after one that did not finish it counts from nothing over the whole text")
+    @DisplayName("Embedding scoring's characters and tokens move with each chunk it embeds, an invocation after one that did not finish it counts both from nothing, and once it has finished its tokens are its count")
     void eachChunkMovesDoneAndARunAgainCountsFromZero() throws IOException {
         Files.writeString(root.resolve(SeedScriptedExtractionBeans.TWO_CHUNKS_OF_TEXT), "a document of two chunks");
         Files.writeString(seeds.resolve("seed.txt"), "a seed document");
@@ -172,21 +188,32 @@ class EmbeddingScoringCountsTheCharactersOfWhatItEmbedsInvocationTest {
                         + " chunk, over the same total",
                 () -> assertThat(READINGS.getLast()).containsExactly(
                         null, new StageProgress.Reached(half, total), new StageProgress.Reached(survivor, total)));
+        claim("in the first invocation its tokens held nothing as it sent the survivor's first chunk, and that chunk's 7 as"
+                        + " it sent its second; in the second nothing, 7 and 14, counted again from nothing",
+                () -> {
+                    assertThat(TOKEN_READINGS.getFirst()).as("the first's").containsExactly(null, (long) TOKENS_A_CALL);
+                    assertThat(TOKEN_READINGS.getLast()).as("the second's")
+                            .containsExactly(null, (long) TOKENS_A_CALL, 2L * TOKENS_A_CALL);
+                });
         JsonNode chart = JSON.readTree(Files.readString(
                 workingDirectory.resolve("chart-step-" + StepNames.EMBEDDING_SCORING + ".json"), UTF_8));
         JsonNode progress = progressOf(StepNames.EMBEDDING_SCORING);
-        claim("once the step ended, its frozen chart's last done and the report's count of it are the survivor's and the"
-                        + " seed's letters and digits, of the same total",
+        long tokens = (long) CHUNKS_IN_ALL * TOKENS_A_CALL;
+        claim("once the step ended, its frozen chart's last done and the report's count and total of it are the 21 tokens"
+                        + " its three chunks were reported at in the second invocation, named as tokens",
                 () -> {
-                    assertThat(lastDoneOf(chart)).as("the chart's last done").isEqualTo((double) total);
-                    assertThat(progress.get("done").asLong()).as("the report's count").isEqualTo(total);
-                    assertThat(progress.get("total").asLong()).as("the report's total").isEqualTo(total);
+                    assertThat(lastDoneOf(chart)).as("the chart's last done").isEqualTo((double) tokens);
+                    assertThat(progress.get("done").asLong()).as("the report's count").isEqualTo(tokens);
+                    assertThat(progress.get("total").asLong()).as("the report's total").isEqualTo(tokens);
+                    assertThat(progress.path("doneUnit").isString() ? progress.path("doneUnit").asString() : null)
+                            .as("the report's unit").isEqualTo("tokens");
                 });
     }
 
     /** One {@code vespera run} of the corpus, its readings kept apart from the other's, failing as scripted. */
     private void invocation(boolean failingTheSecondChunk) {
         READINGS.add(Collections.synchronizedList(new ArrayList<>()));
+        TOKEN_READINGS.add(Collections.synchronizedList(new ArrayList<>()));
         callsInTheInvocation = 0;
         failing = failingTheSecondChunk;
         try {
