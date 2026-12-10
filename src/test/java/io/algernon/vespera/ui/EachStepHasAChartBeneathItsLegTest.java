@@ -156,7 +156,8 @@ class EachStepHasAChartBeneathItsLegTest {
             "byte-level-reduction", "byte-level-reduction", "extraction", "extraction",
             "content-census", "content-census", "redundancy-signature", "content-redundancy",
             "content-redundancy", "content-redundancy", "seed-extraction", "seed-measurement",
-            "embedding-scoring", "embedding-scoring");
+            "seed-corpus-comparison", "seed-measurement", "embedding-scoring", "embedding-scoring",
+            "generation", "generation");
 
     /** Byte-level reduction's lines as its file holds them: done, then its five kinds, each with its seconds and values. */
     private static final List<Line> BYTE_LEVEL_REDUCTIONS_LINES = List.of(
@@ -234,6 +235,20 @@ class EachStepHasAChartBeneathItsLegTest {
             new Line("done", List.of(), List.of()),
             new Line("extraction-failed", List.of(0.0), List.of(3_176.0)),
             new Line("degenerate-output", List.of(0.0), List.of(1_974.0)));
+
+    /**
+     * The steps that draw no chart (ADR-477 §1): those ADR-446 §1 names no main counter, the census excepted, whose done is
+     * its entries walked.
+     */
+    private static final List<String> DRAWING_NO_CHART = List.of("seed-corpus-comparison");
+
+    /** The step whose done is its own entries walked, and not a main counter's (ADR-412 §2). */
+    private static final String THE_CENSUS = "census";
+
+    /** The class holding each step's main counter by its label (ADR-446 §1), and the field it holds them in. */
+    private static final String THE_SAMPLER = "io.algernon.vespera.engine.pipeline.JobSampler";
+
+    private static final String ITS_MAIN_COUNTERS = "MAIN_COUNTER";
 
     /** A step of no kind run and reporting no count: a done of no sample. */
     private static final List<Line> NO_SAMPLE = List.of(new Line("done", List.of(), List.of()));
@@ -316,24 +331,27 @@ class EachStepHasAChartBeneathItsLegTest {
     // ---- a chart for each step, beneath its leg's bars (§2)
 
     @Test
+    @Issue("1006")
+    @Link(name = "ADR-477", url = Adr.A_STEP_THAT_COUNTS_NOTHING_BY_DESIGN_DRAWS_NO_CHART, type = "adr")
     @Story("The window shows how each step has gone")
-    @DisplayName("Each open part shows its steps' charts beneath its bars, in step order, at least 320 by 240 px, three to a row at the window's opening size")
+    @DisplayName("Each open part shows its steps' charts beneath its bars, in step order, at least 320 by 240 px, three to a row at the window's opening size, and none of a step that counts nothing by design")
     void eachLegHoldsItsStepsChartsBeneathItsBarsThreeToARowAtTheOpeningSize() throws Exception {
         Path working = Files.createDirectories(folder.resolve("working"));
 
         Map<String, Grid> grids = gridsOf(overThe(working));
         Map<String, List<Integer>> rowsExpected = new LinkedHashMap<>();
         rowsExpected.put("deduplication", List.of(3, 3));
-        rowsExpected.put("relevance", List.of(3, 2));
+        rowsExpected.put("relevance", List.of(3, 1));
         rowsExpected.put("clustering", List.of(2));
         rowsExpected.put("generation", List.of(2));
 
-        claim("each leg holds, in its own pane of charts, a line chart for each of its steps, in step order",
+        claim("each leg holds, in its own pane of charts, a line chart for each of its steps but the seed-corpus"
+                        + " comparison, which counts nothing by design (ADR-477 §1, §2), in step order",
                 () -> assertThat(Legs.ALL).allSatisfy(leg -> {
                     assertThat(grids.get(leg.name()).lineChartsInItsPane()).as("%s's charts", leg.name())
-                            .containsExactlyElementsOf(chartIds(leg.steps()));
+                            .containsExactlyElementsOf(chartIds(chartedStepsOf(leg)));
                     assertThat(grids.get(leg.name()).inPlaceOrder()).as("%s's charts in the order they stand", leg.name())
-                            .containsExactlyElementsOf(chartIds(leg.steps()));
+                            .containsExactlyElementsOf(chartIds(chartedStepsOf(leg)));
                 }));
         claim("every chart stands beneath its leg's last row of bars",
                 () -> assertThat(grids.values()).allSatisfy(grid -> assertThat(grid.beneathTheBars())
@@ -344,7 +362,8 @@ class EachStepHasAChartBeneathItsLegTest {
                     assertThat(grid.lowest()).as("the lowest chart").isGreaterThanOrEqualTo(LEAST_CHART_HEIGHT);
                 }));
         claim("at the window's opening size the charts stand three to a row: deduplication's six in two rows of three,"
-                        + " relevance's five in three and two, clustering's two and generation's two in one row each",
+                        + " relevance's four in three and one, no slot standing for the seed-corpus comparison's"
+                        + " (ADR-477 §2), clustering's two and generation's two in one row each",
                 () -> {
                     Map<String, List<Integer>> rows = new LinkedHashMap<>();
                     grids.forEach((leg, grid) -> rows.put(leg, grid.rows()));
@@ -696,8 +715,9 @@ class EachStepHasAChartBeneathItsLegTest {
     }
 
     /**
-     * ADR-450 §2 and §3: a chart kept under its run whose lines hold no point, as the seed-corpus comparison's, which
-     * says no counter, is kept, says its step reported no count and shows no axis, in place of an empty plot.
+     * ADR-450 §2 and §3: a chart kept under its run whose lines hold no point is kept, says its step reported no count and
+     * shows no axis, in place of an empty plot. The seed-corpus comparison's, which says no counter, is drawn by nobody
+     * (ADR-477 §2): {@link #aStepThatCountsNothingByDesignDrawsNoChartAndAStepWhoseMainCounterSaidNothingSaysSo}.
      */
     @Test
     @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
@@ -723,6 +743,122 @@ class EachStepHasAChartBeneathItsLegTest {
                     assertThat(kept.words()).isEqualTo(NO_COUNT);
                     assertThat(kept.plotShown()).as("whether its axes and grid show").isFalse();
                 });
+    }
+
+    // ---- a step that counts nothing by design (ADR-477)
+
+    /**
+     * ADR-477 §2 to §4, the operator's case on #1006: the seed-corpus comparison, which says no counter, finished, its file
+     * frozen with a done of no point as the jar writes it (§3), draws no chart and says nothing, its leg's other charts
+     * standing as they do; the generation, whose main counter said nothing, as where it copies no survivor, still says it
+     * reported no count (§4).
+     */
+    @Test
+    @Issue("1006")
+    @Link(name = "ADR-477", url = Adr.A_STEP_THAT_COUNTS_NOTHING_BY_DESIGN_DRAWS_NO_CHART, type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A step that counts nothing by design draws no chart and says nothing, and a step whose main counter said nothing still says it reported no count")
+    void aStepThatCountsNothingByDesignDrawsNoChartAndAStepWhoseMainCounterSaidNothingSaysSo() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Files.writeString(working.resolve("chart-step-seed-corpus-comparison.json"),
+                aStepsFile("seed-corpus-comparison", A_STEP_FINISHED, NO_SAMPLE), UTF_8);
+        Files.writeString(working.resolve("chart-step-generation.json"),
+                aStepsFile("generation", A_STEP_FINISHED, NO_SAMPLE), UTF_8);
+
+        boolean itsChart;
+        boolean itsWords;
+        boolean itsRow;
+        List<String> relevancesTexts;
+        long sayingNoCount;
+        Drawn generation;
+        try (WindowForTests window = WindowForTests.shown(overThe(working))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            itsChart = window.read(root -> HeadlessToolkit.nodeWithId(root, "step-chart-seed-corpus-comparison")
+                    .isPresent());
+            itsWords = window.read(root -> HeadlessToolkit.nodeWithId(root, "step-chart-words-seed-corpus-comparison")
+                    .isPresent());
+            itsRow = window.read(root -> HeadlessToolkit.nodeWithId(root, "step-seed-corpus-comparison").isPresent());
+            relevancesTexts = window.read(root -> HeadlessToolkit.everyNodeUnder(
+                            WindowForTests.node(root, "leg-charts-relevance", Region.class)).stream()
+                    .filter(node -> node instanceof Labeled && node.isVisible())
+                    .map(node -> ((Labeled) node).getText()).filter(Objects::nonNull).toList());
+            sayingNoCount = window.read(root -> HeadlessToolkit.everyNodeUnder(root).stream()
+                    .filter(node -> node instanceof Labeled labeled && node.isVisible()
+                            && NO_COUNT.equals(labeled.getText()))
+                    .count());
+            generation = window.read(root -> drawn(root, "generation"));
+        }
+
+        claim("the seed-corpus comparison, finished, its file holding a done of no point, draws no chart and no words in"
+                        + " its leg: no step-chart-seed-corpus-comparison and no step-chart-words-seed-corpus-comparison",
+                () -> {
+                    assertThat(itsChart).as("whether its chart is drawn").isFalse();
+                    assertThat(itsWords).as("whether its words are drawn").isFalse();
+                });
+        claim("its row of the relevance leg still stands, with its bar (ADR-477 §2)",
+                () -> assertThat(itsRow).as("whether its row stands").isTrue());
+        claim("no text of the relevance leg's charts says it reported no count or that it finished in an earlier"
+                        + " invocation",
+                () -> assertThat(relevancesTexts).doesNotContain(NO_COUNT, FINISHED_EARLIER));
+        claim("the generation's chart, its main counter having said nothing, says it reported no count and shows no axis"
+                        + " (ADR-477 §4)",
+                () -> {
+                    assertThat(generation.words()).isEqualTo(NO_COUNT);
+                    assertThat(generation.plotShown()).as("whether its axes and grid show").isFalse();
+                });
+        claim("and it is the only chart of the window saying so",
+                () -> assertThat(sayingNoCount).as("the texts of the window saying no count reported").isEqualTo(1));
+    }
+
+    /**
+     * ADR-477 §1: which steps draw a chart is derived from the jar's table of main counters (ADR-446 §1), read from
+     * {@code JobSampler} by reflection since the window links no class of the jar, the census, whose done is its entries
+     * walked (ADR-412 §2), drawing one with none: a step the job gains with no main counter, or one given a main counter,
+     * fails this until the window follows.
+     */
+    @Test
+    @Issue("1006")
+    @Link(name = "ADR-477", url = Adr.A_STEP_THAT_COUNTS_NOTHING_BY_DESIGN_DRAWS_NO_CHART, type = "adr")
+    @Link(name = "ADR-446", url = Adr.A_STEPS_CHART_DRAWS_ITS_DONE_FROM_ITS_MAIN_COUNTER_ALONE, type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A step draws a chart where the jar names it a main counter or it is the census, and no other step draws one")
+    void aStepDrawsAChartWhereTheJarNamesItAMainCounterOrItIsTheCensus() throws Exception {
+        java.util.Set<String> counted = stepsWithAMainCounter();
+        Path working = Files.createDirectories(folder.resolve("working"));
+
+        Map<String, Boolean> drawn;
+        try (WindowForTests window = WindowForTests.shown(overThe(working))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            drawn = window.read(root -> {
+                Map<String, Boolean> byStep = new LinkedHashMap<>();
+                for (Legs.Leg leg : Legs.ALL) {
+                    for (String step : leg.steps()) {
+                        byStep.put(step, HeadlessToolkit.nodeWithId(root, "step-chart-" + step)
+                                .filter(LineChart.class::isInstance).isPresent());
+                    }
+                }
+                return byStep;
+            });
+        }
+        Map<String, Boolean> expected = new LinkedHashMap<>();
+        for (Legs.Leg leg : Legs.ALL) {
+            for (String step : leg.steps()) {
+                expected.put(step, counted.contains(step) || step.equals(THE_CENSUS));
+            }
+        }
+
+        claim("the jar's table names a main counter for some of the window's steps, so the comparison below reads"
+                        + " something, and names none for the census",
+                () -> assertThat(counted).isNotEmpty().doesNotContain(THE_CENSUS)
+                        .isSubsetOf(Legs.ALL.stream().flatMap(leg -> leg.steps().stream()).toList()));
+        claim("each step of the four legs draws a chart where the jar names it a main counter or it is the census, and"
+                        + " none otherwise, over a working directory holding no chart file",
+                () -> assertThat(drawn).isEqualTo(expected));
+        claim("the steps drawing no chart are the seed-corpus comparison alone",
+                () -> assertThat(drawn.entrySet().stream().filter(entry -> !entry.getValue()).map(Map.Entry::getKey)
+                        .toList()).containsExactlyElementsOf(DRAWING_NO_CHART));
     }
 
     /**
@@ -1010,15 +1146,14 @@ class EachStepHasAChartBeneathItsLegTest {
 
     private static Grid gridOf(Parent root, Legs.Leg leg) {
         Region pane = WindowForTests.node(root, "leg-charts-" + leg.name(), Region.class);
-        List<Node> inThePane = HeadlessToolkit.everyNodeUnder(pane);
         List<String> lineCharts = new ArrayList<>();
         Map<String, Bounds> placed = new LinkedHashMap<>();
-        for (String step : leg.steps()) {
-            Node chart = WindowForTests.node(root, "step-chart-" + step, Node.class);
-            if (chart instanceof LineChart && inThePane.contains(chart)) {
+        // every chart the pane holds, whichever steps they are of, so that a chart of no step expected is counted too
+        for (Node chart : HeadlessToolkit.everyNodeUnder(pane)) {
+            if (chart instanceof LineChart && chart.getId() != null && chart.getId().startsWith("step-chart-")) {
                 lineCharts.add(chart.getId());
+                placed.put(chart.getId(), sceneBounds(chart));
             }
-            placed.put(chart.getId(), sceneBounds(chart));
         }
         double lastRow = sceneBounds(WindowForTests.node(root, "step-" + leg.steps().getLast(), Node.class)).getMaxY();
         boolean beneath = placed.values().stream().allMatch(bounds -> bounds.getMinY() >= lastRow);
@@ -1270,6 +1405,18 @@ class EachStepHasAChartBeneathItsLegTest {
                     + "axes, grid lines and zero lines " + each);
         }
         return xShown;
+    }
+
+    /** {@code leg}'s steps that draw a chart, in step order: all of them but {@link #DRAWING_NO_CHART} (ADR-477 §1). */
+    private static List<String> chartedStepsOf(Legs.Leg leg) {
+        return leg.steps().stream().filter(step -> !DRAWING_NO_CHART.contains(step)).toList();
+    }
+
+    /** The steps {@code JobSampler} names a main counter for (ADR-446 §1), read from the jar's class, which the window links not. */
+    private static java.util.Set<String> stepsWithAMainCounter() throws ReflectiveOperationException {
+        java.lang.reflect.Field field = Class.forName(THE_SAMPLER).getDeclaredField(ITS_MAIN_COUNTERS);
+        field.setAccessible(true);
+        return java.util.Set.copyOf(((Map<?, ?>) field.get(null)).keySet().stream().map(String.class::cast).toList());
     }
 
     private static List<String> chartIds(List<String> steps) {

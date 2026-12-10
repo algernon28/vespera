@@ -18,7 +18,8 @@ import javafx.scene.layout.VBox;
  * the three columns of the grid {@code preflight-list}, and Docling's image where the header's check found it running
  * another than the one Run would use. A holder is said in words, its line whole the caption (§3); one process holding
  * both folders is said once (§4); free space is said in each folder's words alone (§5). The section holds no Check and no
- * line of Docling's or Ollama's answers, which the header's list says.
+ * line of Docling's or Ollama's answers, which the header's list says. A held line naming the pid of the child the
+ * snapshot's look finds running draws no row, each line judged alone before §4 compares the two (ADR-476).
  */
 final class PreflightPane {
 
@@ -79,8 +80,8 @@ final class PreflightPane {
         FolderStatus workingStatus = snapshot.statuses().workingDirectory();
         List<Row> rows = new ArrayList<>();
         rows.add(new Row("corpus-root", "Corpus root", found(corpusStatus), corpusStatus.words(), ""));
-        Optional<String> rootLine = holders.corpusRoot();
-        Optional<String> workingLine = holders.workingDirectory();
+        Optional<String> rootLine = holders.corpusRoot().filter(line -> !windowsOwn(snapshot, line));
+        Optional<String> workingLine = holders.workingDirectory().filter(line -> !windowsOwn(snapshot, line));
         boolean one = rootLine.isPresent() && workingLine.isPresent() && samePid(rootLine.get(), workingLine.get());
         if (rootLine.isPresent() && !one) {
             rows.add(holder("corpus-root-holder", "Held by", rootLine.get(), rootLine.get(), now));
@@ -136,6 +137,15 @@ final class PreflightPane {
             children.addAll(List.of(name, mark, words));
         }
         preflight.getChildren().setAll(children);
+    }
+
+    /** Whether the line names the pid of the child the snapshot's look finds running (ADR-476 §1). */
+    private static boolean windowsOwn(Snapshot snapshot, String line) {
+        ControlPanelState.Look look = snapshot.child();
+        if (!look.runs() || look.child().isEmpty()) {
+            return false;
+        }
+        return HolderLine.parse(line).map(parsed -> parsed.pid() == look.child().get().pid()).orElse(false);
     }
 
     private static boolean found(FolderStatus status) {
