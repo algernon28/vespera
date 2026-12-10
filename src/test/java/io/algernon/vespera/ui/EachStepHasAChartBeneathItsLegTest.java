@@ -828,8 +828,8 @@ class EachStepHasAChartBeneathItsLegTest {
     /**
      * ADR-477 §2 to §4, the operator's case on #1006: the seed-corpus comparison, which says no counter, finished, its file
      * frozen with a done of no point as the jar writes it (§3), draws no chart and says nothing, its leg's other charts
-     * standing as they do; the generation, whose main counter said nothing, as where it copies no survivor, still says it
-     * reported no count (§4).
+     * standing as they do; the generation, whose main counter said nothing, as where its walk goes through no cluster
+     * (ADR-481 section 1), still says it reported no count (§4).
      */
     @Test
     @Issue("1006")

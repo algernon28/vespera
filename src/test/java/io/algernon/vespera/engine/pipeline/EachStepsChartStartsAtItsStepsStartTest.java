@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Feature("The control panel")
 @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
         type = "adr")
-@Link(name = "ADR-481", url = Adr.A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE,
+@Link(name = "ADR-482", url = Adr.A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE,
         type = "adr")
 class EachStepsChartStartsAtItsStepsStartTest {
 

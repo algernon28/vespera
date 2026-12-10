@@ -40,6 +40,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Where generation's first walk leaves a cluster turned down on a first fault, and nothing unsendable and no question
@@ -136,6 +137,15 @@ class AClusterTurnedDownOnceIsAskedOnceMoreTest {
      * row, then a believed answer, then one more, and so is never stopped, ending on one turned down.
      */
     private static final int FOUR_TURNED_DOWN_ONE_BELIEVED_ONE_TURNED_DOWN = 6;
+
+    /** Three clusters of one document each, the first turned down each time it is asked, the other two believed. */
+    private static final int THREE_CLUSTERS_THE_FIRST_TURNED_DOWN = 3;
+
+    /** The label generation's walk counts the clusters on, its main counter. */
+    private static final String GENERATIONS_CLUSTERS = "Stage 6b (generation, clusters)";
+
+    /** The label the second walk counts the clusters it asks once more on. */
+    private static final String ASKED_ONCE_MORE = "Stage 6b (generation, clusters asked once more)";
 
     /** Where the believed answer sits among those six, counting from one. */
     private static final int THE_BELIEVED_ANSWER_IS_THE_FIFTH = 5;
@@ -414,6 +424,71 @@ class AClusterTurnedDownOnceIsAskedOnceMoreTest {
                     assertThat(WholeRun.synthesisDocs(jdbcTemplate, theRunOf(root))).hasSize(1);
                     assertThat(reasonsKept(root)).hasSize(THE_STREAK_THAT_STOPS_THE_STEP);
                     assertThat(theWorkIsRecordedAsFinished(root)).isFalse();
+                });
+    }
+
+    /**
+     * ADR-481 §1 and §2, end to end: three clusters, the first turned down each time it is asked, the other two believed,
+     * so the first walk goes through all three and the second asks the first once more. The lines are those
+     * {@code StageProgress} says during the invocation that writes; the chart and the report, those it leaves once its
+     * job has ended.
+     */
+    @Test
+    @Issue("1013")
+    @Link(name = "ADR-481", url = Adr.GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH, type = "adr")
+    @Story("A group turned down once is asked once more before the run ends")
+    @DisplayName("The second asking counts its groups apart, and the writing's chart and bar end at the groups the first pass went through")
+    void theSecondWalkCountsOnItsOwnCounterAndGenerationsDoneEndsAtTheClustersItWentThrough(
+            @TempDir Path root, @TempDir Path seeds) throws IOException {
+        anApprovedArrangementOf(THREE_CLUSTERS_THE_FIRST_TURNED_DOWN, EVERY_CLUSTER_HOLDS_A_DOCUMENT, root, seeds);
+        GenerationScriptedBeans.answerFor(CLUSTER_NAMES.getFirst(), anAnswerEndingWithAStrayBrace());
+        ListAppender<ILoggingEvent> counted = new ListAppender<>();
+        counted.start();
+        ch.qos.logback.classic.Logger counters = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(StageProgress.class);
+        counters.addAppender(counted);
+        try {
+            cli.run("run", root.toString());
+        } finally {
+            counters.detachAppender(counted);
+            counted.stop();
+        }
+        List<String> said = counted.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        JsonNode chart = TheReportFile.parse(Files.readString(
+                workingDirectory.resolve("chart-step-" + StepNames.GENERATION + ".json")));
+        List<Double> done = new ArrayList<>();
+        for (JsonNode line : chart.path("lines")) {
+            if ("done".equals(line.path("name").asString())) {
+                line.path("values").forEach(value -> done.add(value.asDouble()));
+            }
+        }
+        JsonNode generation = null;
+        for (JsonNode step : TheReportFile.parse(Files.readString(workingDirectory.resolve(InvocationReport.FILE_NAME)))
+                .path("steps")) {
+            if (StepNames.GENERATION.equals(step.path("name").asString())) {
+                generation = step.path("progress");
+            }
+        }
+        JsonNode progress = generation;
+
+        claim("the run asked " + (THREE_CLUSTERS_THE_FIRST_TURNED_DOWN + 1) + " questions: each of the three groups once,"
+                        + " and the first, turned down, once more",
+                () -> assertThat(GenerationScriptedBeans.callsMade()).isEqualTo(THREE_CLUSTERS_THE_FIRST_TURNED_DOWN + 1));
+        claim("the groups' counter said 1, 2 and 3 of 3, the first pass alone, and was not opened again",
+                () -> assertThat(said.stream().filter(line -> line.startsWith(GENERATIONS_CLUSTERS + ": ")))
+                        .containsExactly(GENERATIONS_CLUSTERS + ": 1 of 3 (33%)", GENERATIONS_CLUSTERS + ": 2 of 3 (66%)",
+                                GENERATIONS_CLUSTERS + ": 3 of 3 (100%)"));
+        claim("the second asking said its one group on a counter of its own, 1 of 1",
+                () -> assertThat(said.stream().filter(line -> line.startsWith(ASKED_ONCE_MORE + ": ")))
+                        .containsExactly(ASKED_ONCE_MORE + ": 1 of 1 (100%)"));
+        claim("the writing's frozen chart counts done without ever falling, ending at the 3 groups the first pass went"
+                        + " through, and the report gives the step 3 of 3",
+                () -> {
+                    assertThat(done).as("the chart's count done").isNotEmpty().isSorted();
+                    assertThat(done.getLast()).as("its last point").isEqualTo((double) THREE_CLUSTERS_THE_FIRST_TURNED_DOWN);
+                    assertThat(progress.path("done").asLong()).as("the report's count")
+                            .isEqualTo(THREE_CLUSTERS_THE_FIRST_TURNED_DOWN);
+                    assertThat(progress.path("total").asLong()).as("the report's total")
+                            .isEqualTo(THREE_CLUSTERS_THE_FIRST_TURNED_DOWN);
                 });
     }
 

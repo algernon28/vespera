@@ -1,5 +1,7 @@
 # ADR-479 — A cluster turned down once is asked once more in the same invocation, and the window offers only what publish delivers
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of §2, its last paragraph, and of *What the implementation owes*: the second walk counts the clusters it asks on `Stage 6b (generation, clusters asked once more)`, and `Stage 6b (generation, clusters)`, now the step's main counter, is not opened again, so the step's `done` and bar stand at the clusters the first walk went through. The rest of this record stands.
+
 - **Date**: 2026-12-10
 - **Status**: accepted on 2026-12-10.
 - **Release**: minor

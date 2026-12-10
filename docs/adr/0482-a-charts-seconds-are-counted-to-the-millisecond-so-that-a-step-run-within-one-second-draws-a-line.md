@@ -1,4 +1,4 @@
-# ADR-481 — A chart's seconds are counted to the millisecond, so that a step run within one second draws a line
+# ADR-482 — A chart's seconds are counted to the millisecond, so that a step run within one second draws a line
 
 - **Date**: 2026-12-10
 - **Status**: accepted on 2026-12-10.

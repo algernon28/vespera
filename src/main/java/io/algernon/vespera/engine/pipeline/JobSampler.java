@@ -73,11 +73,10 @@ import org.springframework.batch.core.step.StepExecution;
  *
  * <p>ADR-459 amends both: {@code done} is the main counter's own count at the reading, once it has counted one item
  * in the invocation (read from {@code StageProgress} by the step execution, whether or not it has said a line), and
- * the report's {@code done} and {@code total} are read the same way, from the same one reading of the counter, and where it
- * has counted none off the main counter's latest line, else the step's last line.
+ * the report's {@code done} and {@code total} are read the same way, from the same one reading of the counter.
  *
- * <p>ADR-450 amends ADR-446 section 3: the report's {@code done} and {@code total} of a step, from which the control
- * panel draws its bar, are read off the main counter's latest line once it has said one, and off the last line before.
+ * <p>ADR-481 amends ADR-459 and ADR-450: the report's {@code done} and {@code total} come from the main counter alone, and
+ * before its first item the step has none, never one parsed from its last line; generation's main counter is its clusters.
  *
  * <p>It holds no rule: it decides no verdict, cache key, cluster or text of the deliverable.
  */
@@ -170,7 +169,7 @@ final class JobSampler implements JobExecutionListener {
             Map.entry(StepNames.CLUSTERING, "Stage 5f (clustering, topics)"),
             Map.entry(StepNames.RELEVANCE_REPORT, "Stage 5 (relevance report, labels matched)"),
             Map.entry(StepNames.ARRANGEMENT, "Stage 6a (arrangement, members gathered)"),
-            Map.entry(StepNames.GENERATION, "Stage 6b (generation, survivors copied)"));
+            Map.entry(StepNames.GENERATION, "Stage 6b (generation, clusters)"));
 
     /** Steps whose execution is complete while their own listener still runs on the step's thread. */
     private final java.util.Set<String> stillInside = ConcurrentHashMap.newKeySet();
@@ -538,18 +537,13 @@ final class JobSampler implements JobExecutionListener {
         for (String step : STEPS_IN_JOB_ORDER) {
             StepExecution execution = executions.get(step);
             String state = states.get(step);
-            // ADR-450: the bar's count and total are the main counter's latest line once it has said one, so that the
-            // bar holds one fraction while the step says other counters, and the step's last line before then
             // ADR-459: the main counter's count at the reading once it has counted one item, line or none
+            // ADR-481: and from that counter alone; before its first item the step gets no done or total, never one
+            // parsed from its last line
             StageProgress.Reached reached = mainReached.get(step);
             Long mainCount = reached == null ? null : reached.count();
-            String mainLine = lastMainLine.get(step);
-            Matcher counter = COUNTER.matcher(mainLine != null ? mainLine : lastLine.getOrDefault(step, ""));
-            boolean counted = mainCount == null && counter.matches();
-            Long barDone = mainCount != null ? mainCount
-                    : counted ? Long.parseLong(counter.group(2).replace(",", "")) : null;
-            Long barTotal = mainCount != null ? reached.total()
-                    : counted && counter.group(3) != null ? Long.parseLong(counter.group(3).replace(",", "")) : null;
+            Long barDone = mainCount;
+            Long barTotal = mainCount != null ? reached.total() : null;
             Instant start = execution == null || execution.getStartTime() == null
                     ? null : execution.getStartTime().atZone(zone).toInstant();
             Instant end = execution == null || execution.getEndTime() == null
@@ -1159,7 +1153,7 @@ final class JobSampler implements JobExecutionListener {
         if (chart.firstSampleAt == null) {
             chart.firstSampleAt = at;
         }
-        // to the millisecond, so that a step run and finished within one second draws two points apart (ADR-481)
+        // to the millisecond, so that a step run and finished within one second draws two points apart (ADR-482)
         return Math.max(0, Duration.between(chart.firstSampleAt, at).toMillis() / 1000.0);
     }
 

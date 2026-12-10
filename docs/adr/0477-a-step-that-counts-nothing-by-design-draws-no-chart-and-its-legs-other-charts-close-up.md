@@ -1,5 +1,7 @@
 # ADR-477 — A step that counts nothing by design draws no chart, and its leg's other charts close up
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of §4: its example of a step whose main counter said nothing is the generation where its walk goes through no cluster, not where it copies no survivor. The rest of this record stands.
+
 - **Date**: 2026-12-09
 - **Status**: accepted on 2026-12-09.
 - **Release**: patch
