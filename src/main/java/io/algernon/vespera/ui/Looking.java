@@ -45,6 +45,8 @@ final class Looking implements Reader {
     public synchronized Snapshot read(Snapshot.Asked asked) {
         look++;
         Optional<Path> folder = asked.workingDirectory();
+        // the look at the child comes before the holder lines are read: a child the look finds ended has exited, so no
+        // line of its pid is the window's own (ADR-476 §3)
         ControlPanelState.Look child = state.look();
         ControlPanelState.HolderLook holders = state.lookAtTheHolders(folder, asked.corpusRoot());
         LookRules.Plan plan = rules.next(asked, child, holders);

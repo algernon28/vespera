@@ -29,8 +29,8 @@ import javafx.scene.text.TextAlignment;
 import javafx.util.StringConverter;
 
 /**
- * The cockpit's fifteen charts, one for each step, each in the grid of its leg's charts, beneath the leg's bars
- * (ADR-432 §2), each drawn from the file the jar keeps for its step (ADR-432 §4), with the legend and the values of
+ * The cockpit's fourteen charts, one for each step but the one that counts nothing by design (ADR-477), each in the
+ * grid of its leg's charts, beneath the leg's bars (ADR-432 §2), each drawn from the file the jar keeps for its step (ADR-432 §4), with the legend and the values of
  * ADR-365; a chart whose step has finished is drawn frozen (ADR-432 §6), and one whose step finished in an earlier
  * invocation or ran and reported no count says so in its plot (ADR-432 §5), and one whose step has not started says
  * that; a chart holding no point draws no axis and no grid, its words alone (ADR-450). The window draws what a file
@@ -52,6 +52,12 @@ final class ProgressCharts {
     /** The steps that judge, whose chart draws their verdicts by kind beside their counts (ADR-432 §2). */
     private static final List<String> JUDGING = List.of("byte-level-reduction", "extraction", "content-redundancy",
             "relevance-floor");
+
+    /**
+     * The steps ADR-446 section 1 gives no main counter, which draw no chart (ADR-477): the window cannot link the jar's
+     * {@code JobSampler.MAIN_COUNTER} (ADR-285 section 3), so it holds them as text, and a test compares the two.
+     */
+    private static final List<String> NO_CHART = List.of("seed-corpus-comparison");
 
     /** A row of a leg's charts is this high; the least width and the space between charts are the stylesheet's (ADR-432 §2). */
     private static final double ROW_HEIGHT = 300;
@@ -80,13 +86,19 @@ final class ProgressCharts {
         for (Legs.Leg leg : Legs.ALL) {
             Grid grid = new Grid("leg-charts-" + leg.name());
             for (String step : leg.steps()) {
+                if (NO_CHART.contains(step)) {
+                    continue;
+                }
                 grid.getChildren().add(chart(step));
             }
             grids.put(leg.name(), grid);
         }
     }
 
-    /** The pane of {@code leg}'s charts, one for each of its steps in step order, which stands beneath the leg's rows (ADR-432 §2). */
+    /**
+     * The pane of {@code leg}'s charts, one for each of its steps that draws a chart (ADR-477) in step order, which
+     * stands beneath the leg's rows (ADR-432 §2).
+     */
     Pane gridOf(Legs.Leg leg) {
         return grids.get(leg.name());
     }

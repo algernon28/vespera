@@ -2,6 +2,7 @@ package io.algernon.vespera.ui;
 
 import static io.algernon.vespera.TestSteps.claim;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 
 import io.algernon.vespera.Adr;
 import io.qameta.allure.Epic;
@@ -20,7 +21,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ComboBox;
@@ -270,6 +274,179 @@ class ThePreflightSectionTest {
 
         claim("the generation model's choice and the embedding model's each offer the two names, in Ollama's order",
                 () -> assertThat(offered).containsExactly(listed, listed));
+    }
+
+    @Test
+    @Issue("1003")
+    @Link(name = "ADR-476", url = Adr.THE_WINDOWS_OWN_CHILD_DRAWS_NO_HOLDER_ROW_IN_THE_PREFLIGHT_SECTION, type = "adr")
+    @Story("The Preflight section says a holder in words")
+    @DisplayName("While the window's own child holds both folders no holder row is drawn, and another process holding them is still KO")
+    void whileTheWindowsOwnChildHoldsBothFoldersNoHolderRowIsDrawnAndAnotherProcessIsStillKo() throws Exception {
+        Path corpus = Files.createDirectories(folder.resolve("corpus"));
+        Path working = Files.createDirectories(folder.resolve("working"));
+        ControlPanelState state = WindowForTests.aState(folder.resolve(STATE), SleepingJar.runtime(),
+                new RecordingDockerControl());
+        state.hold(new LaunchValues(corpus.toString(), working.toString(), "", NAMED_IMAGE, "", "", "", ""));
+        Process other = ChildForTests.builder("sleep").start();
+        try {
+            List<Row> byAnother;
+            List<Row> byItsOwnChild;
+            String everyTextByItsOwnChild;
+            boolean ranThen;
+            long child;
+            OffsetDateTime started;
+            try (WindowForTests window = WindowForTests.shown(state)) {
+                window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
+                assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started")
+                        .isEmpty();
+                child = state.watchedChild().orElseThrow().pid();
+                Thread.sleep(BEFORE_THE_LINES_MILLIS);
+                started = OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                // first another live process's two lines, as the jar writes them, then the window's own child's
+                writeBothLines(corpus, working, other.pid(), started);
+                byAnother = window.awaiting(ThePreflightSectionTest::rows, rows -> rows.size() == 3);
+                writeBothLines(corpus, working, child, started);
+                byItsOwnChild = window.awaiting(ThePreflightSectionTest::rows, rows -> rows.size() == 2);
+                everyTextByItsOwnChild = window.read(root -> WindowForTests.textUnder(root, "preflight-list"));
+                ranThen = state.childRuns();
+                state.stop();
+            }
+            String anotherSaid = "vespera run (pid " + other.pid() + ") since " + hhmm(started);
+            String childNamed = "pid " + child;
+
+            claim("another live process holding both folders is said once, Both held by, KO in the ending red's class,"
+                            + " in its words",
+                    () -> assertThat(byAnother.get(2)).extracting(Row::id, Row::name, Row::mark, Row::markClass,
+                            Row::words).containsExactly("holder", "Both held by", "KO", "ko", anotherSaid));
+            claim("the window's own child, still running, holding both folders by the same two lines, the grid holds"
+                            + " the two folders' rows alone, each OK, and no holder row",
+                    () -> {
+                        assertThat(ranThen).as("whether the child still ran").isTrue();
+                        assertThat(byItsOwnChild).extracting(Row::id, Row::mark)
+                                .containsExactly(org.assertj.core.groups.Tuple.tuple("corpus-root", "OK"),
+                                        org.assertj.core.groups.Tuple.tuple("working-directory", "OK"));
+                    });
+            claim("and no text of the section names the child's pid or says KO",
+                    () -> assertThat(everyTextByItsOwnChild).doesNotContain(childNamed, "KO"));
+        } finally {
+            other.destroyForcibly().waitFor(BOUND_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @Issue("1003")
+    @Link(name = "ADR-476", url = Adr.THE_WINDOWS_OWN_CHILD_DRAWS_NO_HOLDER_ROW_IN_THE_PREFLIGHT_SECTION, type = "adr")
+    @Story("The Preflight section says a holder in words")
+    @DisplayName("A line is the window's own only while the snapshot's look finds its child running under that pid: another control panel's child, a line beside the child's, and the pid once the child is seen ended are each KO")
+    void aLineIsTheWindowsOwnOnlyWhileTheLookFindsItsChildRunningUnderThatPid() throws Exception {
+        Path corpus = Files.createDirectories(folder.resolve("corpus"));
+        Path working = Files.createDirectories(folder.resolve("working"));
+        ControlPanelState state = WindowForTests.aState(folder.resolve(STATE), SleepingJar.runtime(),
+                new RecordingDockerControl());
+        state.hold(new LaunchValues(corpus.toString(), working.toString(), "", NAMED_IMAGE, "", "", "", ""));
+        HoldersGiven reader = new HoldersGiven(state);
+        OffsetDateTime started = OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        List<Row> anotherPanelsChild;
+        List<Row> itsOwnChild;
+        List<Row> beside;
+        List<Row> onceEnded;
+        long child;
+        try (WindowForTests window = WindowForTests.shown(state, reader)) {
+            window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
+            assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started")
+                    .isEmpty();
+            child = state.watchedChild().orElseThrow().pid();
+            long another = child + 1;
+            // a line another control panel's child writes is a vespera run's like any other: its pid is not the child's
+            reader.give(rootLine(corpus, working, another, started), workingLine(corpus, working, another, started));
+            anotherPanelsChild = window.awaiting(ThePreflightSectionTest::rows,
+                    rows -> rows.size() == 3 && rows.get(2).words().contains("pid " + another));
+            reader.give(rootLine(corpus, working, child, started), workingLine(corpus, working, child, started));
+            itsOwnChild = window.awaiting(ThePreflightSectionTest::rows, rows -> rows.size() == 2);
+            reader.give(rootLine(corpus, working, child, started), workingLine(corpus, working, another, started));
+            beside = window.awaiting(ThePreflightSectionTest::rows,
+                    rows -> rows.size() == 3 && rows.get(2).id().equals("working-directory-holder"));
+            reader.give(rootLine(corpus, working, child, started), workingLine(corpus, working, child, started));
+            window.awaiting(ThePreflightSectionTest::rows, rows -> rows.size() == 2);
+            // the child stopped and seen ended, a held line of its pid is a process the system gave that pid after
+            state.stop();
+            long ended = child;
+            onceEnded = window.awaiting(ThePreflightSectionTest::rows,
+                    rows -> rows.size() == 3 && rows.get(2).words().contains("pid " + ended));
+        }
+        long another = child + 1;
+        String anotherSaid = "vespera run (pid " + another + ") since " + hhmm(started);
+        String childSaid = "vespera run (pid " + child + ") since " + hhmm(started);
+        String childsLines = rootLine(corpus, working, child, started) + "\n"
+                + workingLine(corpus, working, child, started);
+        String anothersLine = workingLine(corpus, working, another, started);
+
+        claim("the window's child running, both lines naming another pid, as another control panel's child writes them,"
+                        + " are Both held by, KO, vespera run with that pid",
+                () -> assertThat(anotherPanelsChild.get(2)).extracting(Row::id, Row::name, Row::mark, Row::words)
+                        .containsExactly("holder", "Both held by", "KO", anotherSaid));
+        claim("both lines naming the pid of the child the look finds running draw no holder row",
+                () -> assertThat(itsOwnChild).extracting(Row::id).containsExactly("corpus-root", "working-directory"));
+        claim("the corpus root's line the child's and the working directory's another pid's: the child's draws nothing,"
+                        + " and the other is said beneath its folder, Held by, KO, its line whole the caption",
+                () -> {
+                    assertThat(beside).extracting(Row::id)
+                            .containsExactly("corpus-root", "working-directory", "working-directory-holder");
+                    assertThat(beside.get(2)).extracting(Row::name, Row::mark, Row::markClass, Row::words,
+                            Row::caption).containsExactly("Held by", "KO", "ko", anotherSaid, anothersLine);
+                });
+        claim("once the look finds the child ended, held lines naming its pid are another invocation's: Both held by, KO,"
+                        + " the caption the two lines",
+                () -> assertThat(onceEnded.get(2)).extracting(Row::id, Row::mark, Row::markClass, Row::words,
+                        Row::caption).containsExactly("holder", "KO", "ko", childSaid, childsLines));
+    }
+
+    /**
+     * The window's own reader, its snapshots' held lines replaced by those the test gives (ADR-469 §11): the look at the
+     * child is the reader's own, so the section draws against the child as the window finds it.
+     */
+    private static final class HoldersGiven implements Reader {
+
+        private final Looking real;
+        private final AtomicReference<UnaryOperator<Snapshot>> replacing =
+                new AtomicReference<>(UnaryOperator.identity());
+
+        HoldersGiven(ControlPanelState state) {
+            this.real = new Looking(state);
+        }
+
+        @Override
+        public Snapshot read(Snapshot.Asked asked) {
+            return replacing.get().apply(real.read(asked));
+        }
+
+        /** Every snapshot from the next holds {@code corpusRoot}'s and {@code workingDirectory}'s lines as held. */
+        void give(String corpusRoot, String workingDirectory) {
+            ControlPanelState.Holders given =
+                    new ControlPanelState.Holders(Optional.of(workingDirectory), Optional.of(corpusRoot));
+            replacing.set(read -> new Snapshot(read.look(), read.act(), read.asked(), read.child(),
+                    new ControlPanelState.HolderLook(given, read.holders().foreign()), read.databaseBytes(),
+                    read.models(), read.renderings(), read.statuses(), read.watched(), read.ownChild(), read.report(),
+                    read.charts(), read.files(), read.corpusFolders(), read.written(), read.next(), read.effective(),
+                    read.rows(), read.ending(), read.output()));
+        }
+    }
+
+    /** The corpus root's line a {@code vespera run} of {@code pid} writes, its lock taken a second before the other. */
+    private static String rootLine(Path corpus, Path working, long pid, OffsetDateTime started) {
+        return "pid=" + pid + " started=" + iso(started.minusSeconds(1)) + " command=run " + corpus + " --db-dir="
+                + working + " root=" + corpus + " working-directory=" + working;
+    }
+
+    /** The working directory's line a {@code vespera run} of {@code pid} writes. */
+    private static String workingLine(Path corpus, Path working, long pid, OffsetDateTime started) {
+        return "pid=" + pid + " started=" + iso(started) + " command=run " + corpus + " --db-dir=" + working;
+    }
+
+    /** Writes {@code pid}'s two lines into the corpus root's lock file and the working directory's {@code vespera.lock}. */
+    private void writeBothLines(Path corpus, Path working, long pid, OffsetDateTime started) throws java.io.IOException {
+        writeLine(rootLockOf(corpus), rootLine(corpus, working, pid, started));
+        writeLine(working.resolve(WorkingDirectoryWrite.LOCK_FILE_NAME), workingLine(corpus, working, pid, started));
     }
 
     // ---- the window and its rows
