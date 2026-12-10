@@ -42,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * ADR-450 §4: a step's chart starts at its step's start, second 0, its {@code done} 0 there once a later sample holds a
  * {@code done}, so that a step going through between two readings draws a line from 0 to its count, not a lone point.
+ * ADR-482 §1: a sample's second is counted in whole milliseconds, so that a step run within one second does too.
  *
  * <p>The job's listener is driven as {@code EachStepsChartIsKeptBesideTheReportTest} drives it, the sampler's one reading
  * made on the test's thread {@link #FIRST_READING} seconds after the job, and its steps, started.
@@ -49,8 +50,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Epic("Operation")
 @Feature("The control panel")
 @Link(name = "ADR-450", url = Adr.A_STEPS_BAR_FOLLOWS_ITS_MAIN_COUNTER_AND_A_CHART_WITH_NO_POINT_SHOWS_ITS_WORDS_ALONE,
-        type = "adr")
-@Link(name = "ADR-482", url = Adr.A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE,
         type = "adr")
 class EachStepsChartStartsAtItsStepsStartTest {
 
@@ -135,8 +134,10 @@ class EachStepsChartStartsAtItsStepsStartTest {
     @Test
     @Story("The window shows how each step has gone")
     @DisplayName("A step that starts and finishes within one second, counting 0, draws a line from its start to the reading, not a lone point")
+    @Link(name = "ADR-482", url = Adr.A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE,
+            type = "adr")
     void aStepThatRunsWithinOneSecondDrawsALineNotALonePoint() throws IOException {
-        JobSampler sampler = aSamplerReadingAfter(Duration.ofMillis(SUB_SECOND_READING_MILLIS));
+        JobSampler sampler = aSamplerReadingAfter(SUB_SECOND_READING);
         JobExecution job = aJob();
         sampler.beforeJob(job);
         StepExecution census = aStep(job, StepNames.CENSUS, BatchStatus.STARTED, 0, null);
@@ -148,16 +149,23 @@ class EachStepsChartStartsAtItsStepsStartTest {
         readsOnce(sampler);
 
         Chart chart = Chart.in(fileOf(StepNames.CENSUS));
-        claim("the chart's done holds two samples of 0, at second 0 its start and at the reading 0.4 s later, so that"
-                        + " its two points are apart and the window draws a line between them",
+        claim("the chart's done holds two samples of 0, at second 0 its start and at second 0.437 the reading 437.6 ms"
+                        + " later, counted in whole milliseconds, so that its two points are apart and the window draws a"
+                        + " line between them",
                 () -> assertThat(chart.lines()).containsExactly(new Line("done",
-                        List.of(0.0, SUB_SECOND_READING_MILLIS / 1000.0), List.of(0.0, 0.0))));
+                        List.of(0.0, SUB_SECOND_READING_AS_WRITTEN), List.of(0.0, 0.0))));
     }
 
     // ---- the job
 
-    /** A reading this many milliseconds after the job and its step started, within their first second. */
-    private static final long SUB_SECOND_READING_MILLIS = 400;
+    /**
+     * A reading 437.6 ms after the job and its step started, within their first second, and not on a whole millisecond,
+     * so that a second counted to a tenth (0.4), rounded (0.438) or past the millisecond (0.4376) is told apart.
+     */
+    private static final Duration SUB_SECOND_READING = Duration.ofMillis(437).plusNanos(600_000);
+
+    /** The second that reading is written at: its whole milliseconds, 437, in seconds. */
+    private static final double SUB_SECOND_READING_AS_WRITTEN = 0.437;
 
     private JobSampler aSampler() {
         return aSamplerReadingAfter(Duration.ofSeconds(FIRST_READING));
