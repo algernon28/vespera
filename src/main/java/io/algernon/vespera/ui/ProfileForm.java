@@ -48,6 +48,9 @@ final class ProfileForm {
 
     private Node content;
     private boolean saving;
+    private boolean disabled;
+    private Button saveButton;
+    private Button resetButton;
     private Runnable afterDraw = () -> { };
 
     /** The keys the next invocation wants, whose rows are outlined (ADR-461 section 7). */
@@ -78,9 +81,13 @@ final class ProfileForm {
         return content;
     }
 
-    /** Whether a Save would write a key: some row's value differs from what the file stated as it was loaded (ADR-389 §4). */
+    /**
+     * Whether a Save would write a key: some row's value differs from what the file stated as it was loaded (ADR-389 §4).
+     * It is false while the form is disabled, which shows values the file already states or will state at the redraw
+     * (ADR-473 §3).
+     */
     boolean unsaved() {
-        return !saving && profileRows.stream().anyMatch(row -> row.provenanceToSave().isPresent());
+        return !saving && !disabled && profileRows.stream().anyMatch(row -> row.provenanceToSave().isPresent());
     }
 
     /** What the form's Save does: saves, says the line in the form's outcome, and loads the files again where it wrote. */
@@ -124,6 +131,11 @@ final class ProfileForm {
         save.setId("profile-save");
         Button reset = new Button("Reset");
         reset.setId("profile-reset");
+        saveButton = save;
+        resetButton = reset;
+        // ADR-473 §1: a window opened during the wait shows Save and Reset disabled
+        save.setDisable(disabled);
+        reset.setDisable(disabled);
         save.setOnAction(event -> saveNow());
         reset.setOnAction(event -> discardNow());
         profileOutcome.setId("profile-outcome");
@@ -200,9 +212,18 @@ final class ProfileForm {
         profileBody.getChildren().clear();
     }
 
-    /** Disables the form, or enables it: it is disabled between the choice of another working directory and that directory's first snapshot (ADR-469 §8). */
+    /**
+     * Disables the form, or enables it: it is disabled between the choice of another working directory and that
+     * directory's first snapshot (ADR-469 §8), and from a load that will redraw it until its snapshot is drawn
+     * (ADR-473 §1, §4), Save and Reset with it.
+     */
     void disable(boolean disabled) {
+        this.disabled = disabled;
         profileBody.setDisable(disabled);
+        if (saveButton != null) {
+            saveButton.setDisable(disabled);
+            resetButton.setDisable(disabled);
+        }
     }
 
     private Node formProblem(String text, ProfileRepair.Analysis analysis) {
