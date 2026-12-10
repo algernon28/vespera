@@ -3625,6 +3625,18 @@ public final class Adr {
     public static final String EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED = FILE
             + "0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md";
 
+    /**
+     * ADR-480 -- a tree an earlier publish made is taken only where its root page holds, character for character, the
+     * title the publish gives its tree, stands directly under the parent and its heading names the rendering's
+     * language; the operator asks by retitling it so, with no option and no question of the window's; one so titled of
+     * the other language, under another parent or of no language stops the publish before any write; every other is
+     * left, its heading unread, said in a line, and a new tree made beside it; a taken tree is named before the first
+     * page and in the closing line; the trash step keeps to the tree being published (amends ADR-328 section 6, ADR-378
+     * sections 5 and 7, ADR-398 section 5 and ADR-320 section 4; keeps ADR-398 section 6).
+     */
+    public static final String A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE = FILE
+            + "0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md";
+
     private Adr() {
     }
 }
