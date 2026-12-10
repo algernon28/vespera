@@ -782,6 +782,16 @@ final class ReportHtml {
 
     // ---- tables of the rest
 
+    /** ADR-478: the line, and the exact token total once the report gives its progress in tokens. */
+    private static String progressCell(Map<String, Object> progress) {
+        String line = str(progress.get("line"));
+        if (!"tokens".equals(progress.get("doneUnit")) || progress.get("total") == null) {
+            return line;
+        }
+        String total = count(num(progress.get("total"))) + " tokens";
+        return line.isEmpty() ? total : line + " \u2014 " + total;
+    }
+
     private static List<Object> stepRows(List<Object> steps, ZoneId zone) {
         List<Object> rows = new ArrayList<>();
         for (Object each : steps) {
@@ -794,7 +804,7 @@ final class ReportHtml {
                     "skipped", count(num(step.get("skipped"))),
                     "duration", step.get("seconds") == null ? "" : clockTime(Duration.ofSeconds(num(step.get("seconds")))),
                     "startedAt", start == null ? "" : at(start, zone),
-                    "progress", str(progress.get("line"))));
+                    "progress", progressCell(progress)));
         }
         return rows;
     }

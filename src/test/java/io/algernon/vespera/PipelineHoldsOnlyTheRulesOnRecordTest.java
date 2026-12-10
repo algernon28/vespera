@@ -103,6 +103,9 @@ class PipelineHoldsOnlyTheRulesOnRecordTest {
             // ADR-467 section 7: the characters embedding scoring has embedded, read by the sampler for its chart and its
             // bar; it decides no verdict, cache key, cluster or text of the deliverable.
             "CharactersEmbedded",
+            // ADR-478 section 8: the tokens the runtime reported for what embedding scoring embedded, read by the sampler
+            // for its chart and its finished count; it decides no verdict, cache key, cluster or text of the deliverable.
+            "TokensEmbedded",
             "ClusterSizeReport",
             // ADR-303: reads the page ceiling the profile holds and hands the tree a plain value; drawing is no stage's output.
             "ClusterPageByteCeiling",

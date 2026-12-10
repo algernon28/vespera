@@ -270,6 +270,16 @@ class EachStepHasAChartBeneathItsLegTest {
 
     private static final String DONE_COUNTED = "Done (count)";
 
+    /** Embedding scoring, the tokens the runtime reported for what it embedded at three samples, 61,000 the last (ADR-478). */
+    private static final List<Line> TOKENS = List.of(
+            new Line("done", List.of(0.0, 5.0, 10.0), List.of(250.0, 60_250.0, 61_000.0)));
+
+    /** The value axis's title on a chart whose file names its done in tokens. */
+    private static final String DONE_IN_TOKENS = "Done (tokens)";
+
+    /** What a frozen chart in tokens gives after the time its step finished: its last done, grouped, and the unit. */
+    private static final String THE_TOKENS_IN_ALL = ", 61,000 tokens";
+
     @TempDir
     Path folder;
 
@@ -671,6 +681,74 @@ class EachStepHasAChartBeneathItsLegTest {
                 () -> assertThat(first).isEqualTo(DONE_IN_CHARACTERS));
         claim("drawn again from its file written without the unit, it titles its value axis Done (count)",
                 () -> assertThat(second).isEqualTo(DONE_COUNTED));
+    }
+
+    /**
+     * ADR-478 §4: embedding scoring's file names its done in tokens; running, its value axis says so and its title gives
+     * no total; frozen, its title ends with its last done and the unit; written again in characters, as a chart its run
+     * kept under ADR-467 is, frozen, the axis says characters and the title gives no total. The step is the same in all
+     * three, so that the titles are seen to follow the file.
+     */
+    @Test
+    @Issue("1008")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @Story("The window shows how each step has gone")
+    @DisplayName("A chart whose file counts its done in tokens titles its value axis with tokens, gives no total while its step runs and its tokens in all in its title once frozen, and a chart kept in characters gives none")
+    void aChartWhoseFileCountsItsDoneInTokensTitlesItsValueAxisSoAndGivesTheirTotalOnceFrozen() throws Exception {
+        Path working = Files.createDirectories(folder.resolve("working"));
+        Path other = Files.createDirectories(folder.resolve("other"));
+        Path file = working.resolve("chart-step-embedding-scoring.json");
+        Instant finishedToday = todayAt(FINISHED_AT_HOUR, FINISHED_AT_MINUTE);
+        String finishedAt = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault())
+                .format(finishedToday);
+        Files.writeString(file, inUnit(aStepsFile("embedding-scoring", null, TOKENS), "tokens"), UTF_8);
+
+        String runningAxis;
+        String runningTitle;
+        String frozenAxis;
+        String frozenTitle;
+        String keptAxis;
+        String keptTitle;
+        try (WindowForTests window = WindowForTests.shown(listing(working, other))) {
+            window.act(EachStepHasAChartBeneathItsLegTest::openEveryLeg);
+            window.read(root -> null);
+            runningAxis = window.read(root -> valueAxisTitleOf(root, "embedding-scoring"));
+            runningTitle = window.read(root -> drawn(root, "embedding-scoring").title());
+            Files.writeString(file, inUnit(aStepsFile("embedding-scoring", finishedToday, TOKENS), "tokens"), UTF_8);
+            chooseWorkingDirectory(window, other);
+            window.read(root -> null);
+            chooseWorkingDirectory(window, working);
+            window.read(root -> null);
+            frozenAxis = window.read(root -> valueAxisTitleOf(root, "embedding-scoring"));
+            frozenTitle = window.read(root -> drawn(root, "embedding-scoring").title());
+            Files.writeString(file, inUnit(aStepsFile("embedding-scoring", finishedToday, CHARACTERS), "characters"),
+                    UTF_8);
+            chooseWorkingDirectory(window, other);
+            window.read(root -> null);
+            chooseWorkingDirectory(window, working);
+            window.read(root -> null);
+            keptAxis = window.read(root -> valueAxisTitleOf(root, "embedding-scoring"));
+            keptTitle = window.read(root -> drawn(root, "embedding-scoring").title());
+        }
+
+        claim("embedding scoring's chart, its file naming its done in tokens and its step running, titles its value axis"
+                        + " Done (tokens) and gives no total in its title",
+                () -> {
+                    assertThat(runningAxis).as("its value axis").isEqualTo(DONE_IN_TOKENS);
+                    assertThat(runningTitle).as("its title").isEqualTo("embedding-scoring");
+                });
+        claim("frozen, its title ends after the time its step finished with its last done, 61,000, and the unit",
+                () -> {
+                    assertThat(frozenAxis).as("its value axis").isEqualTo(DONE_IN_TOKENS);
+                    assertThat(frozenTitle).as("its title")
+                            .isEqualTo("embedding-scoring, finished at " + finishedAt + THE_TOKENS_IN_ALL);
+                });
+        claim("frozen in characters, as a chart kept before tokens were counted, it titles its value axis Done (characters)"
+                        + " and gives no total in its title",
+                () -> {
+                    assertThat(keptAxis).as("its value axis").isEqualTo(DONE_IN_CHARACTERS);
+                    assertThat(keptTitle).as("its title").isEqualTo("embedding-scoring, finished at " + finishedAt);
+                });
     }
 
     /**
@@ -1454,6 +1532,11 @@ class EachStepHasAChartBeneathItsLegTest {
         return "{\"format\":1,\"step\":\"" + step + "\",\"key\":{\"" + RUN_STAGES.get(step) + "\":\"" + A_RUN
                 + "\"},\"finishedAt\":" + (finishedAt == null ? "null" : "\"" + finishedAt + "\"")
                 + ",\"finishedEarlier\":false,\"lines\":" + linesOf(lines) + "}";
+    }
+
+    /** {@code file} with a {@code doneUnit} of {@code unit} before its lines, as the jar writes it (ADR-467 §4, ADR-478 §4). */
+    private static String inUnit(String file, String unit) {
+        return file.replace(",\"lines\":", ",\"doneUnit\":\"" + unit + "\",\"lines\":");
     }
 
     /** A step's file as the job writes it of a step finished in an earlier invocation: its key, and no line. */

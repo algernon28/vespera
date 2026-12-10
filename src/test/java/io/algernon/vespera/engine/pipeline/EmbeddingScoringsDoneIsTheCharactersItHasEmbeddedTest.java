@@ -49,11 +49,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * ADR-467, issue 975: embedding scoring's chart {@code done}, and its {@code done} and {@code total} in
- * {@code report.json}, are the letters and digits it has embedded and embeds in all, read at every reading off the
- * measure {@code CharactersEmbedded} the step tells as it chunks an occurrence, embeds each chunk and finishes the
- * occurrence; its main counter keeps its lines and moves none of them; and its chart's file names its {@code done} in
- * characters.
+ * ADR-467, issue 975: embedding scoring's {@code done} and {@code total} in {@code report.json}, which the bar draws,
+ * are the letters and digits it has embedded and embeds in all, read at every reading off the measure
+ * {@code CharactersEmbedded} the step tells as it chunks an occurrence, embeds each chunk and finishes the occurrence;
+ * its main counter keeps its lines and moves none of them; and a chart kept under its run in characters is drawn in
+ * characters. Since ADR-478 its chart counts the tokens the runtime reported, and the report's count of it is its tokens
+ * once it has finished where a token was reported: no token is reported in these tests, so the characters stand
+ * throughout, which is ADR-478 section 6's case; {@code EmbeddingScoringsChartCountsTheTokensTheRuntimeReportedTest}
+ * holds the tokens.
  *
  * <p>The job's listener is driven as {@code EachStepsDoneIsItsMainCountersCountAtEveryReadingTest} drives it:
  * executions built by hand, the measure and the counters made and told on the test's thread with the step bound to it,
@@ -65,6 +68,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Issue("975")
 @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
 @Link(name = "ADR-459", url = Adr.A_STEPS_DONE_IS_ITS_MAIN_COUNTERS_COUNT_AT_EVERY_READING, type = "adr")
+@Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
 class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -74,9 +78,6 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
 
     /** Embedding scoring's main counter's label (ADR-446 section 1), which keeps its lines. */
     private static final String THE_MAIN_COUNTERS_LABEL = "Stage 5c (embedding scoring, corpus survivors)";
-
-    /** Relevance scoring's main counter's label, a step whose {@code done} stays its main counter's. */
-    private static final String RELEVANCE_SCORINGS_LABEL = "Stage 5d (relevance scoring, corpus survivors)";
 
     /**
      * Three corpus survivors: a short one of 1,000 letters and digits cut into one chunk, a long one of 48,000 cut into
@@ -113,11 +114,6 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
     /** The second at which the step ends, between the reading after the seed's first chunk and the one that freezes. */
     private static final long THE_STEP_ENDS = 25;
 
-    /** Relevance scoring's count in the test of the file's unit: 4 survivors of 20. */
-    private static final long RELEVANCE_SCORINGS_TOTAL = 20;
-
-    private static final int RELEVANCE_SCORINGS_COUNT = 4;
-
     /** The kept chart's done, in the test of a chart drawn from one kept: 10 at second 0 and 20 at second 5. */
     private static final List<Double> KEPT_SECONDS = List.of(0.0, 5.0);
 
@@ -148,12 +144,13 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
     }
 
     /**
-     * ADR-467 §2, §3: one survivor finished and counted on the main counter, which says its line; then three of the long
-     * survivor's twelve chunks embedded, a reading after each, while no counter says another line.
+     * ADR-467 §2, §3, as ADR-478 §3 keeps them while the step runs: one survivor finished and counted on the main counter,
+     * which says its line; then three of the long survivor's twelve chunks embedded, a reading after each, while no counter
+     * says another line.
      */
     @Test
     @Story("The window shows how each step has gone")
-    @DisplayName("Embedding scoring's done moves at each reading while one long survivor's chunks are embedded, before any counter says another line")
+    @DisplayName("Embedding scoring's count in the report moves at each reading while one long survivor's chunks are embedded, before any counter says another line")
     void doneMovesAtEachReadingWhileOneSurvivorOfManyChunksIsEmbedded() throws IOException {
         MovingClock clock = new MovingClock();
         JobSampler sampler = aSampler(workingDirectory, clock, noRuns());
@@ -174,6 +171,8 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
             return null;
         });
         readsOnce(sampler);
+        List<Long> reportsCounts = new ArrayList<>();
+        reportsCounts.add(progressOf(StepNames.EMBEDDING_SCORING).get("done").asLong());
         for (int chunk = 1; chunk <= CHUNKS_READ_AT; chunk++) {
             on(scoring, () -> {
                 characters.chunkEmbedded();
@@ -181,22 +180,21 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
             });
             clock.moveOn(BETWEEN_READINGS);
             readsOnce(sampler);
+            reportsCounts.add(progressOf(StepNames.EMBEDDING_SCORING).get("done").asLong());
         }
 
         long eachChunk = A_LONG_SURVIVOR / THE_LONG_SURVIVORS_CHUNKS;
         claim("the main counter said its one line, 1 of the 3 survivors, and no counter said another",
                 () -> assertThat(linesSaid())
                         .containsExactly("Stage 5c (embedding scoring, corpus survivors): 1 of 3 (33%)"));
-        claim("embedding scoring's done is the short survivor's 1,000 at second 0, then 4,000 more, a twelfth of the long"
-                        + " survivor's 48,000, at each of seconds 10, 20 and 30",
-                () -> assertThat(doneOf(Chart.in(fileOf(StepNames.EMBEDDING_SCORING)))).isEqualTo(new Line("done",
-                        List.of(0.0, 10.0, 20.0, 30.0),
-                        List.of((double) A_SHORT_SURVIVOR, (double) (A_SHORT_SURVIVOR + eachChunk),
-                                (double) (A_SHORT_SURVIVOR + 2 * eachChunk),
-                                (double) (A_SHORT_SURVIVOR + CHUNKS_READ_AT * eachChunk)))));
+        claim("the report's count of embedding scoring is the short survivor's 1,000 at the first reading, then 4,000 more,"
+                        + " a twelfth of the long survivor's 48,000, at each of the next three",
+                () -> assertThat(reportsCounts).containsExactly(A_SHORT_SURVIVOR, A_SHORT_SURVIVOR + eachChunk,
+                        A_SHORT_SURVIVOR + 2 * eachChunk, A_SHORT_SURVIVOR + CHUNKS_READ_AT * eachChunk));
         JsonNode progress = progressOf(StepNames.EMBEDDING_SCORING);
-        claim("the report's count of embedding scoring is 13,000 of the 51,000 its three survivors hold, the chart's last"
-                        + " done, and not the 1 survivor its main counter counted",
+        claim("the report's count of embedding scoring, which its bar draws, is 13,000 of the 51,000 its three survivors"
+                        + " hold, the short survivor's 1,000 and a twelfth of the long one's 48,000 three times, and not the"
+                        + " 1 survivor its main counter counted",
                 () -> {
                     assertThat(progress.get("done").asLong()).as("its count")
                             .isEqualTo(A_SHORT_SURVIVOR + CHUNKS_READ_AT * eachChunk);
@@ -205,12 +203,12 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
     }
 
     /**
-     * ADR-467 §2: a reading at each boundary between two occurrences, one after the seed's first chunk, and the one that
-     * freezes the chart once the step ends.
+     * ADR-467 §2, as ADR-478 §3 and §6 keep it where no token is reported: a reading at each boundary between two
+     * occurrences, one after the seed's first chunk, and the one that freezes the chart once the step ends.
      */
     @Test
     @Story("The window shows how each step has gone")
-    @DisplayName("Embedding scoring's done is the characters of the survivors and seeds finished at each boundary between two of them, and the total once the step ends")
+    @DisplayName("Embedding scoring's count in the report is the characters of the survivors and seeds finished at each boundary between two of them, and, no token reported, the total once the step ends")
     void doneIsTheCharactersOfTheOccurrencesFinishedAtEachBoundaryAndTheTotalAtTheEnd() throws IOException {
         MovingClock clock = new MovingClock();
         JobSampler sampler = aSampler(workingDirectory, clock, noRuns());
@@ -220,12 +218,14 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
 
         CharactersEmbedded characters = on(scoring, () -> CharactersEmbedded.over(TWO_SURVIVORS_AND_A_SEED));
         StageProgress survivors = on(scoring, () -> StageProgress.over(THE_MAIN_COUNTERS_LABEL, TWO_SURVIVORS));
+        List<Long> reportsCounts = new ArrayList<>();
         embedsWhole(scoring, characters, A_SHORT_SURVIVOR, 1);
         on(scoring, () -> {
             survivors.itemDone();
             return null;
         });
         readsOnce(sampler);
+        reportsCounts.add(progressOf(StepNames.EMBEDDING_SCORING).get("done").asLong());
         embedsWhole(scoring, characters, A_LONG_SURVIVOR, THE_LONG_SURVIVORS_CHUNKS);
         on(scoring, () -> {
             survivors.itemDone();
@@ -233,6 +233,7 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
         });
         clock.moveOn(BETWEEN_READINGS);
         readsOnce(sampler);
+        reportsCounts.add(progressOf(StepNames.EMBEDDING_SCORING).get("done").asLong());
         // the usable seed: its first chunk embedded, a reading, then its other two and the seed finished
         on(scoring, () -> {
             characters.occurrenceChunked(A_SEED, THE_SEEDS_CHUNKS);
@@ -241,6 +242,7 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
         });
         clock.moveOn(BETWEEN_READINGS);
         readsOnce(sampler);
+        reportsCounts.add(progressOf(StepNames.EMBEDDING_SCORING).get("done").asLong());
         on(scoring, () -> {
             for (int chunk = 2; chunk <= THE_SEEDS_CHUNKS; chunk++) {
                 characters.chunkEmbedded();
@@ -253,59 +255,17 @@ class EmbeddingScoringsDoneIsTheCharactersItHasEmbeddedTest {
         clock.moveOn(BETWEEN_READINGS);
         readsOnce(sampler);
 
-        claim("embedding scoring's done is 1,000 once the short survivor is finished, 49,000 once the long one is, 49,666"
-                        + " after a third of the seed's 2,000, rounded down, and 51,000, the total, at the reading that"
-                        + " froze the chart",
-                () -> assertThat(doneOf(Chart.in(fileOf(StepNames.EMBEDDING_SCORING)))).isEqualTo(new Line("done",
-                        List.of(0.0, 10.0, 20.0, 30.0),
-                        List.of((double) A_SHORT_SURVIVOR, (double) (A_SHORT_SURVIVOR + A_LONG_SURVIVOR),
-                                (double) (A_SHORT_SURVIVOR + A_LONG_SURVIVOR + A_SEED / THE_SEEDS_CHUNKS),
-                                (double) TWO_SURVIVORS_AND_A_SEED))));
+        claim("the report's count of embedding scoring is 1,000 once the short survivor is finished, 49,000 once the long"
+                        + " one is, and 49,666 after a third of the seed's 2,000, rounded down",
+                () -> assertThat(reportsCounts).containsExactly(A_SHORT_SURVIVOR, A_SHORT_SURVIVOR + A_LONG_SURVIVOR,
+                        A_SHORT_SURVIVOR + A_LONG_SURVIVOR + A_SEED / THE_SEEDS_CHUNKS));
         JsonNode progress = progressOf(StepNames.EMBEDDING_SCORING);
-        claim("the report's count of embedding scoring, the step ended, is its total, 51,000 of 51,000",
+        claim("the report's count of embedding scoring, the step ended with no token reported, is its total of"
+                        + " characters, 51,000 of 51,000, naming no unit",
                 () -> {
                     assertThat(progress.get("done").asLong()).as("its count").isEqualTo(TWO_SURVIVORS_AND_A_SEED);
                     assertThat(progress.get("total").asLong()).as("its total").isEqualTo(TWO_SURVIVORS_AND_A_SEED);
-                });
-    }
-
-    /** ADR-467 §4: embedding scoring's file names its done in characters, and relevance scoring's names no unit. */
-    @Test
-    @Story("The window shows how each step has gone")
-    @DisplayName("Embedding scoring's chart file says its done counts characters, and relevance scoring's, which counts survivors, says nothing of a unit")
-    void embeddingScoringsChartNamesItsDoneInCharactersAndAnotherStepsDoesNot() throws IOException {
-        MovingClock clock = new MovingClock();
-        JobSampler sampler = aSampler(workingDirectory, clock, noRuns());
-        JobExecution job = aJob();
-        sampler.beforeJob(job);
-        StepExecution scoring = embeddingScoringIn(job);
-        CharactersEmbedded characters = on(scoring, () -> CharactersEmbedded.over(THREE_SURVIVORS_CHARACTERS));
-        embedsWhole(scoring, characters, A_SHORT_SURVIVOR, 1);
-        readsOnce(sampler);
-        scoring.setStatus(BatchStatus.COMPLETED);
-        scoring.setEndTime(at(BETWEEN_READINGS / 2));
-        StepExecution relevance = aStep(job, StepNames.RELEVANCE_SCORING, BatchStatus.STARTED, BETWEEN_READINGS / 2,
-                null);
-        StageProgress scored = on(relevance, () -> StageProgress.over(RELEVANCE_SCORINGS_LABEL, RELEVANCE_SCORINGS_TOTAL));
-        on(relevance, () -> {
-            for (int i = 0; i < RELEVANCE_SCORINGS_COUNT; i++) {
-                scored.itemDone();
-            }
-            return null;
-        });
-        clock.moveOn(BETWEEN_READINGS);
-        readsOnce(sampler);
-
-        JsonNode embedding = fileAsRead(fileOf(StepNames.EMBEDDING_SCORING));
-        JsonNode relevanceFile = fileAsRead(fileOf(StepNames.RELEVANCE_SCORING));
-        claim("embedding scoring's file names its done in characters",
-                () -> assertThat(embedding.path("doneUnit").isString() ? embedding.path("doneUnit").asString() : null)
-                        .isEqualTo("characters"));
-        claim("relevance scoring's file, its done the 4 survivors its main counter counted, names no unit",
-                () -> {
-                    assertThat(doneOf(Chart.in(fileOf(StepNames.RELEVANCE_SCORING))).values()).as("its done")
-                            .last().isEqualTo((double) RELEVANCE_SCORINGS_COUNT);
-                    assertThat(relevanceFile.has("doneUnit")).as("whether it has a doneUnit").isFalse();
+                    assertThat(progress.has("doneUnit")).as("whether it names a unit").isFalse();
                 });
     }
 

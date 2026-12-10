@@ -273,6 +273,13 @@
                   "null"
                 ],
                 "description": "The counter's total; null where it has none."
+              },
+              "doneUnit": {
+                "type": "string",
+                "enum": [
+                  "tokens"
+                ],
+                "description": "What done and total count where it is not the counter's items: tokens, the tokens the runtime reported for what embedding scoring embedded, once that step has finished (ADR-478 section 3); absent elsewhere."
               }
             },
             "required": [

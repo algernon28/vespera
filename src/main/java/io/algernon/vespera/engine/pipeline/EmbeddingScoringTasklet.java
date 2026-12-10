@@ -181,19 +181,21 @@ class EmbeddingScoringTasklet implements Tasklet {
                                 return sum[0] + charactersOf(measurementRun, usableSeeds);
                             });
                     CharactersEmbedded characters = CharactersEmbedded.over(totalCharacters);
+                    // ADR-478: the tokens the runtime reported, beside the characters
+                    TokensEmbedded tokens = TokensEmbedded.counting();
                     StageProgress survivorsDone =
                             StageProgress.over("Stage 5c (embedding scoring, corpus survivors)", survivorCount);
                     StageProgress survivorChunks =
                             StageProgress.running("Stage 5c (embedding scoring, corpus survivor chunks)");
                     for (OccurrenceId occurrenceId : ledger.verdicts().survivors(measurementRun)) {
-                        rechunkAndEmbed(extractionRun, occurrenceId, modelName, survivorChunks, characters);
+                        rechunkAndEmbed(extractionRun, occurrenceId, modelName, survivorChunks, characters, tokens);
                         survivorsDone.itemDone();
                     }
                     StageProgress seedsDone =
                             StageProgress.over("Stage 5c (embedding scoring, seeds)", usableSeeds.size());
                     StageProgress seedChunks = StageProgress.running("Stage 5c (embedding scoring, seed chunks)");
                     for (OccurrenceId occurrenceId : usableSeeds) {
-                        rechunkAndEmbed(measurementRun, occurrenceId, modelName, seedChunks, characters);
+                        rechunkAndEmbed(measurementRun, occurrenceId, modelName, seedChunks, characters, tokens);
                         seedsDone.itemDone();
                     }
                     if (!stageRuns.embeddingModelArtefactStillReported()) {
@@ -275,7 +277,8 @@ class EmbeddingScoringTasklet implements Tasklet {
             OccurrenceId occurrenceId,
             String modelName,
             StageProgress chunksEmbedded,
-            CharactersEmbedded characters) {
+            CharactersEmbedded characters,
+            TokensEmbedded tokens) {
         String contentHash = cacheKeys.requireForOccurrence(occurrenceId, keyRun);
         DoclingResponse response = extractor.cached(contentHash, extractorIdentity)
                 .orElseThrow(() -> new IllegalStateException("no conversion is cached under key " + contentHash
@@ -284,13 +287,14 @@ class EmbeddingScoringTasklet implements Tasklet {
         List<Chunk> chunks = hybridChunker.chunk(response.rawResponse(), contentHash, ChunkingRule.DEFAULT);
         characters.occurrenceChunked(charactersOf(keyRun, List.of(occurrenceId)), chunks.size());
         for (Chunk chunk : chunks) {
-            chunkEmbedder.embed(
+            long reported = chunkEmbedder.embed(
                     contentHash,
                     hybridChunker.identity(),
                     ChunkingRule.DEFAULT.identity().value(),
                     chunk.ordinal(),
                     chunk.text(),
                     modelName);
+            tokens.reported(reported);
             characters.chunkEmbedded();
             chunksEmbedded.itemDone();
         }

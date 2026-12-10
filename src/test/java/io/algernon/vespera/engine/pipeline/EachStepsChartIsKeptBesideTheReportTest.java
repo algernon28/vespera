@@ -128,6 +128,9 @@ class EachStepsChartIsKeptBesideTheReportTest {
 
     private static final long CHARACTERS_EMBEDDED = 1_200;
 
+    /** The tokens the runtime reported for that one chunk, which embedding scoring's chart counts (ADR-478). */
+    private static final long TOKENS_REPORTED = 300;
+
     /** Relevance scoring's counter, of the same run as embedding scoring's: five of the ten survivors scored. */
     private static final int SURVIVORS_SCORED_FOR_RELEVANCE = 5;
 
@@ -635,6 +638,7 @@ class EachStepsChartIsKeptBesideTheReportTest {
 
     @Test
     @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("A step's chart is not started when the invocation reaches its run, only when the step itself runs")
     void aStepIsNotStartedUntilItRunsThoughItsRunIsReached() throws IOException {
@@ -654,24 +658,24 @@ class EachStepsChartIsKeptBesideTheReportTest {
                 StepNames.RELEVANCE_REPORT);
         Map<String, Object> theOthers = filesOf(notYetRun);
 
-        claim("embedding scoring's chart is keyed by its run and holds its sample: 1,200 characters embedded at second 0",
+        claim("embedding scoring's chart is keyed by its run and holds its sample: the 300 tokens reported at second 0",
                 () -> assertThat(Chart.in(fileOf(StepNames.EMBEDDING_SCORING))).isEqualTo(new Chart(
                         Map.of(StageModules.EMBEDDING_SCORING.stage(), scoringRun), null, false,
-                        List.of(new Line("done", List.of(0.0), List.of((double) CHARACTERS_EMBEDDED))))));
+                        List.of(new Line("done", List.of(0.0), List.of((double) TOKENS_REPORTED))))));
         claim("the charts of relevance scoring, the relevance floor, the clustering and the relevance report, whose run the"
                         + " invocation has reached but which have not run, are still empty, no key named",
                 () -> assertThat(theOthers).isEqualTo(emptyFiles(notYetRun)));
     }
 
     /**
-     * ADR-432 §4, §6, with ADR-446 and ADR-467: two steps of the embedding-scoring run, embedding scoring counting the
-     * characters it embeds and relevance scoring saying its main counter; the seed-corpus comparison this test once drew
+     * ADR-432 §4, §6, with ADR-446 and ADR-478: two steps of the embedding-scoring run, embedding scoring counting the
+     * tokens the runtime reported for what it embeds and relevance scoring saying its main counter; the seed-corpus comparison this test once drew
      * says no counter, so its chart has no {@code done} to draw.
      */
     @Test
     @Issue("934")
     @Link(name = "ADR-446", url = Adr.A_STEPS_CHART_DRAWS_ITS_DONE_FROM_ITS_MAIN_COUNTER_ALONE, type = "adr")
-    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
     @Story("The window shows how each step has gone")
     @DisplayName("Two steps of one run each draw a chart of their own, each from its own first sample")
     void twoStepsOfOneRunEachDrawAChartOfTheirOwn() throws IOException {
@@ -702,12 +706,12 @@ class EachStepsChartIsKeptBesideTheReportTest {
         sampler.afterJob(job);
 
         Map<String, String> theRun = Map.of(StageModules.EMBEDDING_SCORING.stage(), scoringRun);
-        claim("embedding scoring's chart is keyed by the embedding-scoring run, frozen at its end: 1,200 characters"
-                        + " embedded at seconds 0 and 10, the reading that froze it",
+        claim("embedding scoring's chart is keyed by the embedding-scoring run, frozen at its end: the 300 tokens reported"
+                        + " at seconds 0 and 10, the reading that froze it",
                 () -> assertThat(Chart.in(fileOf(StepNames.EMBEDDING_SCORING))).isEqualTo(new Chart(theRun,
                         JOB_START.plusSeconds(EMBEDDING_SCORING_ENDS).toString(), false,
                         List.of(new Line("done", List.of(0.0, (double) BETWEEN_READINGS),
-                                List.of((double) CHARACTERS_EMBEDDED, (double) CHARACTERS_EMBEDDED))))));
+                                List.of((double) TOKENS_REPORTED, (double) TOKENS_REPORTED))))));
         long relevanceScoringsFirstReading = BETWEEN_READINGS - EMBEDDING_SCORING_ENDS;
         claim("relevance scoring's chart is keyed by the same run, not finished, and starts at its own step's start: 0"
                         + " at second 0, then 5 survivors scored at its two readings, 5 and 15 s after it started,"
@@ -998,15 +1002,18 @@ class EachStepsChartIsKeptBesideTheReportTest {
     }
 
     /**
-     * Embedding scoring's measure over {@code total} characters (ADR-467), made on this thread with its step bound to it:
-     * one occurrence of {@code characters}, of one chunk, embedded and finished.
+     * Embedding scoring's measures, made on this thread with its step bound to it: over {@code total} characters
+     * (ADR-467), one occurrence of {@code characters}, of one chunk, embedded and finished, the runtime reporting
+     * {@link #TOKENS_REPORTED} tokens for it (ADR-478).
      */
     private static void embeds(StepExecution step, long total, long characters) {
         StepSynchronizationManager.register(step);
         try {
             CharactersEmbedded embedded = CharactersEmbedded.over(total);
+            TokensEmbedded tokens = TokensEmbedded.counting();
             embedded.occurrenceChunked(characters, 1);
             embedded.chunkEmbedded();
+            tokens.reported(TOKENS_REPORTED);
             embedded.occurrenceFinished();
         } finally {
             StepSynchronizationManager.close();

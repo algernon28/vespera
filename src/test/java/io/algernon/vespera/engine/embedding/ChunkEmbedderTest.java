@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -57,6 +58,12 @@ import org.springframework.web.client.RestClient;
 @Link(name = "ADR-085", url = Adr.VECTORS_LIVE_IN_SQLITE, type = "adr")
 @Link(name = "ADR-091", url = Adr.THERE_IS_NO_TOKENIZER, type = "adr")
 class ChunkEmbedderTest {
+
+    /**
+     * The tokens the scripted runtime adds to each input it evaluates beyond its words, as a model's opening and closing
+     * tokens: an input of three words is reported as five tokens.
+     */
+    private static final int TOKENS_BEYOND_THE_WORDS = 2;
 
     private static final String CONTENT_HASH = "0".repeat(63) + "1";
     private static final String CHUNKER_IDENTITY = "docling-hybrid-chunker-v1";
@@ -116,6 +123,66 @@ class ChunkEmbedderTest {
                 () -> assertThat(storedVector()).containsExactly(1.5f));
     }
 
+    /** ADR-478 §1: one call, its answer's {@code prompt_eval_count} returned as the chunk's tokens. */
+    @Test
+    @Issue("1008")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @Story("A chunk's tokens are what the runtime reported for it")
+    @DisplayName("Embedding a chunk returns the tokens the runtime reported for it")
+    void aChunksTokensAreWhatTheRuntimeReportedForIt() {
+        WordCountEmbeddingModel model = WordCountEmbeddingModel.reportingTokens(Integer.MAX_VALUE);
+        ChunkEmbedder embedder = ChunkEmbedderBeans.real(jdbcTemplate, model, ollamaClient());
+
+        long tokens = embedder.embed(CONTENT_HASH, CHUNKER_IDENTITY, CHUNKING_RULE_IDENTITY, 0, "three little words", MODEL);
+
+        claim("the chunk of three words, which the runtime reports as its three words and the "
+                        + TOKENS_BEYOND_THE_WORDS + " tokens it adds to each input, counts 5 tokens",
+                () -> assertThat(tokens).isEqualTo(3 + TOKENS_BEYOND_THE_WORDS));
+        claim("and its vector is stored as before, one row", () -> assertThat(rowCount()).isEqualTo(1));
+    }
+
+    /** ADR-478 §1, with ADR-144: a chunk refused as too long counts the tokens of its pieces' calls, summed. */
+    @Test
+    @Issue("1008")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @Link(name = "ADR-144", url = Adr.A_REFUSED_CHUNK_SPLITS_UNTIL_IT_FITS, type = "adr")
+    @Story("A chunk's tokens are what the runtime reported for it")
+    @DisplayName("A chunk the runtime refuses as too long and that is split counts the tokens of its pieces, summed, and nothing of the call refused")
+    void aChunkRefusedAndSplitCountsItsPiecesTokensSummed() {
+        WordCountEmbeddingModel model = WordCountEmbeddingModel.reportingTokens(2);
+        ChunkEmbedder embedder = ChunkEmbedderBeans.real(jdbcTemplate, model, ollamaClient());
+
+        long tokens = embedder.embed(CONTENT_HASH, CHUNKER_IDENTITY, CHUNKING_RULE_IDENTITY, 0, "one two three", MODEL);
+
+        claim("the runtime refused the three words and took the two pieces they were split into, \"one\" and"
+                        + " \"two three\"",
+                () -> assertThat(model.accepted()).containsExactly("one", "two three"));
+        claim("the chunk counts the pieces' tokens summed, 1 + " + TOKENS_BEYOND_THE_WORDS + " and 2 + "
+                        + TOKENS_BEYOND_THE_WORDS + ", 7, and nothing of the call refused, which carried no answer",
+                () -> assertThat(tokens).isEqualTo(1 + TOKENS_BEYOND_THE_WORDS + 2 + TOKENS_BEYOND_THE_WORDS));
+    }
+
+    /** ADR-478 §1 and §6: a runtime whose answers carry no count gives the chunk no tokens. */
+    @Test
+    @Issue("1008")
+    @Link(name = "ADR-478", url = Adr.EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED, type = "adr")
+    @Story("A chunk's tokens are what the runtime reported for it")
+    @DisplayName("A chunk embedded by a runtime that reports no token count counts no tokens, and its vector is stored as before")
+    void aRuntimeReportingNoTokensGivesNone() {
+        WordCountEmbeddingModel model = new WordCountEmbeddingModel(Integer.MAX_VALUE);
+        ChunkEmbedder embedder = ChunkEmbedderBeans.real(jdbcTemplate, model, ollamaClient());
+
+        long tokens = embedder.embed(CONTENT_HASH, CHUNKER_IDENTITY, CHUNKING_RULE_IDENTITY, 0, "three little words", MODEL);
+
+        claim("the runtime's answer carried no count, so the chunk counts none",
+                () -> assertThat(tokens).isZero());
+        claim("and its vector is stored as before, one row holding 3.0",
+                () -> {
+                    assertThat(rowCount()).as("the rows stored").isEqualTo(1);
+                    assertThat(storedVector()).as("the vector stored").containsExactly(3.0f);
+                });
+    }
+
     private OllamaClient ollamaClient() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://ollama.example");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -155,6 +222,9 @@ class ChunkEmbedderTest {
         private final int maxWords;
         private final int maxCharacters;
         private final String refusal;
+
+        /** Whether each answer carries a token count, its input's words and {@link #TOKENS_BEYOND_THE_WORDS} more. */
+        private boolean reportsTokens;
         private final List<EmbeddingRequest> requests = new ArrayList<>();
         private final List<String> accepted = new ArrayList<>();
 
@@ -170,6 +240,13 @@ class ChunkEmbedderTest {
 
         static WordCountEmbeddingModel refusingMoreCharactersThan(int maxCharacters) {
             return new WordCountEmbeddingModel(Integer.MAX_VALUE, maxCharacters, null);
+        }
+
+        /** As {@link #WordCountEmbeddingModel(int)}, each answer reporting its input's words and two more as its tokens. */
+        static WordCountEmbeddingModel reportingTokens(int maxWords) {
+            WordCountEmbeddingModel model = new WordCountEmbeddingModel(maxWords);
+            model.reportsTokens = true;
+            return model;
         }
 
         static WordCountEmbeddingModel refusingEverythingWith(String refusal) {
@@ -188,8 +265,10 @@ class ChunkEmbedderTest {
                 throw new NonTransientAiException(TOO_LONG);
             }
             accepted.add(text);
-            return new EmbeddingResponse(
-                    List.of(new Embedding(new float[] {words}, 0)), new EmbeddingResponseMetadata());
+            EmbeddingResponseMetadata metadata = reportsTokens
+                    ? new EmbeddingResponseMetadata(MODEL, new DefaultUsage(words + TOKENS_BEYOND_THE_WORDS, 0))
+                    : new EmbeddingResponseMetadata();
+            return new EmbeddingResponse(List.of(new Embedding(new float[] {words}, 0)), metadata);
         }
 
         /** Every input the runtime took, in the order it took them. */
