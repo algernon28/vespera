@@ -3614,6 +3614,18 @@ public final class Adr {
             + "0477-a-step-that-counts-nothing-by-design-draws-no-chart-and-its-legs-other-charts-close-up.md";
 
     /**
+     * ADR-478 -- ChunkEmbedder.embed returns the tokens the runtime reported for a chunk, its prompt_eval_count, a split
+     * chunk's pieces summed; embedding scoring's chart done is their sum in the invocation, held from the first token
+     * reported, its file's doneUnit tokens and its axis Done (tokens); the report's done and total stay the characters
+     * while the step runs and are its tokens once it has finished, progress naming them with doneUnit; a frozen chart in
+     * tokens and report.html's progress cell give the total; a runtime reporting none leaves the chart with no point and
+     * the report in characters (amends ADR-467 sections 3, 4, 6 and 7, ADR-432 sections 2 and 6 and ADR-362 sections 3
+     * and 5).
+     */
+    public static final String EMBEDDING_SCORINGS_CHART_COUNTS_THE_TOKENS_THE_RUNTIME_REPORTED = FILE
+            + "0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md";
+
+    /**
      * ADR-480 -- a tree an earlier publish made is taken only where its root page holds, character for character, the
      * title the publish gives its tree, stands directly under the parent and its heading names the rendering's
      * language; the operator asks by retitling it so, with no option and no question of the window's; one so titled of
