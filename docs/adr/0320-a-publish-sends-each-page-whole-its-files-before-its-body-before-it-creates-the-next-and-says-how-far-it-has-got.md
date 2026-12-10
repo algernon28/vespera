@@ -6,6 +6,8 @@
 
 > **Partly amended — see [ADR-378](0378-each-deliverable-language-is-a-tree-of-its-own-its-titles-carrying-its-code-and-an-earlier-tree-taken-by-its-heading.md).** §4's totals and closing line name the tree after the space's key, `, tree Vespera_<code>`; a line before the first page says an earlier tree of another language is left as it stands; and a line may name the deliverable language's English name. §5's `confluence-not-carried.csv` is written by no publish. §1 to §3 and the rest of §5 stand.
 
+> **Partly amended — see [ADR-480](0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md).** §4's closing line gains, after the files' count and before the clauses of the pages removed and left, `; <n> pages of a tree an earlier publish made were taken into it`, or `; 1 page … was taken into it`, where a tree was taken. The rest of this record stands.
+
 - **Date**: 2026-10-22
 - **Status**: accepted on 2026-10-22.
 - **Supersedes**: [ADR-308](0308-vespera-publishes-the-confluence-rendering-to-the-operators-cloud-site-itself-on-an-explicit-publish-with-a-token-read-from-the-environment-alone.md) §8's *"Every page is created before any body is written, so a link between pages, which Confluence resolves by title, finds its page"*, and [ADR-316](0316-the-page-list-is-pages-json-in-confluence-each-page-keyed-by-its-run-and-place-with-its-parent-title-body-files-sizes-and-digests.md) §4's **Order**: a publish goes through the page list a page at a time, and finds or creates a page, sends its files and then its body before it creates the next (§1, §2).
