@@ -1,5 +1,7 @@
 # ADR-478 — Embedding scoring's chart counts the tokens the runtime reported, and their total is shown once the step finishes
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of its Keeps: ADR-467 §3's reading of the report off the main counter's latest line, and else the step's last line, where nothing has been counted, is no longer kept; before its first character is counted, embedding scoring is given no `done` and no `total`. The rest of this record stands.
+
 - **Date**: 2026-12-09
 - **Status**: accepted on 2026-12-09.
 - **Release**: patch

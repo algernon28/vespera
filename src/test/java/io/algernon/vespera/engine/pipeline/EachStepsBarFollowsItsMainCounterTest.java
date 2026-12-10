@@ -41,8 +41,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * ADR-450 §1: a step's {@code done} and {@code total} in {@code report.json}, from which the control panel draws the
- * step's bar, are its main counter's once it has counted; before then, by ADR-481 §3, the step is given neither, whatever
- * line it said last. The step's progress line stays its last line.
+ * step's bar, are its main counter's once it has counted, embedding scoring's its characters (ADR-467); before then,
+ * by ADR-481 §3, the step is given neither, whatever line it said last, its main counter's or another's. The step's
+ * progress line stays its last line.
  *
  * <p>The job's listener is driven as {@code EachStepsDoneFollowsItsMainCounterAloneTest} drives it: executions built by
  * hand, progress lines said on the test's thread with the step bound to it, and the sampler's reading made on the test's
@@ -57,7 +58,7 @@ class EachStepsBarFollowsItsMainCounterTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** Embedding scoring's corpus survivors: three scored of twenty. */
+    /** Embedding scoring's corpus survivors, its main counter's label (ADR-446 section 1): three scored of twenty. */
     private static final long SURVIVORS = 20;
 
     private static final int SURVIVORS_SCORED = 3;
@@ -73,10 +74,19 @@ class EachStepsBarFollowsItsMainCounterTest {
     @TempDir
     Path workingDirectory;
 
+    /**
+     * ADR-481 section 3, amending ADR-467 section 3: embedding scoring's survivors' counter, its main counter by
+     * ADR-446 section 1, counting three of twenty and saying a line at each, then its chunks' counter a thousand and
+     * saying its first line, no character and no token counted, at a reading while it runs. The shipped step counts an
+     * occurrence's characters before either counter counts it (ADR-467 section 2), so it never stands here; the claim
+     * is that no line is read for its count, its main counter's no more than another's.
+     */
     @Test
+    @Link(name = "ADR-481", url = Adr.GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH, type = "adr")
+    @Link(name = "ADR-467", url = Adr.EMBEDDING_SCORINGS_DONE_IS_THE_CHARACTERS_IT_HAS_EMBEDDED, type = "adr")
     @Story("The window shows how each step has gone")
-    @DisplayName("Once a step's main counter has said a count, the report's count and total of the step stay that counter's while another counter of no total speaks, its progress line the last said")
-    void aStepsCountAndTotalStayItsMainCountersWhileAnotherCounterRunning() throws IOException {
+    @DisplayName("Before its first character is counted, embedding scoring is given no count and no total, whatever its survivors' and its chunks' counters said, its progress line the last said and its chart holding no count done")
+    void embeddingScoringIsGivenNoCountBeforeItsCharactersCountWhateverItsCountersSaid() throws IOException {
         JobSampler sampler = aSampler();
         JobExecution job = aJob();
         sampler.beforeJob(job);
@@ -84,21 +94,27 @@ class EachStepsBarFollowsItsMainCounterTest {
                 new RunId("5c".repeat(32)));
         StepExecution scoring = aStep(job, StepNames.EMBEDDING_SCORING, BatchStatus.STARTED, 0, null);
 
-        counts(scoring, StageProgress.over("Stage 5c (embedding scoring, corpus survivors)", SURVIVORS),
-                SURVIVORS_SCORED);
-        counts(scoring, StageProgress.running("Stage 5c (embedding scoring, corpus survivor chunks)"), CHUNKS_EMBEDDED);
+        StageProgress survivors =
+                on(scoring, () -> StageProgress.over("Stage 5c (embedding scoring, corpus survivors)", SURVIVORS));
+        counts(scoring, survivors, SURVIVORS_SCORED);
+        StageProgress chunks =
+                on(scoring, () -> StageProgress.running("Stage 5c (embedding scoring, corpus survivor chunks)"));
+        counts(scoring, chunks, CHUNKS_EMBEDDED);
         readsOnce(sampler);
 
         JsonNode progress = progressOf(StepNames.EMBEDDING_SCORING);
-        claim("embedding scoring's count and total are its corpus survivors', 3 of 20, not the 1,000 chunks so far said"
-                        + " after them, which carry no total",
+        claim("embedding scoring is given no count and no total: not the 3 of 20 its survivors' counter said, nor the"
+                        + " 1,000 chunks said after them, no character having been counted",
                 () -> {
-                    assertThat(progress.get("done").asLong()).isEqualTo(SURVIVORS_SCORED);
-                    assertThat(progress.get("total").asLong()).isEqualTo(SURVIVORS);
+                    assertThat(progress.path("done").isNumber()).as("a count given").isFalse();
+                    assertThat(progress.path("total").isNumber()).as("a total given").isFalse();
                 });
         claim("its progress line is the last it said, the chunks'",
                 () -> assertThat(progress.get("line").asString())
                         .isEqualTo("Stage 5c (embedding scoring, corpus survivor chunks): 1,000 so far"));
+        claim("its chart holds no point of its count done: the window draws a bar moving with no share beside a chart"
+                        + " saying no count yet",
+                () -> assertThat(donePointsOf(StepNames.EMBEDDING_SCORING)).isZero());
     }
 
     /**
