@@ -240,7 +240,9 @@ class NextAction {
                 invocationRuns.foldersLeftBehind(),
                 invocationRuns.filesLeftBehind(),
                 invocationRuns.codeFilesNotCopied(),
-                invocationRuns.renderingsNotDrawn()));
+                invocationRuns.renderingsNotDrawn(),
+                invocationRuns.workIsFinished(),
+                invocationRuns.unwrittenReasons()));
     }
 
     /**
@@ -298,7 +300,32 @@ class NextAction {
             int foldersLeftBehind,
             int filesLeftBehind,
             OptionalInt codeFilesNotCopied,
-            List<RenderingNotDrawn> renderingsNotDrawn) {
+            List<RenderingNotDrawn> renderingsNotDrawn,
+            boolean workFinished,
+            UnwrittenReasons unwrittenReasons) {
+
+        /** A summary of a tree whose generation work is finished, with no reason given for any group left unwritten. */
+        DeliverableSummary(
+                Path tree,
+                int clustersLeftUnwritten,
+                OptionalInt documentsNotCopied,
+                boolean documentsFolderLeftBehind,
+                int foldersLeftBehind,
+                int filesLeftBehind,
+                OptionalInt codeFilesNotCopied,
+                List<RenderingNotDrawn> renderingsNotDrawn) {
+            this(
+                    tree,
+                    clustersLeftUnwritten,
+                    documentsNotCopied,
+                    documentsFolderLeftBehind,
+                    foldersLeftBehind,
+                    filesLeftBehind,
+                    codeFilesNotCopied,
+                    renderingsNotDrawn,
+                    true,
+                    UnwrittenReasons.NONE);
+        }
 
         /** A summary of a tree whose every plugin drew. */
         DeliverableSummary(
@@ -344,6 +371,45 @@ class NextAction {
      * each a word of ours and neither a document's (ADR-333 §11, ADR-274 §8).
      */
     record RenderingNotDrawn(String plugin, String exceptionType) {}
+
+    /**
+     * How many clusters are left unwritten for each of the four reasons the closing line gives (ADR-479 §4), each
+     * cluster counted once.
+     */
+    record UnwrittenReasons(int turnedDownTwice, int turnedDownOnce, int tooLong, int nothingRead) {
+
+        static final UnwrittenReasons NONE = new UnwrittenReasons(0, 0, 0, 0);
+
+        /** The reasons in brackets, each where its count is above nought, in the record's order; empty where none is. */
+        String bracketed() {
+            List<String> given = new java.util.ArrayList<>();
+            if (turnedDownTwice > 0) {
+                given.add(turnedDownTwice + " turned down twice in a row");
+            }
+            if (turnedDownOnce > 0) {
+                given.add(turnedDownOnce + " turned down once, to be asked again by the next vespera run");
+            }
+            if (tooLong > 0) {
+                given.add(tooLong + " too long for the reading window");
+            }
+            if (nothingRead > 0) {
+                given.add(nothingRead + " with no document that could be read");
+            }
+            return given.isEmpty() ? "" : " (" + String.join("; ", given) + ")";
+        }
+    }
+
+    /** What the closing line adds where the generation work is not finished (ADR-479 §4). */
+    private static String notFinished(DeliverableSummary deliverable) {
+        if (deliverable.workFinished()) {
+            return "";
+        }
+        return " This deliverable is not finished, so vespera publish refuses it."
+                + (deliverable.unwrittenReasons().tooLong() > 0
+                        ? " A group too long for the reading window is written only under a wider"
+                                + " generationContextWindow, as another deliverable."
+                        : "");
+    }
 
     /**
      * What the line says of the renderings not drawn, to follow every other clause of the sentence about the tree and
@@ -583,8 +649,9 @@ class NextAction {
                     + deliverable.tree().resolve(Deliverable.INDEX_FILE_NAME)
                     + ", with " + deliverable.clustersLeftUnwritten() + " "
                     + (deliverable.clustersLeftUnwritten() == 1 ? "group" : "groups") + " left unwritten"
+                    + (deliverable.clustersLeftUnwritten() > 0 ? deliverable.unwrittenReasons().bracketed() : "")
                     + notCopied + ofCode(deliverable) + leftBehind(deliverable) + pageCeilingIgnored(profile, deliverable)
-                    + renderingsNotDrawn(deliverable) + ".");
+                    + renderingsNotDrawn(deliverable) + "." + notFinished(deliverable));
         }
         if (!questionsWritten) {
             return runWanting(whatIsSet(profile, answersRecorded) + " No documents to label were written this invocation,"

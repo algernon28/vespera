@@ -80,6 +80,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -137,6 +138,12 @@ import org.springframework.stereotype.Component;
  * than finishing this one. ADR-121 accepts that permanence rather than mitigating it, and #183
  * settled in the negative that such a cluster earns no {@code standing_cluster_fault} row of its own: the 6a
  * {@code arranged_cluster} row is the denominator, and the missing {@code cluster_synthesis_doc} row is the hole.
+ *
+ * <p><b>A cluster turned down once is asked once more by the same invocation</b> (ADR-479): where the first walk went
+ * through every cluster, found none unsendable and no question longer than the room, and left a cluster turned down on
+ * a first fault, the step walks a second time, in the same execution, over those clusters alone, so that a second
+ * turn-down is a repeated fault and the step records completion without the operator running again. No third walk is
+ * made, and the overviews and the tree follow the last.
  *
  * <p><b>Five turned down in a row stop the step</b> (ADR-111, #184), the count being {@link
  * ClusterGeneration}'s and the stop this step's own, and any answer that is believed
@@ -339,6 +346,7 @@ class GenerationTasklet implements Tasklet {
                             chunkContext, generation, walk.get(), byteLevelReductionRun, canonicalRoot,
                             arrangement, scoring, topics, placesOf(topics), Map.of(), true);
                     invocationRuns.recordClustersStanding(clusterFaults.countForRun(generation));
+                    handOver(invocationRuns, true, generation, arrangement, topics, Map.of(), Set.of(), true);
                 },
                 () -> {},
                 () -> {
@@ -366,11 +374,7 @@ class GenerationTasklet implements Tasklet {
 
                     RepeatedFaults repeatedFaults = new RepeatedFaults(clusterFaults, generation);
                     GenerationProgress progress = progressLines(documentsOpened, repeatedFaults);
-                    GenerationOutcome outcome = clusterGeneration.write(
-                            generation,
-                            clusters.countForRun(arrangement),
-                            walkedClusters,
-                            recorded -> {
+                    ClusterExemplars exemplarsOf = recorded -> {
                                 // The fault standing against the cluster is read before its question is put (ADR-319 §4).
                                 repeatedFaults.asking(recorded);
                                 TopicKey topic = recorded.cluster().topic();
@@ -402,11 +406,53 @@ class GenerationTasklet implements Tasklet {
                                                 relevanceScoring.scoresFor(scoring, List.of(member)).get(member)),
                                         this::openingChunkOf,
                                         progress));
-                            },
+                            };
+                    int documentsBefore = synthesisDocs.countForRun(generation);
+                    GenerationOutcome outcome = clusterGeneration.write(
+                            generation,
+                            clusters.countForRun(arrangement),
+                            walkedClusters,
+                            exemplarsOf,
                             modelName,
                             contextWindow,
                             stageRuns.deliverableLanguage(),
                             progress);
+                    boolean askedOnceMore = false;
+                    if (outcome instanceof GenerationOutcome.LeftUnfinished first
+                            && repeatedFaults.asksOnceMore(first)) {
+                        // ADR-479 §1, §2: the same invocation asks, once more, each cluster it turned down on a first fault.
+                        List<RepeatedFaults.FirstFault> asked = repeatedFaults.beginsTheSecondWalk();
+                        LOG.info(
+                                "the generation step asks {} cluster(s) once more, each turned down once by this"
+                                        + " invocation: {}",
+                                asked.size(),
+                                RepeatedFaults.describeAsked(asked));
+                        Set<ClusterSlot> askedSlots = asked.stream()
+                                .map(each -> ClusterSlot.of(each.cluster()))
+                                .collect(Collectors.toSet());
+                        Set<TopicKey> askedTopics = askedSlots.stream()
+                                .map(ClusterSlot::topic)
+                                .collect(Collectors.toSet());
+                        Iterable<RecordedCluster> walkedAgain = () -> topics.stream()
+                                .filter(topic -> askedTopics.contains(topic.topic()))
+                                .flatMap(topic -> TimedStatement.of(
+                                        STAGE, "reading", "read",
+                                        "the recorded clusters of topic " + whichTopic(places, topic.topic(), topics.size()),
+                                        () -> clusters.ofTopic(arrangement, topic.topic()))
+                                        .stream()
+                                        .filter(recorded -> askedSlots.contains(ClusterSlot.of(recorded))))
+                                .iterator();
+                        outcome = clusterGeneration.write(
+                                generation,
+                                asked.size(),
+                                walkedAgain,
+                                exemplarsOf,
+                                modelName,
+                                contextWindow,
+                                stageRuns.deliverableLanguage(),
+                                progressLines(documentsOpened, repeatedFaults));
+                        askedOnceMore = true;
+                    }
 
                     // The step acts on the outcome (ADR-190): the walk, the stop and the completion
                     // rule (ADR-111, ADR-116) are ClusterGeneration's, bar the case ADR-319 §2 gives this step.
@@ -415,6 +461,8 @@ class GenerationTasklet implements Tasklet {
                         drawTree(
                                 chunkContext, generation, walk.get(), byteLevelReductionRun, canonicalRoot,
                                 arrangement, scoring, topics, places, outcome.unsendable(),false);
+                        handOver(invocationRuns, false, generation, arrangement, topics, outcome.unsendable(),
+                                repeatedFaults.repeatedSlots(), false);
                         return false;
                     }
                     if (outcome instanceof GenerationOutcome.LeftUnfinished unfinished
@@ -427,6 +475,8 @@ class GenerationTasklet implements Tasklet {
                                 chunkContext, generation, walk.get(), byteLevelReductionRun, canonicalRoot,
                                 arrangement, scoring, topics, places, outcome.unsendable(),true);
                         invocationRuns.recordClustersStanding(repeatedFaults.standing());
+                        handOver(invocationRuns, true, generation, arrangement, topics, outcome.unsendable(),
+                                repeatedFaults.repeatedSlots(), false);
                         LOG.info(
                                 "The generation step finished under {}, over the arrangement approved as {}, with {}"
                                         + " cluster(s) standing without writing because their answers were turned"
@@ -456,6 +506,8 @@ class GenerationTasklet implements Tasklet {
                         drawTree(
                                 chunkContext, generation, walk.get(), byteLevelReductionRun, canonicalRoot,
                                 arrangement, scoring, topics, places, outcome.unsendable(),false);
+                        handOver(invocationRuns, false, generation, arrangement, topics, outcome.unsendable(),
+                                repeatedFaults.repeatedSlots(), false);
                         return false;
                     }
 
@@ -465,11 +517,18 @@ class GenerationTasklet implements Tasklet {
                     Optional<Path> drawn = drawTree(
                             chunkContext, generation, walk.get(), byteLevelReductionRun, canonicalRoot,
                             arrangement, scoring, topics, places, outcome.unsendable(),true);
+                    handOver(invocationRuns, true, generation, arrangement, topics, outcome.unsendable(),
+                            repeatedFaults.repeatedSlots(), false);
                     if (drawn.isEmpty()) {
                         // The work is done and recorded; the next invocation draws the tree again (ADR-276 §3).
                         return true;
                     }
                     Path tree = drawn.get();
+                    // Both walks' writing is counted, beside what an earlier invocation recorded (ADR-479 §3).
+                    int writtenByThisInvocation = askedOnceMore
+                            ? synthesisDocs.countForRun(generation) - documentsBefore
+                            : finished.written();
+                    int alreadyWritten = askedOnceMore ? documentsBefore : finished.alreadyWritten();
                     LOG.info(
                             "The generation step finished under {}, over the arrangement approved as {}:"
                                     + " {} synthesis doc(s) written under model {} in a window of {}, {}"
@@ -477,14 +536,66 @@ class GenerationTasklet implements Tasklet {
                                     + " they were{} -- {}",
                             generation.value(),
                             ArrangementGate.shortNameOf(arrangement),
-                            finished.written(),
+                            writtenByThisInvocation,
                             modelName,
                             contextWindow,
-                            finished.alreadyWritten(),
+                            alreadyWritten,
                             overviewsCounted(generation),
                             whereTheDeliverableIs(tree));
                     return true;
                 });
+    }
+
+    /**
+     * Hands the closing line whether the work is recorded finished and how many clusters are left unwritten for each
+     * reason (ADR-479 §3, §4). Each cluster with no synthesis doc is counted once: under the finding that nothing could
+     * be sent for it, else under the fault standing against it; where the step was found finished earlier, every one is a
+     * repeated fault.
+     */
+    private void handOver(
+            InvocationRuns invocationRuns,
+            boolean workFinished,
+            RunId generation,
+            RunId arrangement,
+            List<ArrangedTopic> topics,
+            Map<ClusterSlot, Unwritten> unsendable,
+            Set<ClusterSlot> repeated,
+            boolean everyOneIsRepeated) {
+        int twice = 0;
+        int once = 0;
+        int tooLong = 0;
+        int nothingRead = 0;
+        for (ArrangedTopic arranged : topics) {
+            for (RecordedCluster recorded : clusters.ofTopic(arrangement, arranged.topic())) {
+                ClusterSlot slot = ClusterSlot.of(recorded);
+                if (synthesisDocs.isWritten(generation, slot)) {
+                    continue;
+                }
+                if (everyOneIsRepeated) {
+                    twice++;
+                } else if (unsendable.containsKey(slot)) {
+                    if (unsendable.get(slot) == Unwritten.NOTHING_FITS_THE_WINDOW) {
+                        tooLong++;
+                    } else {
+                        nothingRead++;
+                    }
+                } else {
+                    Optional<ClusterFault> standing = clusterFaults.forCluster(generation, slot);
+                    if (standing.isEmpty()) {
+                        continue;
+                    }
+                    if (standing.get().kind() == ClusterFaultKind.PROMPT_EVALUATION_CEILING) {
+                        tooLong++;
+                    } else if (repeated.contains(slot)) {
+                        twice++;
+                    } else {
+                        once++;
+                    }
+                }
+            }
+        }
+        invocationRuns.recordWhatIsLeftUnwritten(
+                workFinished, new NextAction.UnwrittenReasons(twice, once, tooLong, nothingRead));
     }
 
     /** What 6b's closing lines say of the overviews recorded under {@code generation} (ADR-416 section 7). */

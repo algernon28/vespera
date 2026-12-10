@@ -366,6 +366,10 @@ class GenerationBreakerInvocationTest {
     /**
      * Scripts every cluster but the fifth to be turned down, so four land, one is believed, and four
      * more land after it.
+     *
+     * <p>Each is turned down for a question the model read past the window, which counts towards the streak as any
+     * turned-down answer does and is never asked again in the same invocation (ADR-479 §2): an answer turned down for
+     * what it wrote would be asked once more over the eight, a second walk of its own, and this test is about the one.
      */
     private void everyAnswerTurnedDownExceptTheFifth() {
         for (int cluster = 1; cluster <= FOUR_EITHER_SIDE_OF_A_BELIEVED_ANSWER; cluster++) {
@@ -373,7 +377,7 @@ class GenerationBreakerInvocationTest {
                 continue;
             }
             GenerationScriptedBeans.answerFor(
-                    CLUSTER_NAMES.get(cluster - 1), ScriptedAnswer.arrivingAs(AN_ANSWER_NOTHING_CAN_READ));
+                    CLUSTER_NAMES.get(cluster - 1), anOrdinaryAnswer().havingRead(A_COUNT_PAST_THE_CEILING));
         }
     }
 
