@@ -88,7 +88,7 @@ The closing line is unchanged.
 
 ## Tests
 
-The publish's half against `StubConfluence`, tagged `confluence`, under a local `verify` (ADR-320 §6).
+The publish's half against `StubConfluence`, tagged `confluence`, under a local `verify` (ADR-320 §6). Two tests answer the site in memory with no connection opened, untagged, so CI runs them.
 
 | Method | What it holds |
 | --- | --- |
@@ -98,6 +98,13 @@ The publish's half against `StubConfluence`, tagged `confluence`, under a local 
 | `confluence.PublishUpdatesOneTreeInPlaceIT.aTreeRetitledOnTheSiteAndBackIsUpdatedInPlace` | the root page retitled `vespera_old` and back to `Vespera_en` before publishing: no page created, every page keeping its id, label and key (§2) |
 | `confluence.PublishUpdatesOneTreeInPlaceIT.aRootPageWhosePropertyHoldsNoTitleIsRetitledInPlaceAndItsTitleKept` | the root page's property stripped of `title`, the page retitled `vespera_old`: the publish retitles it `Vespera_en` in place, nothing created, and its property then holds `Vespera_en` (§1, §2) |
 | `confluence.PublishUpdatesOneTreeInPlaceIT.aNewTitleAPageOfTheSpaceHoldsStopsTheFreeingBeforeAnyWrite` | a page titled `Seeds (1 · en · vespera_old)` standing in the space: the publish stops with ADR-320 §3's line naming it, sending nothing but reads (§4) |
+| `confluence.PublishUpdatesOneTreeInPlaceIT.theFirstPublishAfterTheUpgradeWritesEachPropertyAloneCountingItsPageUnchanged` | every page's property stripped of `title`: the publish ends `0 created, 0 updated, 3 unchanged`, sends no body, its only writes three `PUT`s of a property, and each property then holds its page's title (§1) |
+| `confluence.PublishUpdatesOneTreeInPlaceIT.aFreeingStoppedPartWayIsFinishedWithoutRetitlingAPageTwice` | the root page retitled `vespera_old` and the topic's page already titled `Seeds (1 · en · vespera_old)`: the freeing ends with all three pages freed, the topic's page sent no body, the group's page sent its body once (§3) |
+| `confluence.PublishUpdatesOneTreeInPlaceIT.aNewTitleLongerThanConfluenceTakesStopsTheFreeingBeforeAnyWrite` | the root page retitled with 230 characters: the publish stops with §4's line naming the group's page and its 261 characters, sending nothing but reads, every page as it stood (§4) |
+| `confluence.PublishUpdatesOneTreeInPlaceIT.aRootPageRetitledOnTheSiteIsFreedWhenTheProfilesTitleChangedToo` | the root page retitled `vespera_old` and the profile now giving `Hand-overs {language}`: the tree is freed, §5's line naming `Hand-overs en`, and the new tree made under that title (§2, §3, §5) |
+| `confluence.PublishUpdatesOneTreeInPlaceIT.aTreeRetitledOnTheSiteUnderAnotherParentIsFreedAndNoStop` | the root page retitled `vespera_old` and a publish naming another parent than the one the tree stands under: no stop, the tree freed where it stands and the new tree made under the parent named (§2) |
+| `confluence.ALanguageTreeRetitledOnTheSiteIsFreedTest.aRootPageRetitledOnTheSiteHasItsTreeFreedTheFirstWriteRetitlingAPageUnderIt` | in memory: a root page titled `vespera_old` whose property keeps `Vespera_en`: the first write retitles the page under it `Seeds (1 · en · vespera_old)`, and none before it creates a page (§2, §3) |
+| `confluence.ALanguageTreeRetitledOnTheSiteIsFreedTest.aRootPageWhoseTitleItsPropertyKeepsIsRetitledInPlace` | in memory: a root page titled `Manual_en` whose property keeps `Manual_en`: the first write sends the root page's body under `Vespera_en`, in place (§2) |
 
 ## What the implementation owes
 
