@@ -43,7 +43,7 @@
 
 > **Partly amended — see [ADR-472](0472-the-cockpit-is-closed-with-close-and-the-window-is-drawn-as-a-cockpit.md).** Of §1: `ControlPanelWindow.drawn(ControlPanelState)` returns the `Cockpit` drawn on no stage, not the root; the window's root is the cockpit's `root()`. The rest of this record stands.
 
-> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-holds-no-preflight-section.md).** Of §1's table, the header's row: `where` is two lines, `where-corpus-root` and `where-working-directory`, in `header-where`, the first column of a header that spans the window above the sidebar. The rest of this record stands.
+> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md).** Of §1's table, the header's row: `where` is two lines, `where-corpus-root` and `where-working-directory`, in `header-where`, the first column of a header that spans the window above the sidebar. The rest of this record stands.
 
 - **Date**: 2026-11-04
 - **Status**: accepted on 2026-11-04.

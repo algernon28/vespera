@@ -14,7 +14,7 @@
 
 > **Partly amended — see [ADR-478](0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md).** Of §2: a chart whose file names its `done` in tokens titles its value axis *Done (tokens)*. Of §6: a frozen chart whose file names its `done` in tokens ends its title, after the time its step finished, with a comma and that `done`'s last value grouped by thousands and *tokens*. The rest of this record stands.
 
-> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-holds-no-preflight-section.md).** Of §1: the header is no part of the main column; it spans the window above the sidebar and the column, which is the outcome line, the card of the actions and `output-and-legs`. Of §8: the status line and its stale mark stand in `header-where`, the header's first column, beneath `database-size`, `where` being two lines, `where-corpus-root` and `where-working-directory`. The rest of this record stands.
+> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md).** Of §1: the header is no part of the main column; it spans the window above the sidebar and the column, which is the outcome line, the card of the actions and `output-and-legs`. Of §8: the status line and its stale mark stand in `header-where`, the header's first column, beneath `database-size`, `where` being two lines, `where-corpus-root` and `where-working-directory`. The rest of this record stands.
 
 - **Date**: 2026-11-20
 - **Status**: accepted on 2026-11-20.

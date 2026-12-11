@@ -12,7 +12,7 @@
 
 > **Partly amended — see [ADR-452](0452-shut-down-docker-is-off-while-the-check-finds-the-docker-daemon-down.md).** Of §5: *Shut down Docker* is disabled while its own shut-down runs and while the last check found the Docker daemon *KO*. The rest of this record stands.
 
-> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-holds-no-preflight-section.md).** Of §2: the header spans the window in five columns; the Docker daemon, Docling and Ollama are `docker-check`, in its third column, `header-services`, and the two models `models-check`, in its fourth, `header-models`; the header is as high as its tallest column, and the list is no longer held to the titles' height. The rows, their ids, marks, classes, captions and fixed widths stand. The rest of this record stands.
+> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md).** Of §2: the header spans the window in five columns; the Docker daemon, Docling and Ollama are `docker-check`, in its third column, `header-services`, and the two models `models-check`, in its fourth, `header-models`; the header is as high as its tallest column, and the list is no longer held to the titles' height. The rows, their ids, marks, classes, captions and fixed widths stand. The rest of this record stands.
 
 - **Date**: 2026-11-19
 - **Status**: accepted on 2026-11-19.

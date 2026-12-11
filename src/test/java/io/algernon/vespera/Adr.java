@@ -3685,7 +3685,7 @@ public final class Adr {
      * and §2, ADR-445 §5, ADR-430 §2, ADR-442 §1 and ADR-344 §1).
      */
     public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
-            + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-holds-no-preflight-section.md";
+            + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
 
     private Adr() {
     }
