@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-447](0447-the-architecture-windows-texts-stand-clear-of-their-outlines-and-the-products-parts-carry-their-official-logos.md).** Of §4: Docling, Ollama, the SQLite ledger, the GPU, Confluence and the Docker group carry their official logos in their brands' colours, each on a white tile in either theme, each colour a token of both theme rules; the rest of §4 stands. Of §2: the drawing is wider and taller, each part and wire keeping its place in the picture. The rest of this record stands.
 
+> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-holds-no-preflight-section.md).** Of §1: the sidebar holds eleven sections, there being no Preflight section, and `architecture` is the eleventh, still the last. The rest of this record stands.
+
 - **Date**: 2026-11-22
 - **Status**: accepted on 2026-11-22.
 - **Release**: minor
