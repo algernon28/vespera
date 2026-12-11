@@ -18,6 +18,8 @@
 
 > **Partly amended — see [ADR-479](0479-a-cluster-turned-down-once-is-asked-once-more-in-the-same-invocation-and-the-window-offers-only-what-publish-delivers.md).** Of §6's line where no rendering of a destination is found, the last minted run being taken where no copy of a `vespera run`'s report is kept: *"no finished deliverable of this working directory holds a <name> rendering"*. The rest of this record stands.
 
+> **Partly amended — see [ADR-484](0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md).** Of §6: where `--deliverable <folder or generation run>` is given, each destination's rendering is `<folder>/<plugin's name>` in the folder named, handed the generation run its marker names; `publish` takes `--deliverable` beside `--to` and `--invocation`. The rest of this record stands.
+
 - **Date**: 2026-11-02
 - **Status**: accepted on 2026-11-02.
 - **Decided**: by the operator on 2026-11-02: the ruling in bold at the head of each of §1 to §12, the order of §13 and the refusals under Alternatives refused marked as theirs. What a section adds beneath its ruling is what building it needs, and Decided here lists each such choice.
