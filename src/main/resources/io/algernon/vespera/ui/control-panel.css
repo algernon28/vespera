@@ -608,9 +608,15 @@
  * both drawn as .check-grid, in a smaller font than the titles. Each name and each mark stands at a width of its own, so that a mark that grows to KO and its percent moves
  * nothing. The colours are tokens: OK the keeping green, KO the ending red, a row not asked the dim ink (ADR-423).
  */
+/* the five columns' gaps and the header's sides kept narrow, so that 64-character paths stand whole at the opening
+   width in a font as wide as DejaVu Sans (ADR-483 section 6) */
 .header {
-    -fx-spacing: 16px;
-    -fx-padding: 12px;
+    -fx-spacing: 8px;
+    -fx-padding: 12px 8px 12px 8px;
+}
+
+.header .preflight-list {
+    -fx-hgap: 6px;
 }
 
 /* Preflight's rows in the header (ADR-483 section 3): the check list's size, 11px, a row as high as a row of the list */
