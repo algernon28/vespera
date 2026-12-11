@@ -3658,6 +3658,13 @@ public final class Adr {
     public static final String A_PUBLISH_TAKES_AN_EARLIER_TREE_ONLY_WHERE_ITS_ROOT_PAGE_IS_TITLED_AS_THE_TREE = FILE
             + "0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md";
 
+    /**
+     * ADR-483: a language's tree whose root page was retitled on the site is freed, its pages retitled, and left beside
+     * a new tree; a title changed in the profile still retitles it in place.
+     */
+    public static final String A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE = FILE
+            + "0483-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
+
     private Adr() {
     }
 }
