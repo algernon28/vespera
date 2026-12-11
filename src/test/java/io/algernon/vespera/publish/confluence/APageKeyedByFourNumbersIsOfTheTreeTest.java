@@ -179,7 +179,7 @@ class APageKeyedByFourNumbersIsOfTheTreeTest {
                     return json(200, results(Map.of("id", "p" + id, "key", ConfluenceApi.PROPERTY_KEY,
                             "version", Map.of("number", 1),
                             "value", Map.of("key", keyOf(id), "bodySha256", id.equals(ROOT_PAGE_ID) ? rootDigest
-                                    : "0".repeat(64), "title", titleOf(id)))));
+                                    : "0".repeat(64)))));
                 }
                 if (request.equals("GET " + PAGES + id + "/direct-children")) {
                     return json(200, results());

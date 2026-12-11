@@ -6,8 +6,6 @@
 
 > **Partly amended — see [ADR-480](0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md).** Of §6: a tree an earlier publish made is taken only where its root page holds, character for character, the title the publish gives its tree, stands directly under the parent and its heading names the rendering's language; every other is left as it stands, said in a line, and the publish makes its tree beside it, so its *"Two or more"* stop and its *"Why taken, and not left beside the new one"* no longer hold. §5 keeps to the tree being published. The rest of this record stands.
 
-> **Partly amended — see [ADR-485](0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md).** Of §2: the property's value also holds `title`, the title the publish last sent the page.
-
 - **Date**: 2026-10-29
 - **Status**: accepted on 2026-10-29.
 - **Decided**: by the operator on 2026-10-29: no generation run's id, whole or as its marker, in any title or any text of the published pages; one tree, which each publish updates in place, the root page and every other page by its place; a page of the tree the new rendering no longer has removed; the place numbers kept in the titles; a title held by a page the tree does not own refused in one line. The key of each place, a group whose place changes, a rendering that grows or shrinks, how a page is removed and what the publish says of it, a refused removal, the tree an earlier publish made with its marker, the clashes left and the HTML tree are decided under the operator's delegation of 2026-10-29.

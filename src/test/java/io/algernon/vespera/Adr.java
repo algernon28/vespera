@@ -3687,13 +3687,6 @@ public final class Adr {
     public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
             + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
 
-    /**
-     * ADR-485: a language's tree whose root page was retitled on the site is freed, its pages retitled, and left beside
-     * a new tree; a title changed in the profile still retitles it in place.
-     */
-    public static final String A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE = FILE
-            + "0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
-
     private Adr() {
     }
 }
