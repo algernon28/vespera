@@ -112,6 +112,24 @@ class ALanguageTreeRetitledOnTheSiteIsFreedTest {
                         .element(0).isEqualTo("PUT /wiki/api/v2/pages/" + ROOT_ID + " " + THE_TREES_TITLE));
     }
 
+    @Test
+    @Story("A language tree retitled on the site is left beside a new tree")
+    @DisplayName("A page to be retitled whose body the site gives with no value stops the freeing before any write")
+    void aBodyTheSiteGivesWithNoValueStopsTheFreeingBeforeAnyWrite() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("en"));
+        SiteInMemory site = new SiteInMemory(folder.resolve("en"), RETITLED, THE_TREES_TITLE, true);
+        List<String> lines = new ArrayList<>();
+        Publisher.Outcome outcome = publisherFor(site).publish(
+                rendering.confluence(), Rendering.RUN,
+                Files.createDirectories(folder.resolve("work")), lines::add);
+
+        claim("the publish stopped, saying the site gave no body for the topic's page",
+                () -> assertThat(outcome.closingLine()).as("published: %s", outcome.published())
+                        .contains("the site gave no body for the page " + Rendering.TOPIC_TITLE + " of the tree "
+                                + RETITLED));
+        claim("and it sent no write", () -> assertThat(site.writes()).isEmpty());
+    }
+
     /** A publisher of the English rendering to the site in memory {@code site}, the profile stating no title. */
     private Publisher publisherFor(SiteInMemory site) {
         Map<String, String> environment = Map.of(StubConfluence.EMAIL_VARIABLE, StubConfluence.USER,
@@ -126,7 +144,7 @@ class ALanguageTreeRetitledOnTheSiteIsFreedTest {
      * files it holds; the folder {@value StubConfluence#PARENT_ID} holds the root page and under it the topic page, the
      * root page holding the listing file a publish before this one left. It answers the space's read, the parent's read
      * as a folder (and {@code 404} as a page), a label's search, a search by title character for character, the
-     * folder's and a page's children, a page's read with or without its body, a page's property with the title in it,
+     * folder's and a page's children, a page's read with or without its body (with no value, where the test asks), a page's property with the title in it,
      * and a page's attachments from the files it holds. Every request that is not a read is recorded, as its method and
      * path and, for a page created or retitled, its title, and answered {@code 403}. Any other read is answered
      * {@code 404}, naming it.
@@ -158,7 +176,16 @@ class ALanguageTreeRetitledOnTheSiteIsFreedTest {
 
         private final List<String> writes = new ArrayList<>();
 
+        /** Whether a page's body is read with no value: {@code body} holding no {@code storage.value}. */
+        private final boolean bodiesWithNoValue;
+
         SiteInMemory(Path drawn, String rootTitle, String rootPropertyTitle) throws IOException {
+            this(drawn, rootTitle, rootPropertyTitle, false);
+        }
+
+        SiteInMemory(Path drawn, String rootTitle, String rootPropertyTitle, boolean bodiesWithNoValue)
+                throws IOException {
+            this.bodiesWithNoValue = bodiesWithNoValue;
             Path listing = drawn.resolve(Rendering.LISTING);
             pages.put(ROOT_ID, new Page(ROOT_ID, rootTitle, StubConfluence.PARENT_ID, Rendering.LABEL,
                     Rendering.ROOT, rootPropertyTitle, "<p>A body.</p>",
@@ -227,7 +254,8 @@ class ALanguageTreeRetitledOnTheSiteIsFreedTest {
                 if (page.group(2) == null) {
                     Map<String, Object> read = new LinkedHashMap<>(read(held));
                     if ("storage".equals(query.get("body-format"))) {
-                        read.put("body", Map.of("storage", Map.of("value", held.body())));
+                        read.put("body", bodiesWithNoValue ? Map.of()
+                                : Map.of("storage", Map.of("value", held.body())));
                     }
                     return json(200, read);
                 }

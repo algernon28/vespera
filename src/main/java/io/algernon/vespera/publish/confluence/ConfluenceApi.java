@@ -180,6 +180,17 @@ final class ConfluenceApi {
         return reply.body().path("body").path("storage").path("value").asString("");
     }
 
+    /**
+     * The body of the page of this id in storage format, read as {@link #storageBody} reads it, or none where the
+     * site's answer holds no {@code body.storage.value} (ADR-485 §4). Any answer but {@code 2xx} is a refusal.
+     */
+    Optional<String> storageBodyIfGiven(String id) throws InterruptedException {
+        Reply reply = expect(get(uri("/wiki/api/v2/pages/" + segment(id), "body-format", "storage")),
+                "reading the body of the page " + id);
+        JsonNode value = reply.body().path("body").path("storage").path("value");
+        return value.isMissingNode() || value.isNull() ? Optional.empty() : Optional.of(value.asString(""));
+    }
+
     /** The page of the space titled exactly {@code title}, if one stands. */
     Optional<SitePage> pageTitled(String spaceId, String title) throws InterruptedException {
         Reply reply = expect(get(uri("/wiki/api/v2/pages", "space-id", spaceId, "title", title, "status", "current")),
