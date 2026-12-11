@@ -2,6 +2,8 @@
 
 > **Partly amended — see [ADR-478](0478-embedding-scorings-chart-counts-the-tokens-the-runtime-reported-and-their-total-is-shown-once-the-step-finishes.md).** Of §3 and §4: embedding scoring's chart `done` is the tokens the runtime reported for the chunks it has embedded, its file's `doneUnit` `tokens` and its value axis *Done (tokens)*; its `done` and `total` in the report stay the characters while the step has not finished, and are its tokens once it has, `progress` naming them with `doneUnit`; and `report.json`'s `format` is 2, as ADR-392 §5 made it, not the 1 §4 says it keeps: the field is added and the format stays 2. Of §6: the chart counts tokens; nothing is estimated. Of §7: `embedding`'s `ChunkEmbedder` changes, and four stages' run ids move. Of its Tests: the chart's `done` they held in characters is held in tokens by ADR-478's tests. The rest of this record stands.
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of §3: where nothing has been counted, embedding scoring is given no `done` and no `total` in the report, and neither its main counter's latest line nor its last line is read for them; its chart holds no point and its bar moves without a fraction. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: patch

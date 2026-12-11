@@ -1,5 +1,7 @@
 # ADR-459 — A step's `done` is its main counter's count at every reading, and not only at its lines
 
+> **Partly amended — see [ADR-481](0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md).** Of §2, its first bullet: the generation draws the clusters its first walk has gone through, from its first, and not its survivors copied. Of §4: where the main counter has counted no item, the step is given no `done` and no `total`, and nothing is read off its last line; a running step whose chart says *no count yet* shows a bar moving without a fraction. The rest of this record stands.
+
 - **Date**: 2026-12-06
 - **Status**: accepted on 2026-12-06.
 - **Release**: patch

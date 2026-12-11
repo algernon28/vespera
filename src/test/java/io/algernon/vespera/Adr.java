@@ -3659,6 +3659,24 @@ public final class Adr {
             + "0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md";
 
     /**
+     * ADR-481 -- generation's main counter is Stage 6b (generation, clusters), the clusters its first walk goes through,
+     * the survivors copied another of its counters; ADR-479's second walk counts on Stage 6b (generation, clusters asked
+     * once more), leaving done and the bar at the first walk's count; a step's done and total in the report are its main
+     * counter's alone, none being given before it has counted, so no running step shows a share beside no count yet;
+     * every other step's main counter checked and kept; no run id moves (amends ADR-446 section 1, ADR-459 sections 2
+     * and 4, ADR-450 section 1, ADR-479 section 2, ADR-192 section 4 and ADR-477 section 4).
+     */
+    public static final String GENERATIONS_CHART_AND_BAR_COUNT_THE_CLUSTERS_IT_GOES_THROUGH = FILE
+            + "0481-generations-chart-and-bar-count-the-clusters-it-goes-through-and-no-bar-shows-a-share-before-its-main-counter-counts.md";
+
+    /**
+     * ADR-482 -- a chart's seconds are counted to the millisecond, so that a step run within one second draws a line
+     * (amends ADR-450 section 4).
+     */
+    public static final String A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE = FILE
+            + "0482-a-charts-seconds-are-counted-to-the-millisecond-so-that-a-step-run-within-one-second-draws-a-line.md";
+
+    /**
      * ADR-483: a language's tree whose root page was retitled on the site is freed, its pages retitled, and left beside
      * a new tree; a title changed in the profile still retitles it in place.
      */
