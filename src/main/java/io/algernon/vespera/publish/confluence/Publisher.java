@@ -820,15 +820,16 @@ public class Publisher {
                 String key = one.property().key();
                 String id = one.page().id();
                 if (key.equals(rootKey)) {
-                    // Another page keyed as the root page is freed as the root page is: keyed root, its title kept.
+                    // Another page keyed as the root page is freed as the root page is: keyed root, its title kept, so a title
+                    // the new tree takes is a stop (ADR-485 §4).
                     pages.add(new Free(one, "root", one.page().title(), null));
-                    beingFreed.add(id);
+                    keepingTheirTitle.add(id);
                     continue;
                 }
                 pages.add(freeingOf(spaceId, one, key, rootTitle));
             }
             pages.add(new Free(root, "root", rootTitle, null));
-            beingFreed.add(root.page().id());
+            keepingTheirTitle.add(root.page().id());
             return new Freed(rootTitle, root.property().title(), pages);
         }
 

@@ -810,6 +810,39 @@ class PublishUpdatesOneTreeInPlaceIT {
     @Story("A publish updates one tree in place")
     @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
+    @DisplayName("A second page keyed as the root page and titled as the new tree's root page keeps its title, so the"
+            + " publish stops before any write on that title")
+    void aSecondRootPageSetAsideTitledAsTheTreeStopsBeforeAnyWrite() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = new ArrayList<>(site.pages().stream().map(page -> page.id).toList());
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            StubConfluence.Page copy = site.aPageOfTheTree(StubConfluence.PARENT_ID, Rendering.ROOT_TITLE,
+                    Rendering.ROOT);
+            ids.add(copy.id);
+            List<String> before = whollyById(site, ids);
+            site.forgetTheRequests();
+            Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish stopped",
+                    () -> assertThat(outcome.published()).as("published; it ended: %s", outcome.closingLine())
+                            .isFalse());
+            claim("its line names the tree's root title, which the second root page keeps",
+                    () -> assertThat(outcome.closingLine()).startsWith(STOPPED_BY_TITLE + Rendering.ROOT_TITLE));
+            claim("every request the publish sent was a read",
+                    () -> assertThat(site.sent()).allSatisfy(request ->
+                            assertThat(request.method()).as("method of the request to %s", request.path())
+                                    .isEqualTo("GET")));
+            claim("the tree and the second root page stand as they were",
+                    () -> assertThat(whollyById(site, ids)).isEqualTo(before));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
     @DisplayName("A freeing the site stops part way is finished by the next publish, which makes the new tree; a page"
             + " left with both labels is left so")
     void aFreeingStoppedByTheSiteIsFinishedByTheNextPublish() throws IOException {
