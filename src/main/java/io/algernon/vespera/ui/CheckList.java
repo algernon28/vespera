@@ -12,8 +12,9 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 
 /**
- * The check as a list in the header (ADR-430 §2, §8): five rows in two columns, the Docker daemon, Docling and Ollama in
- * the left column and the embedding and generative models in the right, each a name and a mark, {@code OK}, {@code KO} or
+ * The check as a list in the header (ADR-430 §2, §8, as ADR-483 §2 amends it): five rows in two grids, {@code docker-check}
+ * of the Docker daemon, Docling and Ollama in the header's third column and {@code models-check} of the embedding and
+ * generative models in its fourth, handed to the cockpit apart, each a name and a mark, {@code OK}, {@code KO} or
  * a dash. A model's mark carries, while its download runs with the panel hidden, <i>↓ n%</i> beside it. Each name carries
  * as its caption what the row is and where it was found. A name, a mark and a percent are buttons that stand for text,
  * since the walk of every text of the window finds a label with words in none (ADR-364 §8): the name and the mark are
@@ -32,7 +33,8 @@ final class CheckList {
     private record Row(String id, String name, Button nameButton, Button mark, Button progress, Tooltip caption) {
     }
 
-    private final GridPane grid = new GridPane();
+    private final GridPane services = new GridPane();
+    private final GridPane models = new GridPane();
     private final Map<String, Row> rows = new LinkedHashMap<>();
     private final Consumer<String> markClicked;
     private final Consumer<String> progressClicked;
@@ -41,21 +43,29 @@ final class CheckList {
     CheckList(Consumer<String> markClicked, Consumer<String> progressClicked) {
         this.markClicked = markClicked;
         this.progressClicked = progressClicked;
-        grid.setId("docker-check");
-        grid.getStyleClass().add("docker-check");
-        draw("docker-daemon", "Docker daemon", 0, 0);
-        draw("docling", "Docling", 0, 1);
-        draw("ollama", "Ollama", 0, 2);
-        draw("embedding-model", "Embedding model", 2, 0);
-        draw("generative-model", "Generative model", 2, 1);
+        services.setId("docker-check");
+        services.getStyleClass().add("check-grid");
+        models.setId("models-check");
+        models.getStyleClass().add("check-grid");
+        draw(services, "docker-daemon", "Docker daemon", 0);
+        draw(services, "docling", "Docling", 1);
+        draw(services, "ollama", "Ollama", 2);
+        draw(models, "embedding-model", "Embedding model", 0);
+        draw(models, "generative-model", "Generative model", 1);
         show(null, new DockerControl.Models("", ""));
     }
 
-    Node node() {
-        return grid;
+    /** The grid of the Docker daemon, Docling and Ollama, {@code docker-check}. */
+    Node services() {
+        return services;
     }
 
-    private void draw(String id, String name, int column, int line) {
+    /** The grid of the embedding and the generative model, {@code models-check}. */
+    Node models() {
+        return models;
+    }
+
+    private void draw(GridPane grid, String id, String name, int line) {
         Button nameButton = new Button(name);
         nameButton.setId("check-" + id);
         nameButton.getStyleClass().add("check-name");
@@ -76,8 +86,8 @@ final class CheckList {
         Captions.on(progress, "Downloading. Click to show the download.");
         HBox cell = new HBox(mark, progress);
         cell.getStyleClass().add("check-cell");
-        grid.add(nameButton, column, line);
-        grid.add(cell, column + 1, line);
+        grid.add(nameButton, 0, line);
+        grid.add(cell, 1, line);
         rows.put(id, new Row(id, name, nameButton, mark, progress, caption));
     }
 
