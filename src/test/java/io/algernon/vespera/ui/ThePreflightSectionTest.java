@@ -36,11 +36,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The sidebar's Preflight section (ADR-440): a grid {@code preflight-list} of rows, each a name in its first column, a
- * mark in its second and words in its third, for the corpus root and the working directory, each one's holder said in
- * words with its line whole as the caption, one row where one process holds both, and Docling's image where the
- * header's check found it running another than the Services field's; free space said in each folder's words alone, and
- * nothing of Docling's or Ollama's answers, nor a Check.
+ * Preflight's rows (ADR-440), which stand in the header (ADR-483 §3): a grid {@code preflight-list} of rows, each a name
+ * in its first column, a mark in its second and words in its third, for the corpus root and the working directory, each
+ * one's holder said in words with its line whole as the caption, one row where one process holds both; and, in the grid
+ * {@code preflight-services} beneath the header's services, Docling's image where the header's check found it running
+ * another than the Services field's; free space said in each folder's words alone, and nothing of Docling's or Ollama's
+ * answers, nor a Check.
  *
  * <p>A holder is a live process of the test's own, named by a holder line as the jar writes one, in the working
  * directory's {@code vespera.lock} and in the corpus root's lock file in the state's folder of corpus-root locks; the
@@ -296,7 +297,6 @@ class ThePreflightSectionTest {
             long child;
             OffsetDateTime started;
             try (WindowForTests window = WindowForTests.shown(state)) {
-                window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
                 assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started")
                         .isEmpty();
                 child = state.watchedChild().orElseThrow().pid();
@@ -352,7 +352,6 @@ class ThePreflightSectionTest {
         List<Row> onceEnded;
         long child;
         try (WindowForTests window = WindowForTests.shown(state, reader)) {
-            window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
             assumeThat(state.start(ControlPanelState.Start.RUN, new ArrayList<>())).as("the child is started")
                     .isEmpty();
             child = state.watchedChild().orElseThrow().pid();
@@ -461,7 +460,6 @@ class ThePreflightSectionTest {
         ControlPanelState state = WindowForTests.aState(under, SleepingJar.runtime(), docker);
         state.hold(new LaunchValues(corpus.toString(), working.toString(), "", NAMED_IMAGE, "", "", "", ""));
         WindowForTests window = WindowForTests.shown(state);
-        window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
         return window;
     }
 
@@ -488,17 +486,25 @@ class ThePreflightSectionTest {
         return WindowForTests.node(root, "profile-" + key.key(), ComboBox.class);
     }
 
-    /** The grid's rows, by their row index: a row is a node {@code preflight-<row>} with its {@code -mark} and {@code -words}. */
+    /**
+     * Preflight's rows, those of {@code preflight-list} then those of {@code preflight-services}, each grid's by their row
+     * index: a row is a node {@code preflight-<row>} with its {@code -mark} and {@code -words} (ADR-483 §2).
+     */
     private static List<Row> rows(Parent root) {
-        GridPane grid = WindowForTests.node(root, "preflight-list", GridPane.class);
         List<Node> names = new ArrayList<>();
-        for (Node child : grid.getChildren()) {
-            String id = child.getId();
-            if (id != null && id.startsWith("preflight-") && !id.endsWith("-mark") && !id.endsWith("-words")) {
-                names.add(child);
+        for (String id : List.of("preflight-list", "preflight-services")) {
+            GridPane grid = WindowForTests.node(root, id, GridPane.class);
+            List<Node> ofTheGrid = new ArrayList<>();
+            for (Node child : grid.getChildren()) {
+                String childId = child.getId();
+                if (childId != null && childId.startsWith("preflight-") && !childId.endsWith("-mark")
+                        && !childId.endsWith("-words")) {
+                    ofTheGrid.add(child);
+                }
             }
+            ofTheGrid.sort(Comparator.comparingInt(ThePreflightSectionTest::rowOf));
+            names.addAll(ofTheGrid);
         }
-        names.sort(Comparator.comparingInt(ThePreflightSectionTest::rowOf));
         List<Row> rows = new ArrayList<>();
         for (Node name : names) {
             Node mark = WindowForTests.node(root, name.getId() + "-mark", Node.class);

@@ -3676,6 +3676,17 @@ public final class Adr {
     public static final String A_CHARTS_SECONDS_ARE_COUNTED_TO_THE_MILLISECOND_SO_THAT_A_STEP_RUN_WITHIN_ONE_SECOND_DRAWS_A_LINE = FILE
             + "0482-a-charts-seconds-are-counted-to-the-millisecond-so-that-a-step-run-within-one-second-draws-a-line.md";
 
+    /**
+     * ADR-483 -- the cockpit's header spans the window above the sidebar and the main column, one row of five columns,
+     * the corpus root, the working directory, the invocation and the database's size; Preflight's rows of the folders and
+     * their holders; the services with Preflight's image and card rows; the models; and the theme switch; as high as its
+     * tallest column, cutting only the paths, a holder's words and a warning where the window is too narrow, nothing at
+     * the opening size; and the sidebar holds no Preflight section, eleven in all (amends ADR-432 §1 and §8, ADR-440 §1
+     * and §2, ADR-445 §5, ADR-430 §2, ADR-442 §1 and ADR-344 §1).
+     */
+    public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
+            + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
+
     private Adr() {
     }
 }
