@@ -90,11 +90,8 @@ final class ConfluenceApi {
     /** A page as the site holds it: its id, title, version and parent. */
     record SitePage(String id, String title, int version, String parentId, String spaceId) {}
 
-    /**
-     * The content property {@value #PROPERTY_KEY} on a page: its id, version, and the key and digest it holds, and
-     * the title the publish last sent the page (ADR-485 §1).
-     */
-    record Property(String id, int version, String key, String bodySha256, String title) {}
+    /** The content property {@value #PROPERTY_KEY} on a page: its id, version, and the key and digest it holds. */
+    record Property(String id, int version, String key, String bodySha256) {}
 
     /** A file on a page: its id, its name, its size and its comment. */
     record SiteFile(String id, String name, long size, String comment) {}
@@ -203,8 +200,7 @@ final class ConfluenceApi {
         JsonNode property = results.get(0);
         JsonNode value = property.path("value");
         return Optional.of(new Property(property.path("id").asString(), property.path("version").path("number").asInt(1),
-                value.path("key").asString(""), value.path("bodySha256").asString(""),
-                value.path("title").asString("")));
+                value.path("key").asString(""), value.path("bodySha256").asString("")));
     }
 
     /** Creates an empty page titled {@code title} under {@code parentId} in the space, and gives it. */
@@ -274,18 +270,17 @@ final class ConfluenceApi {
     }
 
     /** Sets the property on a page that carries none. */
-    void createProperty(String pageId, String key, String bodySha256, String title) throws InterruptedException {
+    void createProperty(String pageId, String key, String bodySha256) throws InterruptedException {
         expect(send(HttpMethod.POST, uri("/wiki/api/v2/pages/" + segment(pageId) + "/properties"),
-                Map.of("key", PROPERTY_KEY, "value", propertyValue(key, bodySha256, title))),
+                Map.of("key", PROPERTY_KEY, "value", propertyValue(key, bodySha256))),
                 "setting the property of the page " + pageId);
     }
 
     /** Sets the property standing on a page, with its version plus one. */
-    void updateProperty(
-            String pageId, Property property, String key, String bodySha256, String title) throws InterruptedException {
+    void updateProperty(String pageId, Property property, String key, String bodySha256) throws InterruptedException {
         expect(send(HttpMethod.PUT, uri("/wiki/api/v2/pages/" + segment(pageId) + "/properties/"
                         + segment(property.id())),
-                Map.of("key", PROPERTY_KEY, "value", propertyValue(key, bodySha256, title),
+                Map.of("key", PROPERTY_KEY, "value", propertyValue(key, bodySha256),
                         "version", Map.of("number", property.version() + 1))),
                 "setting the property of the page " + pageId);
     }
@@ -346,11 +341,10 @@ final class ConfluenceApi {
         return new TheSiteRefusedThePublishException("the site answered " + reply.said() + " while " + doing);
     }
 
-    private static Map<String, String> propertyValue(String key, String bodySha256, String title) {
+    private static Map<String, String> propertyValue(String key, String bodySha256) {
         Map<String, String> value = new LinkedHashMap<>();
         value.put("key", key);
         value.put("bodySha256", bodySha256);
-        value.put("title", title);
         return value;
     }
 

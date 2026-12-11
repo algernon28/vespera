@@ -47,10 +47,7 @@ import org.springframework.web.util.HtmlUtils;
  * their label and their key. Where none is keyed {@code <code>:root}, the page titled as the tree is looked up: one
  * keyed {@code root} or {@code <run>:root}, under the parent, its heading naming this language, is an earlier tree and
  * is taken; any other earlier tree is left as it stands, said in a line, the parent's children being listed for that
- * (ADR-480); where the page keyed {@code <code>:root} was retitled on the site, its title neither the tree's nor the
- * one its property keeps, its tree is freed, each page under its root page retitled with the root page's title,
- * labelled {@code vespera} and keyed in ADR-328's form, and left, and this tree is made beside it (ADR-485); the
- * tree's root page standing under another parent
+ * (ADR-480); the tree's root page standing under another parent
  * stops the publish (ADR-328 §4). Every page of the list whose title is not that of the page standing for its key, a
  * page of the earlier tree to be taken included, is looked up by its title, by reads alone: another page so titled stops the
  * publish before anything is written (ADR-320 §3, ADR-328 §7). <b>Then</b> the earlier tree, if any, is taken: its
@@ -342,8 +339,6 @@ public class Publisher {
         private final Map<String, Standing> standing = new LinkedHashMap<>();
         private final Map<String, String> done = new HashMap<>();
         private final List<NotCarried> notCarried = new ArrayList<>();
-        /** The ids of the pages being freed, which the title checks treat as absent (ADR-485 §4). */
-        private final Set<String> beingFreed = new HashSet<>();
         private int created;
         private int updated;
         private int unchanged;
@@ -414,14 +409,6 @@ public class Publisher {
             String parent = parent(spaceId);
             Map<String, Standing> found = ofTheTree();
             Standing root = found.get(rootKey);
-            // A root page retitled on the site: its tree is freed and left, and this tree made beside it (ADR-485
-            // §2, §3).
-            Freed freed = Freed.NONE;
-            if (root != null && retitledOnTheSite(root)) {
-                freed = freeing(spaceId, found, root);
-                found.clear();
-                root = null;
-            }
             Earlier toTake = Earlier.NONE;
             if (root == null) {
                 // The tree's own root page may have lost its label: found by its title, it is the root page, and no
@@ -481,7 +468,6 @@ public class Publisher {
                     }
                 }
             }
-            free(freed);
             take(toTake, found);
             for (Page page : pages) {
                 pageNumber++;
@@ -502,7 +488,7 @@ public class Publisher {
                     String under = page.parent() == null ? parent : standing.get(page.parent()).page().id();
                     SitePage made = api.createPage(spaceId, under, page.title());
                     api.label(made.id(), label);
-                    api.createProperty(made.id(), page.key(), "", page.title());
+                    api.createProperty(made.id(), page.key(), "");
                     Property property = api.property(made.id()).orElseThrow(() -> new TheSiteRefusedThePublishException(
                             "the site kept no property on the page " + page.key() + " it created"));
                     at = new Standing(made, property);
@@ -746,13 +732,12 @@ public class Publisher {
                 if (root) {
                     takeLabelOff(id, one.earlierLabel(), one.at().page().title());
                 }
-                api.updateProperty(id, one.at().property(), one.newKey(), one.at().property().bodySha256(),
-                        one.at().property().title());
+                api.updateProperty(id, one.at().property(), one.newKey(), one.at().property().bodySha256());
                 if (!root) {
                     takeLabelOff(id, one.earlierLabel(), one.at().page().title());
                 }
                 Property now = new Property(one.at().property().id(), one.at().property().version() + 1,
-                        one.newKey(), one.at().property().bodySha256(), one.at().property().title());
+                        one.newKey(), one.at().property().bodySha256());
                 found.put(one.newKey(), new Standing(one.at().page(), now));
             }
         }
@@ -762,100 +747,6 @@ public class Publisher {
             Reply off = api.removeLabel(id, earlierLabel);
             if (!off.ok() && off.status() != 404) {
                 throw ConfluenceApi.refused("taking the label " + earlierLabel + " off the page " + named, off);
-            }
-        }
-
-        /**
-         * A page of a tree retitled on the site, to be freed: as the site holds it, its key in ADR-328's form, its new
-         * title.
-         */
-        private record Free(Standing at, String newKey, String newTitle) {}
-
-        /**
-         * The tree retitled on the site to be freed: its root page's title on the site, the title sent, its pages, root
-         * last.
-         */
-        private record Freed(String rootTitle, String sentTitle, List<Free> pages) {
-            static final Freed NONE = new Freed("", "", List.of());
-        }
-
-        /**
-         * Whether the tree's root page was retitled on the site: its title is neither the tree's nor the one the
-         * publish last sent it, which its property keeps. A property that keeps none, which an earlier version wrote,
-         * is read as keeping the page's present title (ADR-485 §1, §2).
-         */
-        private boolean retitledOnTheSite(Standing root) {
-            String onTheSite = root.page().title();
-            String sent = root.property().title();
-            return !onTheSite.equals(treeRootTitle) && !sent.isEmpty() && !sent.equals(onTheSite);
-        }
-
-        /**
-         * The tree retitled on the site to be freed, by reads alone: its pages retitled under the root page's title.
-         */
-        private Freed freeing(String spaceId, Map<String, Standing> found, Standing root) throws InterruptedException {
-            String rootTitle = root.page().title();
-            String suffix = " · " + rootTitle + ")";
-            List<Free> pages = new ArrayList<>();
-            for (Map.Entry<String, Standing> entry : found.entrySet()) {
-                String key = entry.getKey();
-                if (key.equals(rootKey)) {
-                    continue;
-                }
-                String place = key.substring(language.code().length() + 1);
-                String title = entry.getValue().page().title();
-                String newTitle = title.endsWith(suffix) ? title
-                        : title.endsWith(")") ? title.substring(0, title.length() - 1) + suffix
-                        : title + " (" + rootTitle + ")";
-                if (newTitle.length() > ConfluenceTitles.LONGEST_TITLE) {
-                    throw new TheSiteRefusedThePublishException("the page " + title + " of the tree " + rootTitle
-                            + ", retitled on the site, would take a title of " + newTitle.length()
-                            + " characters, and Confluence takes at most " + ConfluenceTitles.LONGEST_TITLE
-                            + ". Give its root page a shorter title, and publish again");
-                }
-                if (!newTitle.equals(title)) {
-                    Optional<SitePage> holder = api.pageTitled(spaceId, newTitle);
-                    if (holder.isPresent() && !holder.get().id().equals(entry.getValue().page().id())) {
-                        throw new TheSiteRefusedThePublishException("a page titled " + newTitle
-                                + " stands in the space and is not the page " + key + " of this rendering, so it was"
-                                + " left as it stands");
-                    }
-                }
-                pages.add(new Free(entry.getValue(), place, newTitle));
-                beingFreed.add(entry.getValue().page().id());
-            }
-            pages.add(new Free(root, "root", rootTitle));
-            beingFreed.add(root.page().id());
-            return new Freed(rootTitle, root.property().title(), pages);
-        }
-
-        /**
-         * Frees the tree retitled on the site: each page retitled, labelled {@code vespera}, rekeyed, and left
-         * (ADR-485 §3).
-         */
-        private void free(Freed freed) throws InterruptedException {
-            if (freed.pages().isEmpty()) {
-                return;
-            }
-            int n = freed.pages().size();
-            out.accept("the tree " + freed.rootTitle() + " was retitled on the site from " + freed.sentTitle()
-                    + ", so it is left beside the tree " + treeRootTitle + ": its "
-                    + (n == 1 ? "1 page is" : n + " pages are") + " kept as an earlier publish's, and each page under"
-                    + " its root page has · " + freed.rootTitle() + " added to its title");
-            for (Free one : freed.pages()) {
-                String id = one.at().page().id();
-                if (!one.newTitle().equals(one.at().page().title())) {
-                    String body = api.storageBody(id);
-                    Reply reply = api.updatePage(id, one.newTitle(), body, one.at().page().version() + 1);
-                    if (!reply.ok()) {
-                        throw ConfluenceApi.refused("retitling the page " + one.at().page().title() + " of the tree "
-                                + freed.rootTitle(), reply);
-                    }
-                }
-                api.label(id, LABEL);
-                api.updateProperty(id, one.at().property(), one.newKey(), one.at().property().bodySha256(),
-                        one.newTitle());
-                takeLabelOff(id, label, one.newTitle());
             }
         }
 
@@ -955,8 +846,7 @@ public class Publisher {
          */
         private Standing titled(String spaceId, Page page, SitePage standingFor) throws InterruptedException {
             Optional<SitePage> titled = api.pageTitled(spaceId, page.title());
-            if (titled.isEmpty() || beingFreed.contains(titled.get().id())
-                    || (standingFor != null && titled.get().id().equals(standingFor.id()))) {
+            if (titled.isEmpty() || (standingFor != null && titled.get().id().equals(standingFor.id()))) {
                 return null;
             }
             Optional<Property> property = standingFor != null ? Optional.<Property>empty()
@@ -971,9 +861,6 @@ public class Publisher {
         private void sendBody(Page page) throws InterruptedException {
             Standing at = standing.get(page.key());
             if (page.bodySha256().equals(at.property().bodySha256()) && page.title().equals(at.page().title())) {
-                if (!at.property().title().equals(page.title())) {
-                    api.updateProperty(at.page().id(), at.property(), page.key(), page.bodySha256(), page.title());
-                }
                 if (!done.containsKey(page.key())) {
                     unchanged++;
                     done.put(page.key(), "unchanged");
@@ -1000,7 +887,7 @@ public class Publisher {
             if (!reply.ok()) {
                 throw ConfluenceApi.refused("sending the body of the page " + page.key(), reply);
             }
-            api.updateProperty(id, at.property(), page.key(), page.bodySha256(), page.title());
+            api.updateProperty(id, at.property(), page.key(), page.bodySha256());
             if (!done.containsKey(page.key())) {
                 updated++;
                 done.put(page.key(), "updated");
