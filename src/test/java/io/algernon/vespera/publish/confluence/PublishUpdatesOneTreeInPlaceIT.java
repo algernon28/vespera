@@ -771,6 +771,45 @@ class PublishUpdatesOneTreeInPlaceIT {
     @Story("A publish updates one tree in place")
     @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
+    @DisplayName("A second page keyed as the root page, which the label's search sets aside, is freed as the root page is:"
+            + " keyed root, its title kept, and a later publish writes nothing to it")
+    void aSecondRootPageSetAsideIsFreedKeyedRootItsTitleKept() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = site.pages().stream().map(page -> page.id).toList();
+            StubConfluence.Page copy = site.aPageOfTheTree(StubConfluence.PARENT_ID, "Vespera_en, a copy",
+                    Rendering.ROOT);
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            Publisher.Outcome freeing = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            Object itsPropertysTitle = copy.property.get("title");
+            List<String> before = whollyById(site, List.of(copy.id));
+            site.forgetTheRequests();
+            Publisher.Outcome again = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish that freed the tree went to its end",
+                    () -> assertThat(freeing.published()).as("published; it ended: %s", freeing.closingLine())
+                            .isTrue());
+            claim("the second root page was freed as the root page is: its title kept, labelled vespera alone, keyed"
+                            + " root",
+                    () -> assertThat(describedById(site, List.of(copy.id)))
+                            .containsExactly(copy.id + " Vespera_en, a copy [vespera] root"));
+            claim("its property keeps the title the publish last sent it, none, and not a title of the site",
+                    () -> assertThat(itsPropertysTitle).isEqualTo(""));
+            claim("the later publish went to its end, its tree unchanged",
+                    () -> assertThat(again.closingLine()).as("published: %s", again.published())
+                            .startsWith(closingLineOf(Rendering.MARKER, Rendering.ROOT_TITLE)
+                                    + "3 pages (0 created, 0 updated, 3 unchanged)"));
+            claim("the second root page stands as the freeing left it, and no write named it",
+                    () -> assertThat(List.of(whollyById(site, List.of(copy.id)).equals(before),
+                            writesNaming(site, List.of(copy.id)))).containsExactly(true, List.of()));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
     @DisplayName("A freeing the site stops part way is finished by the next publish, which makes the new tree; a page"
             + " left with both labels is left so")
     void aFreeingStoppedByTheSiteIsFinishedByTheNextPublish() throws IOException {

@@ -49,8 +49,8 @@ import org.springframework.web.util.HtmlUtils;
  * is taken; any other earlier tree is left as it stands, said in a line, the parent's children being listed for that
  * (ADR-480); where the page keyed {@code <code>:root} was retitled on the site, its title neither the tree's nor the
  * one its property keeps, its tree is to be freed and left, and this tree made beside it: its pages' new titles and
- * their bodies are read, a title too long, held by another page or kept by a page of that tree stopping the publish
- * (ADR-485); the tree's root page standing under another parent
+ * their bodies are read, a title too long, held by another page, or kept by a page of that tree where it is one this
+ * tree's pages take, stopping the publish (ADR-485); the tree's root page standing under another parent
  * stops the publish (ADR-328 §4). Every page of the list whose title is not that of the page standing for its key, a
  * page of the earlier tree to be taken included, is looked up by its title, by reads alone: another page so titled stops the
  * publish before anything is written (ADR-320 §3, ADR-328 §7). <b>Then</b> the tree retitled on the site, if any, is
