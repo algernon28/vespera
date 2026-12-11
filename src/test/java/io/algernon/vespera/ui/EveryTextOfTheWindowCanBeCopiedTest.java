@@ -84,7 +84,10 @@ class EveryTextOfTheWindowCanBeCopiedTest {
 
     private static final String ITS_PARAGRAPH = "One paragraph of the report.";
 
-    /** A folder name long enough that the header's {@code where} is wider than a window of 700. */
+    /** The header's line of the corpus root, the one whose text the tests make long (ADR-483 §2). */
+    private static final String CORPUS_ROOT_LINE = "where-corpus-root";
+
+    /** A folder name long enough that the header's {@link #CORPUS_ROOT_LINE} is wider than a window of 700. */
     private static final String A_LONG_FOLDER = "/archive/" + "a-folder-with-a-long-name/".repeat(9) + "corpus";
 
     /** The window's width where space is tight. */
@@ -184,11 +187,11 @@ class EveryTextOfTheWindowCanBeCopiedTest {
         claim("every selectable text it reaches is a text input control that is not editable and is not reached by"
                         + " the Tab key",
                 () -> assertThat(reading).isEmpty());
-        claim("the walk reaches the header's where and child, the outcome, a step's state, a profile row's title, a"
+        claim("the walk reaches the header's corpus root line and child, the outcome, a step's state, a profile row's title, a"
                         + " preflight row's name, a wanted value's title, a profile problem's line, and a report's headline"
                         + " and paragraph in the Reports window, so that a walk reaching nothing cannot pass",
                 () -> {
-                    assertThat(reached).filteredOn(node -> "where".equals(node.getId())).hasSize(1);
+                    assertThat(reached).filteredOn(node -> CORPUS_ROOT_LINE.equals(node.getId())).hasSize(1);
                     assertThat(reached).filteredOn(node -> "child".equals(node.getId())).hasSize(1);
                     assertThat(reached).filteredOn(node -> "outcome".equals(node.getId())).hasSize(1);
                     assertThat(texts(reached, "step-census")).as("the row of the census step").contains("waiting");
@@ -300,9 +303,9 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                 () -> assertThat(tabTitles).contains("output-tab").isSubsetOf("output-tab", "ending-tab"));
         claim("Run, Stop and Save my labels are buttons", () -> assertThat(buttons).containsOnly(Button.class));
         claim("the sidebar's section titles are the titled panes' own",
-                () -> assertThat(sections).containsExactly("Profile", "Preflight", "Folders", "Services",
-                        "Seed folder", "Topics", "Labels", "Code sets", "Outputs", "Command options", "Reports",
-                        "Architecture"));
+                // the sidebar holds no Preflight section, its rows standing in the header (ADR-483 §3)
+                () -> assertThat(sections).containsExactly("Profile", "Folders", "Services", "Seed folder", "Topics",
+                        "Labels", "Code sets", "Outputs", "Command options", "Reports", "Architecture"));
         claim("each leg's name and state are labels, and lie in the header of the leg's titled pane",
                 () -> {
                     assertThat(legTexts).hasSize(2 * Legs.ALL.size());
@@ -324,7 +327,7 @@ class EveryTextOfTheWindowCanBeCopiedTest {
         try (WindowForTests window = WindowForTests.shown(WindowForTests.aState(folder, SleepingJar.runtime()))) {
             window.act(root -> WindowForTests.node(root, "outcome", TextInputControl.class).setText(line));
             window.act(root -> {
-                for (String id : List.of("where", "outcome")) {
+                for (String id : List.of(CORPUS_ROOT_LINE, "outcome")) {
                     TextInputControl text = WindowForTests.node(root, id, TextInputControl.class);
                     before.put(id, placed(text));
                     asLabels.put(id, placedAsALabel(root, text));
@@ -341,7 +344,7 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                 return measure.getLayoutBounds().getWidth();
             });
             window.act(root -> {
-                for (String id : List.of("where", "outcome")) {
+                for (String id : List.of(CORPUS_ROOT_LINE, "outcome")) {
                     TextInputControl text = WindowForTests.node(root, id, TextInputControl.class);
                     String longer = text.getText() + " " + text.getText();
                     twice.add(longer);
@@ -349,7 +352,7 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                 }
             });
             window.act(root -> {
-                for (String id : List.of("where", "outcome")) {
+                for (String id : List.of(CORPUS_ROOT_LINE, "outcome")) {
                     TextInputControl text = WindowForTests.node(root, id, TextInputControl.class);
                     after.put(id, placed(text));
                     afterAsLabels.put(id, placedAsALabel(root, text));
@@ -363,7 +366,7 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                     assertThat(unwrapped).as(line).isGreaterThan(1500);
                     assertThat(before.get("outcome").height()).as(line).isGreaterThan(oneLine * 1.5);
                 });
-        claim("where and the outcome are each as wide and as high as a label of the same text, style classes and"
+        claim("the corpus root's line and the outcome are each as wide and as high as a label of the same text, style classes and"
                         + " wrapping, and in the same place, within a pixel",
                 () -> assertSame(before, asLabels));
         claim("and after each text is changed to one twice as long, they still are, the outcome higher than before",
@@ -375,10 +378,10 @@ class EveryTextOfTheWindowCanBeCopiedTest {
     }
 
     private void whereSpaceIsTightASelectableTextShrinksAsTheLabelWould(Path folder) throws Exception {
-        List<String> beside = List.of("where", "child", "outcome", "theme-toggle", "run");
+        List<String> beside = List.of(CORPUS_ROOT_LINE, "child", "outcome", "theme-toggle", "run");
         Map<String, Placed> asText = new LinkedHashMap<>();
         Map<String, Placed> asLabel = new LinkedHashMap<>();
-        double whereWidth;
+        double lineWidth;
         double textWidth;
         String copied;
         String shownAfterSelectAll;
@@ -393,55 +396,56 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                         .setText(A_LONG_FOLDER);
             });
             window.act(root -> {
-                TextInputControl where = WindowForTests.node(root, "where", TextInputControl.class);
-                ellipsisShown[0] = ((SelectableText.Line) where).ellipsis().isVisible();
+                TextInputControl corpusRootLine = WindowForTests.node(root, CORPUS_ROOT_LINE, TextInputControl.class);
+                ellipsisShown[0] = ((SelectableText.Line) corpusRootLine).ellipsis().isVisible();
                 for (String id : beside) {
                     asText.put(id, placed(WindowForTests.node(root, id, Node.class)));
                 }
-                Placed twin = placedAsALabel(root, where);
-                asLabel.put("where", twin);
+                Placed twin = placedAsALabel(root, corpusRootLine);
+                asLabel.put(CORPUS_ROOT_LINE, twin);
                 for (String id : beside.subList(1, beside.size())) {
-                    asLabel.put(id, placedWithLabelInPlaceOf(root, where, id));
+                    asLabel.put(id, placedWithLabelInPlaceOf(root, corpusRootLine, id));
                 }
             });
-            whereWidth = asText.get("where").width();
+            lineWidth = asText.get(CORPUS_ROOT_LINE).width();
             textWidth = window.read(root -> {
-                TextInputControl where = WindowForTests.node(root, "where", TextInputControl.class);
-                Text measure = new Text(where.getText());
-                measure.setFont(where.getFont());
+                TextInputControl corpusRootLine = WindowForTests.node(root, CORPUS_ROOT_LINE, TextInputControl.class);
+                Text measure = new Text(corpusRootLine.getText());
+                measure.setFont(corpusRootLine.getFont());
                 return measure.getLayoutBounds().getWidth();
             });
             copied = window.read(root -> {
-                TextInputControl where = WindowForTests.node(root, "where", TextInputControl.class);
-                where.requestFocus();
-                where.selectAll();
-                where.copy();
+                TextInputControl corpusRootLine = WindowForTests.node(root, CORPUS_ROOT_LINE, TextInputControl.class);
+                corpusRootLine.requestFocus();
+                corpusRootLine.selectAll();
+                corpusRootLine.copy();
                 return Clipboard.getSystemClipboard().getString();
             });
             shownAfterSelectAll = window.read(root -> {
-                TextInputControl where = WindowForTests.node(root, "where", TextInputControl.class);
-                startOfTheText.put("selected", offsetOfTheText(where));
-                return where.getSelectedText();
+                TextInputControl corpusRootLine = WindowForTests.node(root, CORPUS_ROOT_LINE, TextInputControl.class);
+                startOfTheText.put("selected", offsetOfTheText(corpusRootLine));
+                return corpusRootLine.getSelectedText();
             });
             window.act(root -> {
                 WindowForTests.node(root, "run", Button.class).requestFocus();
-                TextInputControl where = WindowForTests.node(root, "where", TextInputControl.class);
-                caretAndSelection[0] = where.getCaretPosition();
-                caretAndSelection[1] = where.getSelection().getLength();
-                startOfTheText.put("let go", offsetOfTheText(where));
-                where.requestFocus();
-                where.selectAll();
-                where.setText(where.getText() + " and more");
-                caretAfterTheChange[0] = where.getCaretPosition();
-                caretAfterTheChange[1] = where.getSelection().getLength();
+                TextInputControl corpusRootLine = WindowForTests.node(root, CORPUS_ROOT_LINE, TextInputControl.class);
+                caretAndSelection[0] = corpusRootLine.getCaretPosition();
+                caretAndSelection[1] = corpusRootLine.getSelection().getLength();
+                startOfTheText.put("let go", offsetOfTheText(corpusRootLine));
+                corpusRootLine.requestFocus();
+                corpusRootLine.selectAll();
+                corpusRootLine.setText(corpusRootLine.getText() + " and more");
+                caretAfterTheChange[0] = corpusRootLine.getCaretPosition();
+                caretAfterTheChange[1] = corpusRootLine.getSelection().getLength();
             });
         }
 
-        claim("the path in where is wider than the window of 700 leaves it, so that where is shrunk",
-                () -> assertThat(whereWidth).isLessThan(textWidth));
-        claim("and where, shrunk, shows its ellipsis over its end", () -> assertThat(ellipsisShown[0]).isTrue());
-        claim("where is as wide as a label of the same text and style laid out there, within a pixel",
-                () -> assertThat(asText.get("where").width()).isCloseTo(asLabel.get("where").width(),
+        claim("the path in the corpus root's line is wider than the window of 700 leaves it, so that the line is"
+                        + " shrunk",
+                () -> assertThat(lineWidth).isLessThan(textWidth));
+        claim("and the line, shrunk, shows its ellipsis over its end", () -> assertThat(ellipsisShown[0]).isTrue());
+        claim("the line is as wide as a label of the same text and style laid out there, within a pixel",
+                () -> assertThat(asText.get(CORPUS_ROOT_LINE).width()).isCloseTo(asLabel.get(CORPUS_ROOT_LINE).width(),
                         offset(ONE_PIXEL)));
         claim("the parts beside and below it, the child, the outcome, the theme switch and Run, lie in the same places"
                         + " as with the label",
@@ -449,18 +453,18 @@ class EveryTextOfTheWindowCanBeCopiedTest {
                     assertThat(asText.get(id).x()).as("%s x", id).isCloseTo(asLabel.get(id).x(), offset(ONE_PIXEL));
                     assertThat(asText.get(id).y()).as("%s y", id).isCloseTo(asLabel.get(id).y(), offset(ONE_PIXEL));
                 }));
-        claim("Select All then Copy puts the whole text of where on the clipboard",
-                () -> assertThat(copied).isEqualTo(shownAfterSelectAll).startsWith("Corpus root: " + A_LONG_FOLDER));
+        claim("Select All then Copy puts the whole text of the line on the clipboard, Corpus root: and the path",
+                () -> assertThat(copied).isEqualTo(shownAfterSelectAll).isEqualTo("Corpus root: " + A_LONG_FOLDER));
         claim("after Select All the end of the text is shown, so that the claim below has a start to put back",
                 () -> assertThat(startOfTheText.get("selected")).isLessThan(-ONE_PIXEL));
-        claim("with the focus moved to Run, the caret of where is at 0, nothing is selected and the start of its text"
+        claim("with the focus moved to Run, the line's caret is at 0, nothing is selected and the start of its text"
                         + " is in view",
                 () -> {
                     assertThat(caretAndSelection[0]).isZero();
                     assertThat(caretAndSelection[1]).isZero();
                     assertThat(startOfTheText.get("let go")).isCloseTo(0, offset(ONE_PIXEL));
                 });
-        claim("and where, its text changed while selected, has its caret at 0 and nothing selected",
+        claim("and the line, its text changed while selected, has its caret at 0 and nothing selected",
                 () -> {
                     assertThat(caretAfterTheChange[0]).isZero();
                     assertThat(caretAfterTheChange[1]).isZero();
@@ -471,18 +475,18 @@ class EveryTextOfTheWindowCanBeCopiedTest {
         Map<String, Class<?>> found = new LinkedHashMap<>();
         try (WindowForTests window = WindowForTests.shown(WindowForTests.aState(folder, SleepingJar.runtime()))) {
             window.act(root -> {
-                for (String id : List.of("where", "status-vespera.corpus-root", "outcome", "seed-folder-outcome")) {
+                for (String id : List.of(CORPUS_ROOT_LINE, "status-vespera.corpus-root", "outcome", "seed-folder-outcome")) {
                     found.put(id, WindowForTests.node(root, id, TextInputControl.class).getClass());
                 }
             });
         }
 
-        claim("where, a field's status, the outcome and the seed folder's outcome are each a selectable text",
+        claim("the corpus root's line, a field's status, the outcome and the seed folder's outcome are each a selectable text",
                 () -> assertThat(found).hasSize(4).allSatisfy((id, type) -> assertThat(type).as(id)
                         .matches(SelectableText.class::isAssignableFrom, "a selectable text")));
-        claim("where and a field's status are lines, which a text field is",
+        claim("the corpus root's line and a field's status are lines, which a text field is",
                 () -> {
-                    assertThat(found.get("where")).isEqualTo(SelectableText.Line.class);
+                    assertThat(found.get(CORPUS_ROOT_LINE)).isEqualTo(SelectableText.Line.class);
                     assertThat(found.get("status-vespera.corpus-root")).isEqualTo(SelectableText.Line.class);
                 });
         claim("the outcome and the seed folder's outcome, which wrap, are wrapping texts, which a text area is",

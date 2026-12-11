@@ -67,7 +67,8 @@ import org.junit.jupiter.api.io.TempDir;
  * kept drawn from it, frozen, and a frozen chart naming the day it finished where it is another (ADR-438 §4).
  *
  * <p>Each window is drawn over a working directory the test fills, as a first start's state names it, on the Headless
- * platform (ADR-342 §6); its parts are found by the ids ADR-432 §1, §2 and §5 give them. A leg's charts lie in its pane,
+ * platform (ADR-342 §6); its parts are found by the ids ADR-432 §1, §2 and §5 give them, the header and its first
+ * column by those ADR-483 §1 and §2 give, the header spanning the window above the column. A leg's charts lie in its pane,
  * so a test that reads how they are drawn opens every leg first, as the operator does.
  */
 @Epic("Operation")
@@ -301,12 +302,12 @@ class EachStepHasAChartBeneathItsLegTest {
         claim("the split is up and down, its first item the output and its ending panel, its second the legs area, a"
                         + " scroll holding the steps",
                 () -> assertThat(column.items()).containsExactly("output-and-ending", "legs-area"));
-        claim("the output and its ending panel are as wide as the split, and the split as wide as the header: nothing"
-                        + " stands beside the output",
+        claim("the output and its ending panel are as wide as the split, and the split as wide as the column that holds"
+                        + " it, inside its padding: nothing stands beside the output",
                 () -> {
                     assertThat(column.outputWidth()).as("the output's width").isCloseTo(column.splitWidth(),
                             within(ONE_PIXEL));
-                    assertThat(column.splitWidth()).as("the split's width").isCloseTo(column.headerWidth(),
+                    assertThat(column.splitWidth()).as("the split's width").isCloseTo(column.columnWidth(),
                             within(ONE_PIXEL));
                 });
         claim("as the window opens, the output and its ending panel stand 300 px high",
@@ -316,10 +317,12 @@ class EachStepHasAChartBeneathItsLegTest {
                 () -> assertThat(column.scrollAboveTheSplit()).isFalse());
         claim("neither the steps beside the output, nor their grip, nor the stages' charts, nor a pane of tabs is drawn",
                 () -> assertThat(column.goneButDrawn()).isEmpty());
-        claim("the header's lines shown are the folders, the child and, under them, the database's size, its file of"
-                        + " 3,072 bytes and its log of 1,024 counted together, as 4.00 KB",
+        claim("the lines shown in the header's first column are the corpus root, the working directory, the child and,"
+                        + " under them, the database's size, its file of 3,072 bytes and its log of 1,024 counted"
+                        + " together, as 4.00 KB",
                 () -> {
-                    assertThat(column.headerLines()).containsExactly("where", "child", "database-size");
+                    assertThat(column.headerLines()).containsExactly("where-corpus-root", "where-working-directory",
+                            "child", "database-size");
                     assertThat(column.databaseSize()).isEqualTo(THE_HEADERS_LINE);
                 });
         claim("dragging the divider 80 px down makes the output 80 px higher and the legs area 80 px lower",
@@ -1088,7 +1091,7 @@ class EachStepHasAChartBeneathItsLegTest {
 
     /** What the column test reads of a window drawn at its opening size, as it opens and after the operator moves. */
     private record Column(boolean inOrder, List<String> items, double outputWidth, double splitWidth,
-            double headerWidth, double outputHeightAsOpened, double legsHeightAsOpened, boolean scrollAboveTheSplit,
+            double columnWidth, double outputHeightAsOpened, double legsHeightAsOpened, boolean scrollAboveTheSplit,
             List<String> goneButDrawn, List<String> headerLines, String databaseSize, double outputHeightAfterTheDrag,
             double legsHeightAfterTheDrag, boolean legsScrollShown, double outputHeightWithEveryLegOpen) {
     }
@@ -1110,7 +1113,7 @@ class EachStepHasAChartBeneathItsLegTest {
                     SplitPane split = WindowForTests.node(root, "output-and-legs", SplitPane.class);
                     Region output = WindowForTests.node(root, "output-and-ending", Region.class);
                     Region legs = WindowForTests.node(root, "legs-area", Region.class);
-                    Node header = WindowForTests.node(root, "where", Node.class).getParent().getParent();
+                    Node header = WindowForTests.node(root, "header", Node.class);
                     Node actions = WindowForTests.node(root, "actions", Node.class);
                     boolean inOrder = sceneBounds(header).getMaxY() <= sceneBounds(actions).getMinY()
                             && sceneBounds(actions).getMaxY() <= sceneBounds(split).getMinY();
@@ -1139,15 +1142,17 @@ class EachStepHasAChartBeneathItsLegTest {
                     if (!stepsInTheLegsArea) {
                         gone.add("the steps outside the legs area's scroll");
                     }
-                    Node where = WindowForTests.node(root, "where", Node.class);
-                    List<String> headerLines = where.getParent().getChildrenUnmodifiable().stream()
+                    List<String> headerLines = WindowForTests.node(root, "header-where", Parent.class)
+                            .getChildrenUnmodifiable().stream()
                             .filter(Node::isVisible).map(Node::getId).filter(Objects::nonNull).toList();
                     String databaseSize = textOf(WindowForTests.node(root, "database-size", Node.class));
                     double outputAsOpened = output.getHeight();
                     double legsAsOpened = legs.getHeight();
                     double outputWidth = output.getWidth();
                     double splitWidth = split.getWidth();
-                    double headerWidth = header.getLayoutBounds().getWidth();
+                    Region holding = (Region) split.getParent();
+                    double columnWidth = holding.getWidth() - holding.getInsets().getLeft()
+                            - holding.getInsets().getRight();
 
                     dragTheDivider(split, EIGHTY_PIXELS);
                     root.applyCss();
@@ -1161,7 +1166,7 @@ class EachStepHasAChartBeneathItsLegTest {
                     boolean legsScrollShown = legs.getChildrenUnmodifiable().stream().filter(ScrollBar.class::isInstance)
                             .map(ScrollBar.class::cast)
                             .anyMatch(bar -> bar.getOrientation() == Orientation.VERTICAL && bar.isVisible());
-                    return new Column(inOrder, items, outputWidth, splitWidth, headerWidth, outputAsOpened, legsAsOpened,
+                    return new Column(inOrder, items, outputWidth, splitWidth, columnWidth, outputAsOpened, legsAsOpened,
                             scrollAbove, gone, headerLines, databaseSize, outputAfterTheDrag, legsAfterTheDrag,
                             legsScrollShown, output.getHeight());
                 } finally {

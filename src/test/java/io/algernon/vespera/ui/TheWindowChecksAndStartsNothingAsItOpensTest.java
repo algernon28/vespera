@@ -17,13 +17,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TextInputControl;
-import javafx.scene.layout.GridPane;
 import org.assertj.core.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,10 +31,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * As the control panel's window opens it starts nothing and checks five things instead, the Docker daemon, the Docling
- * and Ollama containers and the two models in force (ADR-430 §1, §3); the check is a list of two columns in the header,
- * between the titles and the theme switch, each row OK, KO or a dash where it is not asked, and the status line gets
- * nothing from it (§2); and it is done again every 5 seconds, and at once after a start, a shut-down and the window's own
- * child ending (§4).
+ * and Ollama containers and the two models in force (ADR-430 §1, §3); the check is a list in the header, the services
+ * in its third column and the models in its fourth, between Preflight's column and the theme switch (ADR-483 §2), each
+ * row OK, KO or a dash where it is not asked, and the status line gets nothing from it (ADR-430 §2); and it is done
+ * again every 5 seconds, and at once after a start, a shut-down and the window's own child ending (ADR-430 §4).
  *
  * <p>The window is given a {@link RecordingDockerControl}, so nothing is run or asked: what the check runs is {@code
  * TheCheckOfTheDockerDaemonStartsNothingTest}'s. The models' names are the test's own, named in the sources the window
@@ -112,54 +112,60 @@ class TheWindowChecksAndStartsNothingAsItOpensTest {
 
     @Test
     @Story("The control panel checks Docker and starts nothing as it opens")
-    @DisplayName("The check is a list in the header, between the titles and the theme switch: five rows in two columns, each OK in green or KO in red, no taller than the titles")
+    @DisplayName("The check is a list in the header, between Preflight's column and the theme switch: the three services in one column, the two models in the next, each OK in green or KO in red")
     void theCheckIsAListOfFiveRowsInTwoColumnsInTheHeaderBetweenTheTitlesAndTheThemeSwitch() throws Exception {
         RecordingDockerControl docker = new RecordingDockerControl().checkAnswering(RecordingDockerControl.everyRow(
                 DockerCheck.Mark.OK, DockerCheck.Mark.KO, DockerCheck.Mark.OK, DockerCheck.Mark.OK, DockerCheck.Mark.KO));
         ControlPanelState state = WindowForTests.aState(folder, SleepingJar.runtime(), docker);
-        record Header(List<String> order, List<String> names, List<Integer> columns, List<String> marks,
-                List<String> classes, double listHeight, double titlesHeight) {
+        record Header(List<String> order, List<String> names, List<String> columns, List<String> marks,
+                List<String> classes) {
         }
         Header header;
         try (WindowForTests window = WindowForTests.shown(state)) {
             header = window.awaiting(root -> {
-                Node list = WindowForTests.node(root, "docker-check", Node.class);
-                Parent holder = list.getParent();
-                Node titles = holder.getChildrenUnmodifiable().stream()
-                        .filter(child -> HeadlessToolkit.everyNodeUnder(child).stream()
-                                .anyMatch(each -> "where".equals(each.getId()))).findFirst().orElseThrow();
-                List<String> order = holder.getChildrenUnmodifiable().stream().map(child -> child == list ? "list"
-                        : child == titles ? "titles"
-                        : HeadlessToolkit.everyNodeUnder(child).stream()
-                                .anyMatch(each -> "theme-toggle".equals(each.getId())) ? "theme switch" : "other")
-                        .toList();
+                Parent holder = WindowForTests.node(root, "header", Parent.class);
+                List<String> order = holder.getChildrenUnmodifiable().stream().map(child -> {
+                    List<Node> under = HeadlessToolkit.everyNodeUnder(child);
+                    return under.stream().anyMatch(each -> "where-corpus-root".equals(each.getId())) ? "titles"
+                            : under.stream().anyMatch(each -> "preflight-list".equals(each.getId())) ? "Preflight's column"
+                            : under.stream().anyMatch(each -> "docker-check".equals(each.getId())) ? "services"
+                            : under.stream().anyMatch(each -> "models-check".equals(each.getId())) ? "models"
+                            : under.stream().anyMatch(each -> "theme-toggle".equals(each.getId())) ? "theme switch"
+                            : "other";
+                }).toList();
                 return new Header(order,
                         ROWS.stream().map(id -> WindowForTests.node(root, id, Labeled.class).getText()).toList(),
-                        ROWS.stream().map(id -> GridPane.getColumnIndex(WindowForTests.node(root, id, Node.class)))
-                                .map(index -> index == null ? 0 : index).toList(),
+                        ROWS.stream().map(id -> columnOf(holder, WindowForTests.node(root, id, Node.class))).toList(),
                         ROWS.stream().map(id -> WindowForTests.node(root, id + "-mark", Labeled.class).getText())
                                 .toList(),
-                        ROWS.stream().map(id -> markClass(WindowForTests.node(root, id + "-mark", Node.class))).toList(),
-                        list.getLayoutBounds().getHeight(), titles.getLayoutBounds().getHeight());
+                        ROWS.stream().map(id -> markClass(WindowForTests.node(root, id + "-mark", Node.class))).toList());
             }, read -> read.marks().contains("KO"));
         }
 
-        claim("the header holds the titles, then the list, then the theme switch",
-                () -> assertThat(header.order()).containsSubsequence("titles", "list", "theme switch"));
+        claim("the header's columns are the titles, Preflight's column, the services, the models and the theme"
+                        + " switch, in that order, so that the services stand in its third and the models in its fourth",
+                () -> assertThat(header.order()).containsExactly("titles", "Preflight's column", "services", "models",
+                        "theme switch"));
         claim("its rows read Docker daemon, Docling and Ollama, then Embedding model and Generative model",
                 () -> assertThat(header.names()).containsExactlyElementsOf(NAMES));
-        claim("the first three in one column and the two models in the next",
-                () -> assertThat(header.columns().subList(0, 3)).containsOnly(header.columns().getFirst())
-                        .doesNotContain(header.columns().get(3)));
-        claim("and the two models in the same column",
-                () -> assertThat(header.columns().get(4)).isEqualTo(header.columns().get(3)));
+        claim("the first three in the services' column and the two models in the models' column",
+                () -> assertThat(header.columns()).containsExactly("header-services", "header-services",
+                        "header-services", "header-models", "header-models"));
         claim("each row reads OK where it answered and KO where it did not, as the check said: Docling and the"
                         + " generative model KO",
                 () -> assertThat(header.marks()).containsExactly("OK", "KO", "OK", "OK", "KO"));
         claim("an OK carries the class drawn green, a KO the class drawn red",
                 () -> assertThat(header.classes()).containsExactly("ok", "ko", "ok", "ok", "ko"));
-        claim("and the list is no taller than the titles, so the header grows no taller",
-                () -> assertThat(header.listHeight()).isLessThanOrEqualTo(header.titlesHeight()));
+    }
+
+    /** The id of the column of {@code header} that holds {@code node}, or the empty string where none does. */
+    private static String columnOf(Parent header, Node node) {
+        for (Node at = node; at != null; at = at.getParent()) {
+            if (at.getParent() == header) {
+                return Objects.requireNonNullElse(at.getId(), "");
+            }
+        }
+        return "";
     }
 
     @Test

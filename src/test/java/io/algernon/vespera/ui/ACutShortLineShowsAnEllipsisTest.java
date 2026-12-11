@@ -61,10 +61,10 @@ class ACutShortLineShowsAnEllipsisTest {
     /** A text of ten characters, narrower than {@link #LAID_OUT_WIDTH}. */
     private static final String A_SHORT_TEXT = "ten chars!";
 
-    /** A folder name long enough that the header's {@code where} is wider than a window of 700. */
+    /** A folder name long enough that the header's {@code where-corpus-root} is wider than a window of 700. */
     private static final String A_LONG_FOLDER = "/archive/" + "a-folder-with-a-long-name/".repeat(9) + "corpus";
 
-    /** A folder name short enough that {@code where} fits a window of 1500. */
+    /** A folder name short enough that {@code where-corpus-root} fits a window of 1500. */
     private static final String A_SHORT_FOLDER = "/archive/corpus";
 
     /** The window's width where space is tight. */
@@ -168,7 +168,7 @@ class ACutShortLineShowsAnEllipsisTest {
 
     @Test
     @Story("A one-line text cut short shows an ellipsis")
-    @DisplayName("The window's cut lines show it: the header's where at 700 wide, and not at 1500 where it fits")
+    @DisplayName("The window's cut lines show it: the header's corpus root line at 700 wide, and not at 1500 where it fits")
     void theWindowsCutLinesShowIt(@TempDir Path folder) throws Exception {
         boolean tight;
         boolean wide;
@@ -178,8 +178,8 @@ class ACutShortLineShowsAnEllipsisTest {
                 window.stage.setWidth(TIGHT_WIDTH);
                 WindowForTests.node(root, "vespera.corpus-root", TextField.class).setText(A_LONG_FOLDER);
             });
-            tight = window.read(root -> WindowForTests.node(root, "where", SelectableText.Line.class).ellipsis()
-                    .isVisible());
+            tight = window.read(root -> WindowForTests.node(root, "where-corpus-root", SelectableText.Line.class)
+                    .ellipsis().isVisible());
         }
         try (WindowForTests window = WindowForTests.shown(WindowForTests.aState(
                 Files.createDirectories(folder.resolve("wide")), SleepingJar.runtime()))) {
@@ -187,11 +187,12 @@ class ACutShortLineShowsAnEllipsisTest {
                 window.stage.setWidth(ControlPanelWindow.WIDTH);
                 WindowForTests.node(root, "vespera.corpus-root", TextField.class).setText(A_SHORT_FOLDER);
             });
-            wide = window.read(root -> WindowForTests.node(root, "where", SelectableText.Line.class).ellipsis()
-                    .isVisible());
+            wide = window.read(root -> WindowForTests.node(root, "where-corpus-root", SelectableText.Line.class)
+                    .ellipsis().isVisible());
         }
 
-        claim("at 700 by 960, where the path in where is wider than the header, where's ellipsis is visible",
+        claim("at 700 by 960, where the path in the corpus root's line is wider than the header, the line's ellipsis is"
+                        + " visible",
                 () -> assertThat(tight).isTrue());
         claim("at 1500 by 960, where it fits, it is not", () -> assertThat(wide).isFalse());
     }

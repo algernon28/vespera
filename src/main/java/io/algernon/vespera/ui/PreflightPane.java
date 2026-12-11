@@ -11,12 +11,15 @@ import javafx.scene.Node;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.Region;
 
 /**
- * The sidebar's Preflight section (ADR-440): the two folders and their holders, a row each of a name, a mark and words in
- * the three columns of the grid {@code preflight-list}, and Docling's image where the header's check found it running
- * another than the one Run would use. A holder is said in words, its line whole the caption (§3); one process holding
+ * Preflight's rows, which stand in the header and not in the sidebar (ADR-440, as ADR-483 §2, §3 amends it): the two
+ * folders and their holders, a row each of a name, a mark and words in the three columns of the grid {@code preflight-list}
+ * in the header's second column, and, in the grid {@code preflight-services} beneath the services in its third, Docling's
+ * image where the header's check found it running another than the one Run would use, and the graphics card's rows
+ * (ADR-445 §5). Both grids are drawn from one snapshot. Where the header is too narrow a holder's words and a warning are
+ * cut with an ellipsis, the whole line its caption; a name and a mark never are (ADR-483 §5). A holder is said in words, its line whole the caption (§3); one process holding
  * both folders is said once (§4); free space is said in each folder's words alone (§5). The section holds no Check and no
  * line of Docling's or Ollama's answers, which the header's list says. A held line naming the pid of the child the
  * snapshot's look finds running draws no row, each line judged alone before §4 compares the two (ADR-476).
@@ -37,6 +40,7 @@ final class PreflightPane {
     private final WorkingFolders folders;
     private final Function<String, String> fieldText;
     private final GridPane preflight = new GridPane();
+    private final GridPane services = new GridPane();
 
     /** The rows last drawn. */
     private List<Row> drawn = List.of();
@@ -53,9 +57,21 @@ final class PreflightPane {
         this.cardKept = cardKept;
     }
 
-    Node pane() {
-        preflight.setId("preflight-list");
-        preflight.getStyleClass().addAll("section", "preflight-list");
+    /** The grid of the folders' and holders' rows, {@code preflight-list}, the header's second column. */
+    Node list() {
+        prepare(preflight, "preflight-list");
+        return preflight;
+    }
+
+    /** The grid of the image's and the card's rows, {@code preflight-services}, beneath the services. */
+    Node services() {
+        prepare(services, "preflight-services");
+        return services;
+    }
+
+    private static void prepare(GridPane grid, String id) {
+        grid.setId(id);
+        grid.getStyleClass().setAll("preflight-list");
         ColumnConstraints name = new ColumnConstraints();
         name.setHgrow(Priority.NEVER);
         ColumnConstraints mark = new ColumnConstraints();
@@ -63,10 +79,7 @@ final class PreflightPane {
         ColumnConstraints words = new ColumnConstraints();
         words.setHgrow(Priority.ALWAYS);
         words.setFillWidth(true);
-        preflight.getColumnConstraints().setAll(name, mark, words);
-        VBox pane = new VBox(preflight);
-        pane.getStyleClass().add("section");
-        return pane;
+        grid.getColumnConstraints().setAll(name, mark, words);
     }
 
     /**
@@ -117,9 +130,13 @@ final class PreflightPane {
             return;
         }
         drawn = rows;
-        List<Node> children = new ArrayList<>();
-        for (int at = 0; at < rows.size(); at++) {
-            Row row = rows.get(at);
+        List<Node> listed = new ArrayList<>();
+        List<Node> serviced = new ArrayList<>();
+        int listAt = 0;
+        int servicesAt = 0;
+        for (Row row : rows) {
+            boolean inServices = row.id().equals("docling-image") || row.id().startsWith("graphics-card");
+            int at = inServices ? servicesAt++ : listAt++;
             SelectableText.Line name = SelectableText.line(row.name());
             name.setId("preflight-" + row.id());
             SelectableText.Line mark = SelectableText.line(row.ok() ? "OK" : "KO");
@@ -130,13 +147,17 @@ final class PreflightPane {
             if (!row.caption().isEmpty()) {
                 Captions.on(words, row.caption());
             }
+            // a name and a mark are never cut (ADR-483 §5)
+            name.setMinWidth(Region.USE_PREF_SIZE);
+            mark.setMinWidth(Region.USE_PREF_SIZE);
             GridPane.setConstraints(name, 0, at);
             GridPane.setConstraints(mark, 1, at);
             GridPane.setConstraints(words, 2, at);
             GridPane.setHgrow(words, Priority.ALWAYS);
-            children.addAll(List.of(name, mark, words));
+            (inServices ? serviced : listed).addAll(List.of(name, mark, words));
         }
-        preflight.getChildren().setAll(children);
+        preflight.getChildren().setAll(listed);
+        services.getChildren().setAll(serviced);
     }
 
     /** Whether the line names the pid of the child the snapshot's look finds running (ADR-476 §1). */
