@@ -6,7 +6,7 @@
 
 > **Partly amended — see [ADR-480](0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md).** Of §6: a tree an earlier publish made is taken only where its root page holds, character for character, the title the publish gives its tree, stands directly under the parent and its heading names the rendering's language; every other is left as it stands, said in a line, and the publish makes its tree beside it, so its *"Two or more"* stop and its *"Why taken, and not left beside the new one"* no longer hold. §5 keeps to the tree being published. The rest of this record stands.
 
-> **Partly amended — see [ADR-483](0483-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md).** Of §2: the property's value also holds `title`, the title the publish last sent the page.
+> **Partly amended — see [ADR-485](0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md).** Of §2: the property's value also holds `title`, the title the publish last sent the page.
 
 - **Date**: 2026-10-29
 - **Status**: accepted on 2026-10-29.

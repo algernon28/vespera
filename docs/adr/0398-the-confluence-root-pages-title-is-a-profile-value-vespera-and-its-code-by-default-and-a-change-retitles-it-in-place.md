@@ -2,7 +2,7 @@
 
 > **Partly amended — see [ADR-480](0480-a-publish-takes-an-earlier-tree-only-where-its-root-page-is-titled-as-the-tree-and-leaves-any-other-as-it-stands.md).** Of §5: the line of an earlier tree taken is `the tree <the tree's title> an earlier publish made is taken as this tree: its <n> pages are updated in place`, and an earlier tree is taken only where its root page holds the title §3 gives. §6, a changed title retitling the language's own tree in place, stands, as does the rest of this record.
 
-> **Partly amended — see [ADR-483](0483-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md).** Of §6: a title changed in the profile still retitles the tree in place; a root page retitled on the site is left, its tree freed, and a new tree made beside it.
+> **Partly amended — see [ADR-485](0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md).** Of §6: a title changed in the profile still retitles the tree in place; a root page retitled on the site is left, its tree freed, and a new tree made beside it.
 
 - **Date**: 2026-11-15
 - **Status**: accepted on 2026-11-15.

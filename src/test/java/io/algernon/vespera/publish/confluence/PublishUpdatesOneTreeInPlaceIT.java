@@ -120,7 +120,7 @@ class PublishUpdatesOneTreeInPlaceIT {
     private static final String RETITLED_TO_KEEP_IT = "vespera_old";
 
     /**
-     * The line a publish says before freeing a tree retitled on the site beside the new tree it makes (ADR-483).
+     * The line a publish says before freeing a tree retitled on the site beside the new tree it makes (ADR-485).
      */
     private static final String THE_FREED_LINE = "the tree vespera_old was retitled on the site from Vespera_en, so"
             + " it is left beside the tree Vespera_en: its 3 pages are kept as an earlier publish's, and each page"
@@ -260,7 +260,7 @@ class PublishUpdatesOneTreeInPlaceIT {
     @Test
     @Story("A publish updates one tree in place")
     @Link(name = "ADR-398", url = Adr.THE_CONFLUENCE_ROOT_PAGES_TITLE_IS_A_PROFILE_VALUE, type = "adr")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("837")
     @DisplayName("A root page's title changed, and changed back, retitles the root page in place each time: no page is created or removed, every page keeps its address, its label and its key")
     void aChangedRootTitleRetitlesTheTreeInPlaceAndMakesNoNewTree() throws IOException {
@@ -318,7 +318,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A root page retitled on the site frees its tree beside a new one: the old pages keep their addresses,"
             + " retitled, labelled vespera alone and keyed by their place, and the three pages of the tree are"
@@ -365,7 +365,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A publish after a tree was freed leaves the freed tree alone: it writes to none of its pages and"
             + " updates the tree in place")
@@ -404,7 +404,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A root page retitled on the site and retitled back before the publish is updated in place: nothing"
             + " is created")
@@ -441,7 +441,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A root page retitled on the site whose property holds no title is retitled in place back to the"
             + " tree's title, and its property keeps that title")
@@ -481,7 +481,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A page of the space already holding a new title stops the freeing before any write: every request"
             + " sent is a read")
@@ -513,7 +513,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("The first publish after the upgrade, the pages' properties holding no title, writes each property"
             + " alone and counts its page unchanged")
@@ -549,7 +549,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A freeing the site stopped at a page whose title already holds the old root's title is finished by"
             + " the next publish, and no page is retitled twice")
@@ -585,7 +585,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A new title longer than Confluence takes stops the freeing before any write: every request sent is a read")
     void aNewTitleLongerThanConfluenceTakesStopsTheFreeingBeforeAnyWrite() throws IOException {
@@ -619,7 +619,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A root page retitled on the site is freed beside a new tree even though the profile's title changed too")
     void aRootPageRetitledOnTheSiteIsFreedWhenTheProfilesTitleChangedToo() throws IOException {
@@ -661,7 +661,7 @@ class PublishUpdatesOneTreeInPlaceIT {
 
     @Test
     @Story("A publish updates one tree in place")
-    @Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
     @Issue("1018")
     @DisplayName("A tree retitled on the site is freed beside a new one, the publish naming another parent than the one it stands under")
     void aTreeRetitledOnTheSiteUnderAnotherParentIsFreedAndNoStop() throws IOException {

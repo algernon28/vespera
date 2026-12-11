@@ -49,7 +49,7 @@ import org.springframework.web.util.HtmlUtils;
  * is taken; any other earlier tree is left as it stands, said in a line, the parent's children being listed for that
  * (ADR-480); where the page keyed {@code <code>:root} was retitled on the site, its title neither the tree's nor the
  * one its property keeps, its tree is freed, each page under its root page retitled with the root page's title,
- * labelled {@code vespera} and keyed in ADR-328's form, and left, and this tree is made beside it (ADR-483); the
+ * labelled {@code vespera} and keyed in ADR-328's form, and left, and this tree is made beside it (ADR-485); the
  * tree's root page standing under another parent
  * stops the publish (ADR-328 §4). Every page of the list whose title is not that of the page standing for its key, a
  * page of the earlier tree to be taken included, is looked up by its title, by reads alone: another page so titled stops the
@@ -342,7 +342,7 @@ public class Publisher {
         private final Map<String, Standing> standing = new LinkedHashMap<>();
         private final Map<String, String> done = new HashMap<>();
         private final List<NotCarried> notCarried = new ArrayList<>();
-        /** The ids of the pages being freed, which the title checks treat as absent (ADR-483 §4). */
+        /** The ids of the pages being freed, which the title checks treat as absent (ADR-485 §4). */
         private final Set<String> beingFreed = new HashSet<>();
         private int created;
         private int updated;
@@ -414,7 +414,7 @@ public class Publisher {
             String parent = parent(spaceId);
             Map<String, Standing> found = ofTheTree();
             Standing root = found.get(rootKey);
-            // A root page retitled on the site: its tree is freed and left, and this tree made beside it (ADR-483
+            // A root page retitled on the site: its tree is freed and left, and this tree made beside it (ADR-485
             // §2, §3).
             Freed freed = Freed.NONE;
             if (root != null && retitledOnTheSite(root)) {
@@ -782,7 +782,7 @@ public class Publisher {
         /**
          * Whether the tree's root page was retitled on the site: its title is neither the tree's nor the one the
          * publish last sent it, which its property keeps. A property that keeps none, which an earlier version wrote,
-         * is read as keeping the page's present title (ADR-483 §1, §2).
+         * is read as keeping the page's present title (ADR-485 §1, §2).
          */
         private boolean retitledOnTheSite(Standing root) {
             String onTheSite = root.page().title();
@@ -831,7 +831,7 @@ public class Publisher {
 
         /**
          * Frees the tree retitled on the site: each page retitled, labelled {@code vespera}, rekeyed, and left
-         * (ADR-483 §3).
+         * (ADR-485 §3).
          */
         private void free(Freed freed) throws InterruptedException {
             if (freed.pages().isEmpty()) {

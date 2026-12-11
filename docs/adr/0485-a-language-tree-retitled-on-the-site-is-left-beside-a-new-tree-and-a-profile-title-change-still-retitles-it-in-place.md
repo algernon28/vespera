@@ -1,4 +1,4 @@
-# ADR-483 — A language's tree retitled on the site is left beside a new tree, and a title changed in the profile still retitles it in place
+# ADR-485 — A language's tree retitled on the site is left beside a new tree, and a title changed in the profile still retitles it in place
 
 - **Date**: 2026-12-11
 - **Status**: accepted on 2026-12-11.

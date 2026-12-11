@@ -92,7 +92,7 @@ final class ConfluenceApi {
 
     /**
      * The content property {@value #PROPERTY_KEY} on a page: its id, version, and the key and digest it holds, and
-     * the title the publish last sent the page (ADR-483 §1).
+     * the title the publish last sent the page (ADR-485 §1).
      */
     record Property(String id, int version, String key, String bodySha256, String title) {}
 

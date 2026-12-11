@@ -35,7 +35,7 @@ import org.springframework.mock.http.client.MockClientHttpResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A language tree retitled on the site is freed beside a new tree (ADR-483): the publish compares the root page's
+ * A language tree retitled on the site is freed beside a new tree (ADR-485): the publish compares the root page's
  * title with the title it last sent the page, which the page's property holds, before it judges the parent. A root
  * page whose title on the site is neither the tree's title nor the property's was retitled on the site: the publish
  * frees the tree, sending each page under its root page its body again with the old root's title added, and makes a
@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Epic("Operation")
 @Feature("The publish")
 @Issue("1018")
-@Link(name = "ADR-483", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+@Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
 class ALanguageTreeRetitledOnTheSiteIsFreedTest {
 
     /** The title the operator gave the root page on the site, to keep it. */
