@@ -1,17 +1,19 @@
 package io.algernon.vespera.ui;
 
+import java.util.List;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.stage.PopupWindow;
 import javafx.stage.Window;
 
 /**
- * The header's light and dark switch: it puts the {@code dark} style class on the cockpit's root and keeps the choice (ADR-344 §1).
+ * The header's light and dark switch, the box {@code header-theme} of its fifth column (ADR-483 §2): it puts the {@code dark} style class on the cockpit's root and keeps the choice (ADR-344 §1).
  *
  * <p>Whenever it moves the root between the themes, every view of the window follows at once, nothing reopened, and so does
  * every popup window showing whose owner is the window, or a popup of it (a tooltip, a context menu): each takes its style
@@ -51,7 +53,12 @@ final class ThemeSwitch {
         switchRow.setAlignment(Pos.CENTER);
         SelectableText.Line themeWords = SelectableText.line("Theme");
         themeWords.getStyleClass().add("field-name");
+        // none of the three words is cut: each is at least as wide as its text whole (ADR-483 §5)
+        for (SelectableText.Line words : List.of(lightWords, darkWords, themeWords)) {
+            words.setMinWidth(Region.USE_PREF_SIZE);
+        }
         VBox themeBox = new VBox(4, themeWords, switchRow);
+        themeBox.setId("header-theme");
         themeBox.setAlignment(Pos.TOP_CENTER);
         return themeBox;
     }

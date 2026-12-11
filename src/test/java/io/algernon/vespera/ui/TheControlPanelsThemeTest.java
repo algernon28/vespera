@@ -238,8 +238,8 @@ class TheControlPanelsThemeTest {
             darkAfterEach.add(window.read(TheControlPanelsThemeTest::dark));
             boolean switchOnAtTheEnd = window.read(root -> toggle(root).isSelected());
 
-            claim("the switch's box is the last part of the header that holds the corpus root and the working"
-                            + " directory, and its right edge stands at the header's, within a pixel",
+            claim("the switch's box is the last part of the window's header, and its right edge stands at the header's,"
+                            + " within a pixel",
                     () -> {
                         assertThat(placed.lastOfTheHeader()).as("whether the switch's box is the header's last part")
                                 .isTrue();
@@ -530,7 +530,7 @@ class TheControlPanelsThemeTest {
 
     // ---- the window
 
-    /** Where the switch stands and what its box reads. */
+    /** Where the switch stands and what its box reads, the header found by its id as it spans the window (ADR-483 §1). */
     private record Placed(boolean lastOfTheHeader, double headerRight, double boxRight, List<String> words) {
     }
 
@@ -538,7 +538,7 @@ class TheControlPanelsThemeTest {
         ToggleButton toggle = toggle(root);
         Parent row = toggle.getParent();
         Parent box = row.getParent();
-        Parent header = WindowForTests.node(root, "where", Node.class).getParent().getParent();
+        Parent header = WindowForTests.node(root, "header", Parent.class);
         Region headerRegion = (Region) header;
         Bounds headerBounds = header.localToScene(header.getLayoutBounds());
         Bounds boxBounds = box.localToScene(box.getLayoutBounds());
