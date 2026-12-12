@@ -22,9 +22,9 @@ import org.w3c.dom.Node;
 
 /**
  * The unit run's fork has a heap of its own, the same on every machine, and Spring's test support caches no more
- * contexts than the run was measured passing with (ADR-488 §1, §2). Each cached context strongly holds the class-file
- * metadata its bean factory parsed, so the cache's bound is what bounds the run's heap; surefire's {@code argLine}
- * states the heap, twice the 1 GB the whole run passed in.
+ * contexts than ADR-488 §1 allows. Each cached context strongly holds the class-file metadata its bean factory parsed,
+ * so the cache's bound bounds the share the cached contexts hold; surefire's {@code argLine} states the heap
+ * (ADR-488 §2).
  *
  * <p>The pom is read as written, not as Maven resolves it. The cache's bound is read as Spring's test support reads
  * it, in this JVM, so a {@code spring.properties} that leaves the class path's root, or is shadowed, fails here.

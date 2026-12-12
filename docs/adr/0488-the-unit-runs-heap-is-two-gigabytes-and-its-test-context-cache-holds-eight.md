@@ -5,11 +5,11 @@
 - **Release**: patch
 - **Settles**: how much heap the unit run's one forked JVM has, and how many Spring test contexts it keeps for reuse ([#1021](https://github.com/algernon28/vespera/issues/1021)).
 - **Keeps**: [ADR-357](0357-the-unit-runs-http-client-selector-managers-run-on-platform-threads.md) and [ADR-386](0386-the-tests-java-runs-in-english-as-used-in-the-united-states-on-every-machine.md) whole: surefire's `argLine` keeps what each put there. Failsafe's `argLine` is unchanged. Every line of `src/main`. No run id moves.
-- **Rests on**: the whole unit run, 601 classes and 1,652 tests, run on Linux with Java 26 and G1 at capped heaps, with GC logs and heap dumps of the fork; the strongly reachable set of each dump computed with every soft, weak and phantom reference cleared; Spring Framework 7.0's `ContextCacheUtils`, which reads `spring.test.context.cache.maxSize` through `SpringProperties`.
+- **Rests on**: the whole unit run, run on Linux with Java 26 and G1 at capped heaps (a megabyte or gigabyte of memory here is a power of 1024, as `-Xmx2g` counts it, ADR-371), with GC logs and heap dumps of the fork; the strongly reachable set of each dump computed with every soft, weak and phantom reference cleared; Spring Framework 7.0's `ContextCacheUtils`, which reads `spring.test.context.cache.maxSize` through `SpringProperties`.
 
 ## Context
 
-Surefire's fork set no heap, so it took the JVM's default, a quarter of the machine's memory: 4 GB on a 16 GB machine, less on a smaller one. Whether the run passed depended on how much memory the machine had, and as tests were added it came close to the default's ceiling.
+Surefire's fork set no heap, so it took the JVM's default, a quarter of the machine's memory: 4 GB on a 16 GB machine, less on a smaller one. Whether the run passed depended on how much memory the machine had.
 
 ### Measured
 
@@ -45,11 +45,12 @@ Surefire's `argLine` carries `-Xmx2g`. The whole run passes in 1 GB under §1, s
 ## Consequences
 
 - **The run fits 1 GB with one gigabyte to spare**, and a machine with less than 8 GB of memory, whose default would have been below 2 GB, gets 2 GB.
+- **A machine with more than 8 GB of memory, CI's 16 GB runners among them, gives the fork less heap than before**, 2 GB where its default was about 4 GB; the margin there rests on the whole run measured passing in 1 GB.
 - **A test class whose configuration is new builds a context and may evict one**; the run then rebuilds the evicted one where a later class names it. Measured, that is five builds and a few seconds.
 
 ## What this does not decide
 
-- **Why the CI fork ran out of heap at its 4 GB default once.** Not reproduced: under the default cache a 2 GB fork passed, and no dump of a fork's strongly reachable set came to more than about 1.25 GB, as a heap dump counts it, with every reference at eight bytes.
+- **What can exhaust a 4 GB fork under the default cache.** Not reproduced: under the default cache a 2 GB fork passed, and no dump of a fork's strongly reachable set came to more than about 1.25 GB, as a heap dump counts it, with every reference at eight bytes.
 - **The failsafe fork's heap.** Its integration tests are few and build few contexts.
 
 ## Tests
