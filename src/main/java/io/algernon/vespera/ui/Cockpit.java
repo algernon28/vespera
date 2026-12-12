@@ -167,6 +167,13 @@ final class Cockpit implements AutoCloseable {
     private final Map<String, TitledPane> sections = new LinkedHashMap<>();
     private final Map<String, LaunchField> fields = new LinkedHashMap<>();
     private final HBox publishTo = new HBox();
+    /** Why the box of Confluence cannot be ticked, shown only while it cannot (ADR-487 §2). */
+    private final SelectableText.Line confluenceMissing = SelectableText.line("");
+    /** The values profile.yaml states as the window last drew them (ADR-487 §1), and whether the box was last left disabled. */
+    private Map<ProfileKey, ProfileEdit.Stated> statedNow = Map.of();
+    private boolean confluenceBlocked;
+    /** Whether {@link #statedNow} is the working directory's own: false from its choice to its first snapshot (ADR-487 §2). */
+    private boolean statedDrawn;
     private final SelectableText.Wrapping seedOutcome = SelectableText.wrapping("");
     private final WorkingFolders folders = new WorkingFolders(this::workingDirectory, this::corpusRoot);
     private final ProgressCharts charts = new ProgressCharts();
@@ -342,7 +349,10 @@ final class Cockpit implements AutoCloseable {
         actions.getChildren().addAll(runWrapper, captioned(stop, "Stops the running invocation. Asks first."),
                 captioned(startDocker, START_DOCKERS_CAPTION),
                 captioned(shutDownDocker, "Stops the containers, then Docker and every other container it runs. Asks first."),
-                publishTo);
+                publishTo, confluenceMissing);
+        confluenceMissing.setId("confluence-missing");
+        confluenceMissing.setVisible(false);
+        confluenceMissing.setManaged(false);
         actions.setId("actions");
         actions.getStyleClass().add("actions");
         VBox actionCard = new VBox(actions, wanted.node());
@@ -560,7 +570,41 @@ final class Cockpit implements AutoCloseable {
             boxes.add(box);
         }
         publishTo.getChildren().setAll(boxes);
+        checkTheConfluenceBox();
         showCommandLines();
+    }
+
+    private Map<ProfileKey, ProfileEdit.Stated> snapshotStated() {
+        return statedNow;
+    }
+
+    /**
+     * Disables and unticks the box of Confluence while the site, the space or the parent is missing or the parent is
+     * named twice, with the line saying why beside it; ticks it as it becomes enabled again (ADR-487 §2). Until the
+     * first snapshot of the working directory chosen is drawn the box is disabled and not ticked and the line hidden,
+     * the values held being the directory's before (ADR-469 §8, ADR-487 §2).
+     */
+    private void checkTheConfluenceBox() {
+        ConfluenceValuesCheck check = ConfluenceValuesCheck.of(statedNow);
+        boolean blocked = !statedDrawn || check.boxCannotBeTicked();
+        Node box = publishTo.getChildren().stream().filter(each -> "publish-to-confluence".equals(each.getId()))
+                .findFirst().orElse(null);
+        if (box instanceof CheckBox confluence) {
+            confluence.setDisable(blocked);
+            if (blocked) {
+                confluence.setSelected(false);
+            } else if (confluenceBlocked) {
+                confluence.setSelected(true);
+            }
+            confluenceBlocked = blocked;
+        } else {
+            blocked = false;
+            confluenceBlocked = false;
+        }
+        boolean saysWhy = blocked && statedDrawn;
+        confluenceMissing.setText(saysWhy ? check.line() : "");
+        confluenceMissing.setVisible(saysWhy);
+        confluenceMissing.setManaged(saysWhy);
     }
 
     private static LaunchValues valuesOf(Map<String, String> by, String lastSeedFolder) {
@@ -581,7 +625,8 @@ final class Cockpit implements AutoCloseable {
         ControlPanelState.Plan plan = plan();
         Optional<String> token = Optional.empty();
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
-        boolean toConfluence = plan.destinations().contains("confluence");
+        // never before the first snapshot of the working directory chosen is drawn (ADR-469 §8, ADR-487 §2)
+        boolean toConfluence = statedDrawn && plan.destinations().contains("confluence");
         boolean toTheWebsite = plan.destinations().contains("website");
         if (kind == ControlPanelState.Start.PUBLISH && chosen != null && !chosen.latest()
                 && (toConfluence || toTheWebsite)) {
@@ -596,11 +641,35 @@ final class Cockpit implements AutoCloseable {
             }
         }
         if (kind == ControlPanelState.Start.PUBLISH && toConfluence) {
-            token = dialogs.masked("Publish to Confluence", "The API token of the Confluence account, which is passed"
-                    + " to this publish alone and kept nowhere:").filter(typed -> !typed.isBlank());
-            if (token.isEmpty()) {
-                say(words + " is not started: no API token was typed");
-                return;
+            ConfluenceValuesCheck check = ConfluenceValuesCheck.of(snapshotStated());
+            if (check.onlyTheEmailIsMissing()) {
+                // the email is asked beside the token and saved as confluenceEmail (ADR-487 §3)
+                Optional<Dialogs.EmailAndToken> typed = dialogs.emailAndToken("Publish to Confluence",
+                        "profile.yaml names no email for the Confluence account. Type the account's email, which is"
+                                + " saved as confluenceEmail in the Profile window, and its API token, which is passed to"
+                                + " this publish alone and kept nowhere:")
+                        .filter(both -> both.email() != null && !both.email().isBlank() && both.token() != null
+                                && !both.token().isBlank());
+                if (typed.isEmpty()) {
+                    say(words + " is not started: the email and the API token were not both typed");
+                    return;
+                }
+                Optional<Path> folder = workingDirectory();
+                Optional<String> refusal = folder.isEmpty() ? Optional.of(words + " is not started: no working directory")
+                        : saveTheEmail(folder.get(), typed.get().email().strip());
+                loadFiles();
+                if (refusal.isPresent()) {
+                    say(refusal.get());
+                    return;
+                }
+                token = Optional.of(typed.get().token());
+            } else {
+                token = dialogs.masked("Publish to Confluence", "The API token of the Confluence account, which is passed"
+                        + " to this publish alone and kept nowhere:").filter(typed -> !typed.isBlank());
+                if (token.isEmpty()) {
+                    say(words + " is not started: no API token was typed");
+                    return;
+                }
             }
         }
         Optional<String> refusal = state.start(kind, plan, token, stored);
@@ -685,24 +754,33 @@ final class Cockpit implements AutoCloseable {
 
     /** Saves {@code title} as confluenceFolderTitle as the Profile window saves a key; a title as the file states it is not written. */
     private Optional<String> saveTheTitle(Path folder, String title) {
+        return saveTheValue(folder, ProfileKey.CONFLUENCE_FOLDER_TITLE, title);
+    }
+
+    /** Saves {@code email} as confluenceEmail the same way (ADR-487 §3). */
+    private Optional<String> saveTheEmail(Path folder, String email) {
+        return saveTheValue(folder, ProfileKey.CONFLUENCE_EMAIL, email);
+    }
+
+    private Optional<String> saveTheValue(Path folder, ProfileKey key, String title) {
         Optional<ProfileEdit.Stated> inFile;
         try {
-            inFile = Optional.ofNullable(ProfileRow.statedIn(folder).get(ProfileKey.CONFLUENCE_FOLDER_TITLE));
+            inFile = Optional.ofNullable(ProfileRow.statedIn(folder).get(key));
         } catch (IOException | RuntimeException unreadable) {
             return Optional.of(unreadable.getMessage() == null ? ProfileEdit.FILE_NAME + " cannot be read"
                     : unreadable.getMessage());
         }
-        Optional<String> provenance = ProfileEdit.provenanceToSave(ProfileKey.CONFLUENCE_FOLDER_TITLE, title, inFile);
+        Optional<String> provenance = ProfileEdit.provenanceToSave(key, title, inFile);
         if (provenance.isEmpty()) {
             return Optional.empty();
         }
-        Optional<String> refused = ProfileEdit.refusalOfSave(ProfileKey.CONFLUENCE_FOLDER_TITLE, title,
+        Optional<String> refused = ProfileEdit.refusalOfSave(key, title,
                 provenance.get(), inFile, Optional.empty());
         if (refused.isPresent()) {
             return refused;
         }
         return state.write(folder, ProfileEdit.FILE_NAME, current -> ProfileEdit.rewrite(current,
-                ProfileKey.CONFLUENCE_FOLDER_TITLE, title, provenance.get()));
+                key, title, provenance.get()));
     }
 
     /** Stop is confirmed with the one sentence a stop is confirmed by (ADR-278 §6); the child is stopped only on the answer that goes on. */
@@ -1899,6 +1977,10 @@ final class Cockpit implements AutoCloseable {
         drawnCharts = -1;
         drawnEffective = -1;
         drawnEnding = -1;
+        // the values held are the directory's before: nothing is asked or saved from them (ADR-469 §8, ADR-487 §2)
+        statedNow = Map.of();
+        statedDrawn = false;
+        checkTheConfluenceBox();
         disableTheWorkingDirectorysPanes(true);
     }
 
@@ -2047,6 +2129,9 @@ final class Cockpit implements AutoCloseable {
             actions.getChildren().remove(publish);
         }
         drawDestinations(drawnDestinations);
+        statedNow = snapshot.files().stated();
+        statedDrawn = true;
+        checkTheConfluenceBox();
         // the parts the reader read again, in the order a choice of another working directory has them drawn (ADR-404 §2)
         if (snapshot.effective().read() != drawnEffective) {
             drawnEffective = snapshot.effective().read();
