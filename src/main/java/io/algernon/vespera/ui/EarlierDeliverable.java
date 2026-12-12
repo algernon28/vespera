@@ -160,17 +160,25 @@ public record EarlierDeliverable(String invocation, String started, String corpu
 
     /** Whether {@code named} is, by its real path, one of {@code folders} already read. */
     private static boolean alreadyRead(Set<Path> folders, Path named) {
-        try {
-            Path real = named.toRealPath();
-            for (Path each : folders) {
-                if (each.equals(named) || each.toRealPath().equals(real)) {
-                    return true;
-                }
+        Path real = realOrNull(named);
+        for (Path each : folders) {
+            if (each.equals(named)) {
+                return true;
             }
-        } catch (IOException | RuntimeException unreal) {
-            // not a folder that stands: it has no marker to read either
+            if (real != null && real.equals(realOrNull(each))) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /** The real path of {@code folder}, or null where it cannot be read: such a folder is compared by its normalised absolute path alone. */
+    private static Path realOrNull(Path folder) {
+        try {
+            return folder.toRealPath();
+        } catch (IOException | RuntimeException unreal) {
+            return null;
+        }
     }
 
     /** The generation run the marker at the top of {@code folder} names, as the jar reads it: null where it is unreadable or lacks either line. */
