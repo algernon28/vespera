@@ -55,6 +55,9 @@ public final class ChildCommand {
                     "The boxes beside Publish, one for each destination drawn; never a launch value."),
             new Argument("publish", "invocation", "earlier-deliverables",
                     "The row chosen in Earlier deliverables, where one is (ADR-439 §7)."),
+            new Argument("publish", "deliverable", "",
+                    "Never passed: a deliverable folder is named on the command line; the window publishes what"
+                            + " Earlier deliverables lists (ADR-484 §7)."),
             new Argument("publish", "db-dir", "vespera.working-dir", "As for run; Publish stands in the action row."),
             new Argument("serve", "db-dir", "",
                     "Never passed: the window starts no vespera serve, a reader's server being a command the operator"

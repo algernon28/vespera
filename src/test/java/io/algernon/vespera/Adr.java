@@ -3677,6 +3677,30 @@ public final class Adr {
             + "0482-a-charts-seconds-are-counted-to-the-millisecond-so-that-a-step-run-within-one-second-draws-a-line.md";
 
     /**
+     * ADR-483 -- the cockpit's header spans the window above the sidebar and the main column, one row of five columns,
+     * the corpus root, the working directory, the invocation and the database's size; Preflight's rows of the folders and
+     * their holders; the services with Preflight's image and card rows; the models; and the theme switch; as high as its
+     * tallest column, cutting only the paths, a holder's words and a warning where the window is too narrow, nothing at
+     * the opening size; and the sidebar holds no Preflight section, eleven in all (amends ADR-432 §1 and §8, ADR-440 §1
+     * and §2, ADR-445 §5, ADR-430 §2, ADR-442 §1 and ADR-344 §1).
+     */
+    public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
+            + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
+
+    /**
+     * ADR-484 -- vespera publish --deliverable names a deliverable folder, by its path or by its generation run's id
+     * looked for in the working directory's deliverable folder and then at the deliverable root named, and delivers
+     * its rendering as it stands, for the generation run its marker names, whether or not a kept report names it; the
+     * rendering's own files decide, the ledger not asked whether to deliver, so a deliverable whose generation step is
+     * not recorded finished is sent with one line saying so; refused beside --invocation, and where the folder is not
+     * there, holds no marker naming its run or holds no rendering of a destination; the window is unchanged (amends
+     * ADR-393 section 7, ADR-439 sections 1 and 5 and its refused --run, ADR-479 sections 5 and 7 and its refused
+     * publish whatever generation's completion, and ADR-333 section 6).
+     */
+    public static final String A_PUBLISH_MAY_NAME_A_DELIVERABLE_FOLDER = FILE
+            + "0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md";
+
+    /**
      * ADR-487 -- Publish checks the profile's Confluence values before the API token, by a copy of ConfluenceSite's rule
      * the window holds: a missing confluenceEmail is asked beside the token in one dialog and saved in the profile before
      * the publish starts; a missing site, space or parent, or a parent named twice, disables and unticks Confluence's

@@ -1,5 +1,7 @@
 # ADR-445 — The GPU image starts only where Docker has the nvidia runtime, and the control panel offers the toolkit or the CPU image
 
+> **Partly amended — see [ADR-483](0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md).** Of §5: `graphics-card` and `graphics-card-warning-<n>` stand in `preflight-services`, after `docling-image`, in the header's third column, there being no Preflight section. Their conditions, marks, words and captions, and when the card is asked, stand. The rest of this record stands.
+
 - **Date**: 2026-11-23
 - **Status**: accepted on 2026-11-23.
 - **Release**: minor

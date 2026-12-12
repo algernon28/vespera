@@ -38,9 +38,9 @@ import org.junit.jupiter.api.io.TempDir;
  * NVIDIA Container Toolkit where an NVIDIA card is there, listing every command it runs as root, or to cancel, which
  * shows the refusal's line. On Linux the install first asks for the password {@code sudo} wants, in a secret field, and
  * hands it to the install alone; nothing the window writes or shows holds it (§8). The output panel holds the press's
- * lines, the install's among them, and its line last (§5, ADR-437 §4). The Preflight section says in a row whether
- * Docker has the nvidia runtime, asked once while the daemon answers (§5, ADR-440), and the Services section's choices
- * say the GPU image is for NVIDIA's cards (§9).
+ * lines, the install's among them, and its line last (§5, ADR-437 §4). Preflight's rows, in the header (ADR-483 §2),
+ * say in a row whether Docker has the nvidia runtime, asked once while the daemon answers (§5, ADR-440), and the
+ * Services section's choices say the GPU image is for NVIDIA's cards (§9).
  *
  * <p>The window is given a {@link RecordingDockerControl}, so nothing is run, installed or asked of Docker: what the start
  * and the install run is {@code TheGpuImageStartsOnlyWhereDockerHasTheNvidiaRuntimeTest}'s and {@code
@@ -411,7 +411,7 @@ class TheGraphicsCardQuestionTest {
 
     @Test
     @Story("The control panel asks before it takes the CPU image or installs NVIDIA's toolkit")
-    @DisplayName("The Preflight section says, for the GPU image while Docker answers, whether Docker has the nvidia runtime, each warning of the card a row beneath, asking once and again only after Docker stopped answering, and says nothing of the card for the CPU image")
+    @DisplayName("Preflight's rows in the header say, for the GPU image while Docker answers, whether Docker has the nvidia runtime, each warning of the card a row beneath, asking once and again only after Docker stopped answering, and says nothing of the card for the CPU image")
     void thePreflightSectionSaysWhetherDockerHasTheNvidiaRuntimeAskingOnceWhileTheDaemonAnswers() throws Exception {
         RecordingDockerControl docker = new RecordingDockerControl().checkAnswering(EVERYTHING_ANSWERS)
                 .graphicsCardAnswering(new DockerControl.CardCheck(Optional.of(false), List.of(A_WARNING)));
@@ -420,7 +420,6 @@ class TheGraphicsCardQuestionTest {
         List<Row> forTheCpuImage;
         List<Row> onceDockerAnsweredAgain;
         try (WindowForTests window = WindowForTests.shown(aState(docker, "preflight"))) {
-            window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
             chooseTheGpuImage(window);
             forTheGpuImage = window.awaiting(TheGraphicsCardQuestionTest::preflightRows,
                     rows -> rows.stream().anyMatch(row -> row.id().equals("graphics-card-warning-1")));
@@ -442,7 +441,7 @@ class TheGraphicsCardQuestionTest {
                     rows -> rows.stream().anyMatch(row -> row.id().equals("graphics-card") && row.mark().equals("OK")));
         }
 
-        claim("for the GPU image with Docker answering, the section's rows were the two folders', then the graphics"
+        claim("for the GPU image with Docker answering, Preflight's rows were the two folders', then the graphics"
                         + " card's and one warning's",
                 () -> assertThat(forTheGpuImage).extracting(Row::id).containsExactly("corpus-root", "working-directory",
                         "graphics-card", "graphics-card-warning-1"));
@@ -477,7 +476,6 @@ class TheGraphicsCardQuestionTest {
         List<Row> afterTheAnswerCameBack;
         List<Row> onceDockerAnsweredAgain;
         try (WindowForTests window = WindowForTests.shown(aState(docker, "dropped"))) {
-            window.act(root -> WindowForTests.section(root, "preflight").setExpanded(true));
             chooseTheGpuImage(window);
             try {
                 WindowForTests.within(() -> docker.cardChecks.size() == 1);
@@ -562,21 +560,28 @@ class TheGraphicsCardQuestionTest {
         return WindowForTests.node(root, "output", TextArea.class).getText();
     }
 
-    /** One row of the Preflight section: its id, name, mark, the mark's class, its words and their caption. */
+    /** One of Preflight's rows: its id, name, mark, the mark's class, its words and their caption. */
     record Row(String id, String name, String mark, String markClass, String words, String caption) {
     }
 
-    /** The Preflight grid's rows, by their row index: a node {@code preflight-<row>} with its {@code -mark} and {@code -words}. */
+    /**
+     * Preflight's rows, those of {@code preflight-list} then those of {@code preflight-services}, each grid's by their row
+     * index: a node {@code preflight-<row>} with its {@code -mark} and {@code -words} (ADR-483 §2).
+     */
     private static List<Row> preflightRows(Parent root) {
-        GridPane grid = WindowForTests.node(root, "preflight-list", GridPane.class);
         List<Node> names = new ArrayList<>();
-        for (Node child : grid.getChildren()) {
-            String id = child.getId();
-            if (id != null && id.startsWith("preflight-") && !id.endsWith("-mark") && !id.endsWith("-words")) {
-                names.add(child);
+        for (String gridId : List.of("preflight-list", "preflight-services")) {
+            GridPane grid = WindowForTests.node(root, gridId, GridPane.class);
+            List<Node> ofTheGrid = new ArrayList<>();
+            for (Node child : grid.getChildren()) {
+                String id = child.getId();
+                if (id != null && id.startsWith("preflight-") && !id.endsWith("-mark") && !id.endsWith("-words")) {
+                    ofTheGrid.add(child);
+                }
             }
+            ofTheGrid.sort(Comparator.comparingInt(node -> Objects.requireNonNullElse(GridPane.getRowIndex(node), 0)));
+            names.addAll(ofTheGrid);
         }
-        names.sort(Comparator.comparingInt(node -> Objects.requireNonNullElse(GridPane.getRowIndex(node), 0)));
         List<Row> rows = new ArrayList<>();
         for (Node name : names) {
             Node mark = WindowForTests.node(root, name.getId() + "-mark", Node.class);

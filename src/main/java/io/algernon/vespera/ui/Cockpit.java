@@ -46,7 +46,7 @@ import javafx.scene.layout.VBox;
  * The control panel's window as one cockpit (ADR-344 §1, as ADR-432 amends it): Run and Stop, the child's output across
  * the column above the job's steps as a bar each, each leg holding a chart for each of its steps but the seed-corpus
  * comparison (ADR-432 §1, §2, ADR-477), behind
- * a divider the operator drags, and a sidebar of nine sections in their order, Profile first, which opens the Profile
+ * a divider the operator drags, and a sidebar of eleven sections in their order, Profile first, below a header that spans the window (ADR-483), which opens the Profile
  * window (ADR-389). The window holds no tabs (ADR-432 §8): an analysis report opens, by its name, in a tab of the Reports
  * window, {@link AnalysisReportsWindow}, which a change of the working directory and the cockpit's closing close
  * (ADR-414). Every part is found by its id. The cockpit reads and writes only through the {@link ControlPanelState}
@@ -67,7 +67,11 @@ final class Cockpit implements AutoCloseable {
     private final Dialogs dialogs;
     private final BorderPane root = new BorderPane();
 
-    private final SelectableText.Line where = SelectableText.line("");
+    /** The corpus root's line and the working directory's, the first of the header's columns (ADR-483 §2); each carries its line whole as its caption. */
+    private final SelectableText.Line whereCorpusRoot = SelectableText.line("");
+    private final SelectableText.Line whereWorkingDirectory = SelectableText.line("");
+    private final Tooltip whereCorpusRootCaption = Captions.on(whereCorpusRoot, "");
+    private final Tooltip whereWorkingDirectoryCaption = Captions.on(whereWorkingDirectory, "");
     private final SelectableText.Line child = SelectableText.line("");
     private final SelectableText.Line databaseSize = SelectableText.line("");
     /** The model that names the topics, as the jar said it would use it: shown, never set (ADR-407 section 10). */
@@ -284,6 +288,7 @@ final class Cockpit implements AutoCloseable {
         this.architectureWindow = new ArchitectureWindow(root,
                 () -> ArchitectureWindow.childOf(startedKind, state, () -> startedDestinations), () -> lastCheck,
                 () -> ArchitectureWindow.gpuInUse(lastCheck, fieldValues().doclingImage(), state.sources()));
+        root.setTop(headerPane());
         root.setLeft(sidebarPane());
         // the download panel floats over the content at its top right and moves nothing beneath it (ADR-430 §7)
         StackPane over = new StackPane(mainPane(), downloads.node());
@@ -312,18 +317,37 @@ final class Cockpit implements AutoCloseable {
         return root;
     }
 
+    // ---- the header
+
+    /**
+     * The header, above the sidebar and the main column both (ADR-483 §1): one row of five columns, none wrapping, as
+     * high as the tallest (§2, §4). The first takes the width the others leave.
+     */
+    private Node headerPane() {
+        whereCorpusRoot.setId("where-corpus-root");
+        whereWorkingDirectory.setId("where-working-directory");
+        child.setId("child");
+        databaseSize.setId("database-size");
+        // the status line and the stale mark stand under the database's size while an invocation is watched (ADR-432 §8)
+        VBox where = new VBox(whereCorpusRoot, whereWorkingDirectory, child, databaseSize, live.statusLine(),
+                live.staleMark());
+        where.setId("header-where");
+        HBox.setHgrow(where, Priority.ALWAYS);
+        VBox folders = new VBox(preflight.list());
+        folders.setId("header-preflight");
+        VBox services = new VBox(checkList.services(), preflight.services());
+        services.setId("header-services");
+        VBox models = new VBox(checkList.models());
+        models.setId("header-models");
+        HBox header = new HBox(where, folders, services, models, ThemeSwitch.of(root, state));
+        header.setId("header");
+        header.getStyleClass().add("header");
+        return header;
+    }
+
     // ---- the main pane
 
     private Node mainPane() {
-        // the status line and the stale mark stand under the database's size while an invocation is watched (ADR-432 §8)
-        VBox titles = new VBox(where, child, databaseSize, live.statusLine(), live.staleMark());
-        HBox.setHgrow(titles, Priority.ALWAYS);
-        HBox header = new HBox(titles, checkList.node(), ThemeSwitch.of(root, state));
-        header.setAlignment(Pos.TOP_RIGHT);
-        header.getStyleClass().add("header");
-        where.setId("where");
-        child.setId("child");
-        databaseSize.setId("database-size");
         outcome.setId("outcome");
         outcome.getStyleClass().add("outcome");
 
@@ -402,7 +426,7 @@ final class Cockpit implements AutoCloseable {
         showTheButtonBesideTheOutcome();
         child.textProperty().addListener((observed, was, now) -> showTheButtonBesideTheOutcome());
         outcome.textProperty().addListener((observed, was, now) -> showTheButtonBesideTheOutcome());
-        VBox main = new VBox(header, outcomeLine, actionCard, split);
+        VBox main = new VBox(outcomeLine, actionCard, split);
         main.getStyleClass().add("main");
         // the column does not scroll as a whole: the legs area, not the window, scrolls (ADR-432 §1)
         VBox.setVgrow(split, Priority.ALWAYS);
@@ -1257,7 +1281,6 @@ final class Cockpit implements AutoCloseable {
         VBox profilePane = new VBox(openProfile);
         profilePane.getStyleClass().add("section");
         section("profile", "Profile", profilePane);
-        section("preflight", "Preflight", preflight.pane());
         section("folders", "Folders", foldersPane());
         section("services", "Services", servicesPane());
         section("seed-folder", "Seed folder", seedPane());
@@ -1703,8 +1726,13 @@ final class Cockpit implements AutoCloseable {
     }
 
     private void where() {
-        where.setText("Corpus root: " + shown(fields.get("vespera.corpus-root")) + "    Working directory: "
-                + shown(fields.get("vespera.working-dir")));
+        String corpusLine = "Corpus root: " + shown(fields.get("vespera.corpus-root"));
+        String workingLine = "Working directory: " + shown(fields.get("vespera.working-dir"));
+        whereCorpusRoot.setText(corpusLine);
+        whereWorkingDirectory.setText(workingLine);
+        // the caption is the line whole, set whether or not the line is cut (ADR-483 §5)
+        whereCorpusRootCaption.setText(corpusLine);
+        whereWorkingDirectoryCaption.setText(workingLine);
     }
 
     private static String shown(LaunchField field) {

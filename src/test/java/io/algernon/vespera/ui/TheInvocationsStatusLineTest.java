@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -84,7 +85,14 @@ class TheInvocationsStatusLineTest {
     private static final List<String> THE_REPORT_TABS_PARTS = List.of("live-report", "report-gates", "report-refusals",
             "report-faults", "report-closing", "report-next", "report-analysis", "report-files", "report-display");
 
-    /** What the header shows: its lines shown, in order, and the status line's and the stale mark's words. */
+    /**
+     * The lines the header's first column shows whatever is watched, in order: the corpus root, the working directory,
+     * the child and the database's size (ADR-483 §2).
+     */
+    private static final List<String> THE_FOLDERS_THE_CHILD_AND_THE_SIZE = List.of("where-corpus-root",
+            "where-working-directory", "child", "database-size");
+
+    /** What the header's first column shows: its lines shown, in order, and the status line's and stale mark's words. */
     private record Header(List<String> shown, String status, String stale) {
     }
 
@@ -125,21 +133,21 @@ class TheInvocationsStatusLineTest {
                     each -> !each.shown().contains("report-status"));
         }
 
-        claim("as the child starts and before its report is read, the header's lines shown are the folders, the child,"
-                        + " the database's size and, under it, the status line saying it waits for this invocation's report",
-                () -> assertThat(beforeAnyReport).isEqualTo(new Header(List.of("where", "child", "database-size",
-                        "report-status"), WAITING, "")));
+        claim("as the child starts and before its report is read, the lines shown in the header's first column are the"
+                        + " corpus root, the working directory, the child, the database's size and, under it, the status"
+                        + " line saying it waits for this invocation's report",
+                () -> assertThat(beforeAnyReport).isEqualTo(new Header(andThen("report-status"), WAITING, "")));
         claim("once the child's report is read, the status line under the database's size says the run runs, and no"
                         + " stale mark is shown",
                 () -> {
-                    assertThat(whileItRuns.shown()).containsExactly("where", "child", "database-size", "report-status");
+                    assertThat(whileItRuns.shown()).containsExactlyElementsOf(andThen("report-status"));
                     assertThat(whileItRuns.status()).startsWith("run running");
                 });
         claim("a report written ten of its one-second intervals before the clock is marked stale, the mark shown under"
-                        + " the status line, last of the header's lines",
+                        + " the status line, last of the lines of the header's first column",
                 () -> {
-                    assertThat(behindTheClock.shown()).containsExactly("where", "child", "database-size",
-                            "report-status", "report-stale");
+                    assertThat(behindTheClock.shown()).containsExactlyElementsOf(andThen("report-status",
+                            "report-stale"));
                     assertThat(behindTheClock.stale()).isEqualTo(STALE);
                 });
         claim("the window draws no Report tab and none of its parts, and holds no pane of tabs",
@@ -148,7 +156,7 @@ class TheInvocationsStatusLineTest {
                     assertThat(aPaneOfTabs).as("whether a pane of tabs is drawn").isFalse();
                 });
         claim("once the child is stopped and has ended, neither the status line nor the stale mark is shown",
-                () -> assertThat(onceItEnded.shown()).containsExactly("where", "child", "database-size"));
+                () -> assertThat(onceItEnded.shown()).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
     }
 
     @Test
@@ -292,12 +300,12 @@ class TheInvocationsStatusLineTest {
                     assertThat(endingLine).contains(ARefusedChildForTests.ITS_LAST_LINE).doesNotContain("Report: ");
                 });
         claim("the header shows no status line once it has ended",
-                () -> assertThat(shownOnceItEnded).containsExactly("where", "child", "database-size"));
+                () -> assertThat(shownOnceItEnded).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
         claim("and the child's line says the same of how it ended",
                 () -> assertThat(child).contains(ARefusedChildForTests.ITS_LAST_LINE).doesNotContain("Report: "));
         claim("the window reads the file no more for that child: a report naming it, written after it ended, shows no"
                         + " status line",
-                () -> assertThat(shownAfterItsOwnReportAppeared).containsExactly("where", "child", "database-size"));
+                () -> assertThat(shownAfterItsOwnReportAppeared).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
         claim("and reading starts again while a foreign holder line is held: its report's status line is shown in the"
                         + " header",
                 () -> assertThat(statusForTheHolder).startsWith("run running"));
@@ -334,7 +342,7 @@ class TheInvocationsStatusLineTest {
                 () -> assertThat(whileHeld.status()).startsWith("run running"));
         claim("once it has let go, no invocation being watched, the header shows neither the status line nor the stale"
                         + " mark",
-                () -> assertThat(afterItLetGo.shown()).containsExactly("where", "child", "database-size"));
+                () -> assertThat(afterItLetGo.shown()).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
     }
 
     @Test
@@ -362,7 +370,7 @@ class TheInvocationsStatusLineTest {
                 () -> assertThat(whileItRuns.status()).startsWith("run running"));
         claim("once it has ended, its last report not that JSON, the header shows neither the status line nor the stale"
                         + " mark, the ending panel saying how it ended",
-                () -> assertThat(onceItEnded.shown()).containsExactly("where", "child", "database-size"));
+                () -> assertThat(onceItEnded.shown()).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
     }
 
     @Test
@@ -400,7 +408,7 @@ class TheInvocationsStatusLineTest {
                 () -> assertThat(whileHeld.status()).startsWith("run running"));
         claim("once another working directory, held by nobody, is named, the header shows neither the status line nor"
                         + " the stale mark",
-                () -> assertThat(inTheOther.shown()).containsExactly("where", "child", "database-size"));
+                () -> assertThat(inTheOther.shown()).containsExactlyElementsOf(THE_FOLDERS_THE_CHILD_AND_THE_SIZE));
     }
 
     private static final String USER = System.getProperty("user.name");
@@ -428,14 +436,21 @@ class TheInvocationsStatusLineTest {
 
     // ---- reading the window
 
-    /** The header's lines shown, in order, and the words of the status line and of the stale mark where each is shown. */
+    /**
+     * The lines shown in the header's first column, in order, and the words of the status line and of the stale mark
+     * where each is shown.
+     */
     private static Header header(Parent root) {
-        Node where = WindowForTests.node(root, "where", Node.class);
-        List<String> shown = where.getParent().getChildrenUnmodifiable().stream()
+        List<String> shown = WindowForTests.node(root, "header-where", Parent.class).getChildrenUnmodifiable().stream()
                 .filter(node -> node.isVisible() && node.isManaged()).map(Node::getId).filter(Objects::nonNull)
                 .toList();
         return new Header(shown, shown.contains("report-status") ? textOf(root, "report-status") : "",
                 shown.contains("report-stale") ? textOf(root, "report-stale") : "");
+    }
+
+    /** The lines the header's first column always shows, followed by {@code more}, in order. */
+    private static List<String> andThen(String... more) {
+        return Stream.concat(THE_FOLDERS_THE_CHILD_AND_THE_SIZE.stream(), Stream.of(more)).toList();
     }
 
     private static Reading readingOf(Parent root) {
