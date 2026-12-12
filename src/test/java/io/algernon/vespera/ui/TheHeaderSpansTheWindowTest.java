@@ -314,16 +314,20 @@ class TheHeaderSpansTheWindowTest {
     void tooNarrowThePathsAreCutTheirLineTheCaptionAndNoMarkNameOrThemeWordIs() throws Exception {
         Path corpusHere = Files.createDirectories(ofLength(folder, "c"));
         Path workingHere = Files.createDirectories(ofLength(folder, "w"));
-        record Narrow(List<String> cut, List<String> captions, List<String> lines, List<Double> tops) {
+        record Narrow(double sceneWidth, List<String> cut, List<String> captions, List<String> lines,
+                List<Double> tops) {
         }
         Narrow read;
         try (WindowForTests window = WindowForTests.shown(stateOver(folder.resolve("state"), corpusHere, workingHere,
                 "", new RecordingDockerControl()))) {
             window.act(root -> window.stage.setWidth(TOO_NARROW));
+            // the stage takes the width at once, its scene only once the toolkit has resized the window, a pulse later
+            window.awaiting(root -> root.getScene().getWidth(), width -> width == TOO_NARROW);
             read = window.read(root -> {
                 Optional<Node> header = HeadlessToolkit.nodeWithId(root, "header");
                 List<String> paths = List.of("where-corpus-root", "where-working-directory");
-                return new Narrow(header.map(TheHeaderSpansTheWindowTest::cutUnder).orElse(List.of("no header")),
+                return new Narrow(root.getScene().getWidth(),
+                        header.map(TheHeaderSpansTheWindowTest::cutUnder).orElse(List.of("no header")),
                         paths.stream().map(id -> HeadlessToolkit.nodeWithId(root, id).map(WindowForTests::caption)
                                 .orElse("no " + id)).toList(),
                         paths.stream().map(id -> textOf(root, id)).toList(),
@@ -332,6 +336,8 @@ class TheHeaderSpansTheWindowTest {
             });
         }
 
+        claim("the scene is as narrow as the window was made",
+                () -> assertThat(read.sceneWidth()).isEqualTo(TOO_NARROW));
         claim("the header's columns still stand on one row, their tops aligned",
                 () -> assertThat(read.tops()).isNotEmpty().allSatisfy(top -> assertThat(top)
                         .isCloseTo(read.tops().getFirst(), within(ONE_PIXEL))));
