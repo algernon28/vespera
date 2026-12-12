@@ -3730,6 +3730,13 @@ public final class Adr {
     public static final String PUBLISH_CHECKS_THE_CONFLUENCE_VALUES_BEFORE_THE_TOKEN = FILE
             + "0487-publish-checks-the-confluence-values-before-the-token-asks-a-missing-email-with-it-and-disables-the-box-for-the-rest.md";
 
+    /**
+     * ADR-488: the unit run's fork has a 2 GB heap on every machine, and Spring's test support caches at most eight
+     * contexts, which the run measured as passing in 1 GB.
+     */
+    public static final String THE_UNIT_RUNS_HEAP_IS_STATED_AND_ITS_CONTEXT_CACHE_BOUNDED = FILE
+            + "0488-the-unit-runs-heap-is-two-gigabytes-and-its-test-context-cache-holds-eight.md";
+
     private Adr() {
     }
 }
