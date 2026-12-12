@@ -2,6 +2,7 @@
 
 - **Date**: 2026-12-12
 - **Status**: accepted on 2026-12-12.
+- **Release**: patch
 - **Settles**: how much heap the unit run's one forked JVM has, and how many Spring test contexts it keeps for reuse ([#1021](https://github.com/algernon28/vespera/issues/1021)).
 - **Keeps**: [ADR-357](0357-the-unit-runs-http-client-selector-managers-run-on-platform-threads.md) and [ADR-386](0386-the-tests-java-runs-in-english-as-used-in-the-united-states-on-every-machine.md) whole: surefire's `argLine` keeps what each put there. Failsafe's `argLine` is unchanged. Every line of `src/main`. No run id moves.
 - **Rests on**: the whole unit run, 601 classes and 1,652 tests, run on Linux with Java 26 and G1 at capped heaps, with GC logs and heap dumps of the fork; the strongly reachable set of each dump computed with every soft, weak and phantom reference cleared; Spring Framework 7.0's `ContextCacheUtils`, which reads `spring.test.context.cache.maxSize` through `SpringProperties`.
