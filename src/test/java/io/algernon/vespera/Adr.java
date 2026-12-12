@@ -3701,6 +3701,13 @@ public final class Adr {
             + "0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md";
 
     /**
+     * ADR-485: a language's tree whose root page was retitled on the site is freed, its pages retitled, and left beside
+     * a new tree; a title changed in the profile still retitles it in place.
+     */
+    public static final String A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE = FILE
+            + "0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
+
+    /**
      * ADR-487 -- Publish checks the profile's Confluence values before the API token, by a copy of ConfluenceSite's rule
      * the window holds: a missing confluenceEmail is asked beside the token in one dialog and saved in the profile before
      * the publish starts; a missing site, space or parent, or a parent named twice, disables and unticks Confluence's
