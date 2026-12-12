@@ -3687,6 +3687,20 @@ public final class Adr {
     public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
             + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
 
+
+    /**
+     * ADR-484 -- vespera publish --deliverable names a deliverable folder, by its path or by its generation run's id
+     * looked for in the working directory's deliverable folder and then at the deliverable root named, and delivers
+     * its rendering as it stands, for the generation run its marker names, whether or not a kept report names it; the
+     * rendering's own files decide, the ledger not asked whether to deliver, so a deliverable whose generation step is
+     * not recorded finished is sent with one line saying so; refused beside --invocation, and where the folder is not
+     * there, holds no marker naming its run or holds no rendering of a destination; the window is unchanged (amends
+     * ADR-393 section 7, ADR-439 sections 1 and 5 and its refused --run, ADR-479 sections 5 and 7 and its refused
+     * publish whatever generation's completion, and ADR-333 section 6).
+     */
+    public static final String A_PUBLISH_MAY_NAME_A_DELIVERABLE_FOLDER = FILE
+            + "0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md";
+
     /**
      * ADR-485: a language's tree whose root page was retitled on the site is freed, its pages retitled, and left beside
      * a new tree; a title changed in the profile still retitles it in place.
