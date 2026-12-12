@@ -214,6 +214,8 @@ final class Cockpit implements AutoCloseable {
     private final Button earlierDeliverablesClear = new Button("Clear the choice");
     /** The working directory the list was last read for; null before the first reading (ADR-439 §6). */
     private Optional<Path> earlierRead;
+    /** The root text of the working directory the list was last read for, as typed; empty before the first reading (ADR-439 §6). */
+    private String earlierReadRoot = "";
     /** Whether the working directory read keeps a copy of a {@code vespera run}'s report, as Publish's boxes then follow the rows (ADR-439 §7). */
     private boolean keepsARun;
     /** Set while the list is read again, so that clearing its selection is not a choice. */
@@ -558,8 +560,9 @@ final class Cockpit implements AutoCloseable {
                 .map(CheckBox.class::cast).filter(CheckBox::isSelected)
                 .map(box -> box.getId().substring("publish-to-".length())).toList();
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
+        boolean byFolder = chosen != null && chosen.invocation().isEmpty();
         return new ControlPanelState.Plan(valuesOf(passed, seed), valuesOf(kept, seed), passedOptions, ticked,
-                chosen == null ? "" : chosen.invocation());
+                chosen == null ? "" : chosen.invocation(), byFolder ? chosen.tree() : null);
     }
 
     /** Draws a box for each destination whose rendering is drawn, Confluence's ticked and the others not, as each is added (ADR-345 §4). */
@@ -607,14 +610,19 @@ final class Cockpit implements AutoCloseable {
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
         boolean toConfluence = plan.destinations().contains("confluence");
         boolean toTheWebsite = plan.destinations().contains("website");
-        if (kind == ControlPanelState.Start.PUBLISH && chosen != null && !chosen.latest()
+        boolean byFolder = chosen != null && chosen.invocation().isEmpty();
+        if (kind == ControlPanelState.Start.PUBLISH && chosen != null && (byFolder || !chosen.latest())
                 && (toConfluence || toTheWebsite)) {
             // an earlier deliverable replaces what is published, and is asked once, before the token (ADR-439 §7)
             String where = toConfluence && toTheWebsite ? "Confluence and the website"
                     : toConfluence ? "Confluence" : "the website";
-            if (!dialogs.confirm("Publish an earlier deliverable", "The deliverable of " + chosen.started()
-                    + " replaces what is published to " + where + ", and what it does not hold is taken off there.",
-                    "Publish", "Cancel")) {
+            String sentence = byFolder
+                    ? "The deliverable in " + chosen.tree() + ", which no kept report names, is sent as it was drawn,"
+                            + " its writing finished or not, and replaces what is published to " + where
+                            + "; what it does not hold is taken off there."
+                    : "The deliverable of " + chosen.started() + " replaces what is published to " + where
+                            + ", and what it does not hold is taken off there.";
+            if (!dialogs.confirm("Publish an earlier deliverable", sentence, "Publish", "Cancel")) {
                 say(words + " is not started: it was cancelled");
                 return;
             }
@@ -1308,6 +1316,11 @@ final class Cockpit implements AutoCloseable {
         LaunchField corpus = launchField("vespera.corpus-root", true, false);
         LaunchField working = launchField("vespera.working-dir", true, true);
         LaunchField deliverable = launchField("vespera.deliverable-root", true, true);
+        deliverable.input.textProperty().addListener((observed, was, now) -> {
+            if (earlierRead != null) {
+                readEarlierDeliverables();
+            }
+        });
         corpus.input.textProperty().addListener((observed, was, now) -> {
             where();
         });
@@ -1445,7 +1458,9 @@ final class Cockpit implements AutoCloseable {
      */
     private void readEarlierDeliverables() {
         Optional<Path> folder = workingDirectory();
+        String root = fields.get("vespera.deliverable-root").text();
         earlierRead = folder;
+        earlierReadRoot = root;
         long reading = ++earlierReading;
         // emptied at once, so that no row of the folder read before stays chosen while this reading is out
         readingEarlier = true;
@@ -1458,7 +1473,7 @@ final class Cockpit implements AutoCloseable {
         }
         Thread.ofPlatform().daemon().name("the control panel reads the earlier deliverables").start(() -> {
             EarlierDeliverable.Listing listing = folder
-                    .map(each -> EarlierDeliverable.read(each, ZoneId.systemDefault()))
+                    .map(each -> EarlierDeliverable.read(each, root, ZoneId.systemDefault()))
                     .orElse(EarlierDeliverable.Listing.NONE);
             Platform.runLater(() -> showEarlierDeliverables(reading, listing));
         });
@@ -1486,12 +1501,12 @@ final class Cockpit implements AutoCloseable {
      * latest; as ADR-345 §4 has it only where no copy of a {@code vespera run}'s report is kept.
      */
     private List<String> offeredDestinations() {
-        if (!keepsARun) {
-            return renderingsNow;
-        }
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
         if (chosen != null) {
             return chosen.destinations();
+        }
+        if (!keepsARun) {
+            return renderingsNow;
         }
         return earlierDeliverables.getItems().stream().filter(EarlierDeliverable::latest).findFirst()
                 .map(EarlierDeliverable::destinations).orElse(List.of());
@@ -2064,7 +2079,8 @@ final class Cockpit implements AutoCloseable {
         showModelsInForce(snapshot.models());
         readFieldValues();
         showEnablement();
-        if (earlierRead == null || !earlierRead.equals(workingDirectory())) {
+        if (earlierRead == null || !earlierRead.equals(workingDirectory())
+                || !earlierReadRoot.equals(fields.get("vespera.deliverable-root").text())) {
             readEarlierDeliverables();
         }
         List<String> drawnDestinations = offeredDestinations();

@@ -4,6 +4,8 @@
 
 > **Partly amended — see [ADR-484](0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md).** Of §4 in its reading, its closing line's *"so vespera publish refuses it"* keeping its words and true of a publish naming no folder; of §5, §7, the refused alternative *Publish accepting a rendering whose drawing finished, whatever generation's completion*, and the Keeps reading of ADR-308 §5 and ADR-319 §6: a publish naming no folder still refuses a deliverable whose generation step is not recorded finished; `vespera publish --deliverable <folder or generation run>` sends the folder's rendering as it stands, the rendering's own files deciding, and says in one line on standard output that the deliverable is not finished where the ledger records it so. §6, the window, stands. The rest of this record stands.
 
+> **Partly amended — see [ADR-486](0486-earlier-deliverables-lists-a-deliverable-folder-no-kept-report-names-and-publish-names-it-by-its-folder.md).** Of §6: a row no kept report names, read from a folder's marker, is listed though the window cannot tell whether its writing is finished, `vespera publish --deliverable` delivering it either way, so the window still offers only what publish delivers; a generation run a kept copy reached and says is not finished still has no row of any kind, and §7 stands. The rest of this record stands.
+
 - **Date**: 2026-12-10
 - **Status**: accepted on 2026-12-10.
 - **Release**: minor

@@ -3700,6 +3700,18 @@ public final class Adr {
     public static final String A_PUBLISH_MAY_NAME_A_DELIVERABLE_FOLDER = FILE
             + "0484-a-publish-may-name-a-deliverable-folder-and-sends-its-rendering-as-it-stands-judged-by-its-own-files.md";
 
+    /**
+     * ADR-486 -- Earlier deliverables also lists, after the rows read from the kept copies and in the order of their
+     * paths, each folder under the working directory's deliverable folder, and the deliverable root in use, whose
+     * marker can be read and names a generation run no kept run's copy reached, holding a destination's list: no
+     * invocation, no date, never the latest, its writing unknown to the window; a run a kept copy says is not finished
+     * still has no row; chosen, it offers its own boxes and Publish starts publish --deliverable with the folder,
+     * absolute, after the confirmation naming it (amends ADR-439 sections 6 and 7, ADR-479 section 6, ADR-484 section
+     * 7, and ADR-345 section 4).
+     */
+    public static final String EARLIER_DELIVERABLES_LISTS_A_DELIVERABLE_FOLDER_NO_KEPT_REPORT_NAMES = FILE
+            + "0486-earlier-deliverables-lists-a-deliverable-folder-no-kept-report-names-and-publish-names-it-by-its-folder.md";
+
     private Adr() {
     }
 }
