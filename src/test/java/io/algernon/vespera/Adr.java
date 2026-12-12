@@ -3694,6 +3694,13 @@ public final class Adr {
     public static final String A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE = FILE
             + "0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
 
+    /**
+     * ADR-488: the unit run's fork has a 2 GB heap on every machine, and Spring's test support caches at most eight
+     * contexts, which the run measured as passing in 1 GB.
+     */
+    public static final String THE_UNIT_RUNS_HEAP_IS_STATED_AND_ITS_CONTEXT_CACHE_BOUNDED = FILE
+            + "0488-the-unit-runs-heap-is-two-gigabytes-and-its-test-context-cache-holds-eight.md";
+
     private Adr() {
     }
 }
