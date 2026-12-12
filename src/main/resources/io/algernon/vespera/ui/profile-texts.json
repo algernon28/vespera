@@ -112,7 +112,7 @@
   "confluenceSpaceKey": {
     "title": "Confluence space",
     "short": "The short code of the Confluence space your pages are published in, such as DOCS.",
-    "tooltip": "The space's short code is in its web address, after /spaces/ (for example .../wiki/spaces/DOCS/...). A Publish from this window uses the value here alone; no setting of this computer's environment changes it. Empty: Publish to Confluence refuses to start and names this setting. Publishing only the website (the HTML copy) still works. The page or folder named in the next settings (by number or by title) must be in this space. After a change, pages already in the old space stay there until you remove them yourself in Confluence. Reading, sorting and writing your documents never use this value."
+    "tooltip": "The space's short code is in its web address, after /spaces/ (for example .../wiki/spaces/DOCS/...). A Publish from this window uses the value here alone; no setting of this computer's environment changes it. Empty: Confluence's box cannot be ticked, and the line beside it names this setting. Publishing only the website (the HTML copy) still works. The page or folder named in the next settings (by number or by title) must be in this space. After a change, pages already in the old space stay there until you remove them yourself in Confluence. Reading, sorting and writing your documents never use this value."
   },
   "confluenceFolderId": {
     "title": "Confluence page or folder to publish under, by its number",
@@ -127,7 +127,7 @@
   "confluenceEmail": {
     "title": "Confluence sign-in email",
     "short": "The email of the Atlassian account that Publish uses to put your pages on Confluence.",
-    "tooltip": "Text, an email address such as you@example.com. Each time you publish to Confluence from the control panel, you are asked for the API token of the same Atlassian account (a password-like key you create in your Atlassian account settings). The token is never saved. Empty: publishing to Confluence from the control panel is refused until you fill it in. Publishing only to the website (the HTML copy of the same documentation) does not need it."
+    "tooltip": "Text, an email address such as you@example.com. Each time you publish to Confluence from the control panel, you are asked for the API token of the same Atlassian account (a password-like key you create in your Atlassian account settings). The token is never saved. Empty: Publish asks for it, beside the token, and saves what you type here. Publishing only to the website (the HTML copy of the same documentation) does not need it."
   },
   "confluenceRootTitle": {
     "title": "Confluence top page title",

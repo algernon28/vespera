@@ -221,6 +221,11 @@ public final class DeliverableRoot {
                 StandardCharsets.UTF_8);
     }
 
+    /** The generation run the marker at the top of {@code tree} names, or none where it is absent, unreadable or lacks either line (ADR-484 §1). */
+    public Optional<String> generationRunOf(Path tree) {
+        return markerOf(tree).map(Marker::generationRun);
+    }
+
     private static Optional<Marker> markerOf(Path root) {
         String workingDirectory = null;
         String generationRun = null;

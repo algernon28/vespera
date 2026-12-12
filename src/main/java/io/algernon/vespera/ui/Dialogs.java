@@ -44,6 +44,18 @@ interface Dialogs {
      */
     Optional<String> masked(String title, String sentence);
 
+    /** What {@link #emailAndToken} answers: the account's email, typed in the open, and its API token, typed masked (ADR-487 §3). */
+    record EmailAndToken(String email, String token) {}
+
+    /**
+     * Asks {@code sentence} under {@code title} in two fields, the account's email, which shows what is typed, and the
+     * API token, which does not (ADR-487 §3): what is typed in both, empty where the operator cancelled. Nothing is
+     * checked here. Both fields are cleared once the dialog closes.
+     */
+    default Optional<EmailAndToken> emailAndToken(String title, String sentence) {
+        return Optional.empty();
+    }
+
     /**
      * Asks {@code sentence} under {@code title} in a field that does not show what is typed, with the answers {@code yes}
      * and {@code no} (ADR-445 §8): what is typed as characters the caller clears, empty where the operator answered
@@ -222,6 +234,37 @@ interface Dialogs {
                     themed(ask.getDialogPane(), over);
                 }
                 return ask.showAndWait();
+            }
+
+            @Override
+            public Optional<EmailAndToken> emailAndToken(String title, String sentence) {
+                ButtonType goOn = new ButtonType("Publish", ButtonBar.ButtonData.OK_DONE);
+                ButtonType keep = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+                Dialog<EmailAndToken> ask = new Dialog<>();
+                ask.setTitle(title);
+                TextField email = new TextField();
+                email.setId("email-field");
+                email.setPromptText("Email");
+                PasswordField token = new PasswordField();
+                token.setId("masked-field");
+                token.setPromptText("API token");
+                Label words = new Label(sentence);
+                words.setWrapText(true);
+                ask.getDialogPane().setContent(new VBox(8, words, email, token));
+                ask.getDialogPane().getButtonTypes().setAll(goOn, keep);
+                ask.setResultConverter(pressed -> pressed == goOn ? new EmailAndToken(email.getText(), token.getText())
+                        : null);
+                Window over = owner.get();
+                if (over != null) {
+                    ask.initOwner(over);
+                    themed(ask.getDialogPane(), over);
+                }
+                try {
+                    return ask.showAndWait();
+                } finally {
+                    email.clear();
+                    token.clear();
+                }
             }
 
             @Override

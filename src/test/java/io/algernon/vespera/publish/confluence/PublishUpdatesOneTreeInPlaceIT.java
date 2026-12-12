@@ -360,6 +360,9 @@ class PublishUpdatesOneTreeInPlaceIT {
                             Rendering.TOPIC_TITLE + " [" + Rendering.LABEL + "] " + Rendering.TOPIC,
                             Rendering.CLUSTER_TITLE + " [" + Rendering.LABEL + "] " + Rendering.CLUSTER));
             claim("and nothing was moved to the trash", () -> assertThat(site.trash()).isEmpty());
+            claim("the freed root page's property keeps the title the publish last sent it, not its title on the site",
+                    () -> assertThat(site.pages().stream().filter(page -> page.id.equals(ids.get(0))).findFirst()
+                            .orElseThrow().property.get("title")).isEqualTo(Rendering.ROOT_TITLE));
         }
     }
 
@@ -695,6 +698,182 @@ class PublishUpdatesOneTreeInPlaceIT {
                     () -> assertThat(List.of(site.pages().stream().filter(page -> page.id.equals(ids.get(0)))
                             .findFirst().orElseThrow().parentId, page(site, Rendering.ROOT_TITLE).parentId))
                     .containsExactly(StubConfluence.PARENT_ID, StubConfluence.OTHER_PARENT_ID));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
+    @DisplayName("A root page retitled to the language's code on the site leaves its pages' titles as they are, and the"
+            + " publish stops before any write on the first title the new tree takes")
+    void aRootPageRetitledToTheLanguagesCodeStopsBeforeAnyWrite() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = site.pages().stream().map(page -> page.id).toList();
+            retitle(site, ids.get(0), Rendering.ENGLISH);
+            List<String> before = whollyById(site, ids);
+            site.forgetTheRequests();
+            Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish stopped",
+                    () -> assertThat(outcome.published()).as("published; it ended: %s", outcome.closingLine())
+                            .isFalse());
+            claim("its line names the topic's title, which the page under the retitled root page keeps",
+                    () -> assertThat(outcome.closingLine()).startsWith(STOPPED_BY_TITLE + Rendering.TOPIC_TITLE));
+            claim("every request the publish sent was a read",
+                    () -> assertThat(site.sent()).allSatisfy(request ->
+                            assertThat(request.method()).as("method of the request to %s", request.path())
+                                    .isEqualTo("GET")));
+            claim("the tree stands whole as the retitle left it",
+                    () -> assertThat(whollyById(site, ids)).isEqualTo(before));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
+    @DisplayName("A second page of one key, which the label's search sets aside, is freed with its tree, and a later"
+            + " publish writes to no page of the freed tree")
+    void aPageOfOneKeySetAsideIsFreedWithItsTree() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = site.pages().stream().map(page -> page.id).toList();
+            StubConfluence.Page copy = site.aPageOfTheTree(ids.get(0), "Seeds, a copy (1 · en)", Rendering.TOPIC);
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            Publisher.Outcome freeing = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> freed = new ArrayList<>(ids);
+            freed.add(copy.id);
+            List<String> before = whollyById(site, freed);
+            site.forgetTheRequests();
+            Publisher.Outcome again = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish that freed the tree went to its end",
+                    () -> assertThat(freeing.published()).as("published; it ended: %s", freeing.closingLine())
+                            .isTrue());
+            claim("the second page of the topic's key was freed with it: retitled, labelled vespera alone, keyed 1",
+                    () -> assertThat(describedById(site, List.of(copy.id)))
+                            .containsExactly(copy.id + " Seeds, a copy (1 · en · vespera_old) [vespera] 1"));
+            claim("the later publish went to its end, its tree unchanged",
+                    () -> assertThat(again.closingLine()).as("published: %s", again.published())
+                            .startsWith(closingLineOf(Rendering.MARKER, Rendering.ROOT_TITLE)
+                                    + "3 pages (0 created, 0 updated, 3 unchanged)"));
+            claim("the freed tree's four pages stand as the freeing left them, and no write named one",
+                    () -> assertThat(List.of(whollyById(site, freed).equals(before), writesNaming(site, freed)))
+                            .containsExactly(true, List.of()));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
+    @DisplayName("A second page keyed as the root page, which the label's search sets aside, is freed as the root page is:"
+            + " keyed root, its title kept, and a later publish writes nothing to it")
+    void aSecondRootPageSetAsideIsFreedKeyedRootItsTitleKept() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = site.pages().stream().map(page -> page.id).toList();
+            StubConfluence.Page copy = site.aPageOfTheTree(StubConfluence.PARENT_ID, "Vespera_en, a copy",
+                    Rendering.ROOT);
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            Publisher.Outcome freeing = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            Object itsPropertysTitle = copy.property.get("title");
+            List<String> before = whollyById(site, List.of(copy.id));
+            site.forgetTheRequests();
+            Publisher.Outcome again = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish that freed the tree went to its end",
+                    () -> assertThat(freeing.published()).as("published; it ended: %s", freeing.closingLine())
+                            .isTrue());
+            claim("the second root page was freed as the root page is: its title kept, labelled vespera alone, keyed"
+                            + " root",
+                    () -> assertThat(describedById(site, List.of(copy.id)))
+                            .containsExactly(copy.id + " Vespera_en, a copy [vespera] root"));
+            claim("its property keeps the title the publish last sent it, none, and not a title of the site",
+                    () -> assertThat(itsPropertysTitle).isEqualTo(""));
+            claim("the later publish went to its end, its tree unchanged",
+                    () -> assertThat(again.closingLine()).as("published: %s", again.published())
+                            .startsWith(closingLineOf(Rendering.MARKER, Rendering.ROOT_TITLE)
+                                    + "3 pages (0 created, 0 updated, 3 unchanged)"));
+            claim("the second root page stands as the freeing left it, and no write named it",
+                    () -> assertThat(List.of(whollyById(site, List.of(copy.id)).equals(before),
+                            writesNaming(site, List.of(copy.id)))).containsExactly(true, List.of()));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
+    @DisplayName("A second page keyed as the root page and titled as the new tree's root page keeps its title, so the"
+            + " publish stops before any write on that title")
+    void aSecondRootPageSetAsideTitledAsTheTreeStopsBeforeAnyWrite() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = new ArrayList<>(site.pages().stream().map(page -> page.id).toList());
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            StubConfluence.Page copy = site.aPageOfTheTree(StubConfluence.PARENT_ID, Rendering.ROOT_TITLE,
+                    Rendering.ROOT);
+            ids.add(copy.id);
+            List<String> before = whollyById(site, ids);
+            site.forgetTheRequests();
+            Publisher.Outcome outcome = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the publish stopped",
+                    () -> assertThat(outcome.published()).as("published; it ended: %s", outcome.closingLine())
+                            .isFalse());
+            claim("its line names the tree's root title, which the second root page keeps",
+                    () -> assertThat(outcome.closingLine()).startsWith(STOPPED_BY_TITLE + Rendering.ROOT_TITLE));
+            claim("every request the publish sent was a read",
+                    () -> assertThat(site.sent()).allSatisfy(request ->
+                            assertThat(request.method()).as("method of the request to %s", request.path())
+                                    .isEqualTo("GET")));
+            claim("the tree and the second root page stand as they were",
+                    () -> assertThat(whollyById(site, ids)).isEqualTo(before));
+        }
+    }
+
+    @Test
+    @Story("A publish updates one tree in place")
+    @Link(name = "ADR-485", url = Adr.A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE, type = "adr")
+    @Issue("1018")
+    @DisplayName("A freeing the site stops part way is finished by the next publish, which makes the new tree; a page"
+            + " left with both labels is left so")
+    void aFreeingStoppedByTheSiteIsFinishedByTheNextPublish() throws IOException {
+        Rendering rendering = Rendering.drawnIn(folder.resolve("tree"));
+        try (StubConfluence site = StubConfluence.start()) {
+            publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            List<String> ids = site.pages().stream().map(page -> page.id).toList();
+            retitle(site, ids.get(0), RETITLED_TO_KEEP_IT);
+            site.refuseToTakeALabelOff(ids.get(2), SERVER_ERROR);
+            Publisher.Outcome stopped = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+            Publisher.Outcome next = publish(site, rendering, Rendering.RUN, new ArrayList<>());
+
+            claim("the freeing stopped where the site refused to take the label off the group's page",
+                    () -> assertThat(stopped.published()).as("published; it ended: %s", stopped.closingLine())
+                            .isFalse());
+            claim("the next publish went to its end, making the new tree's three pages",
+                    () -> assertThat(next.closingLine()).as("published: %s", next.published())
+                            .startsWith(closingLineOf(Rendering.MARKER, Rendering.ROOT_TITLE)
+                                    + "3 pages (3 created, 0 updated, 0 unchanged)"));
+            claim("the freed tree's root and topic's pages are freed, and the group's page holds both labels and its"
+                            + " new key",
+                    () -> assertThat(describedById(site, ids)).containsExactly(
+                            ids.get(0) + " vespera_old [vespera] root",
+                            ids.get(1) + " Seeds (1 · en · vespera_old) [vespera] 1",
+                            ids.get(2) + " Payroll and leave (1.1 · en · vespera_old) [vespera, vespera-en] 1.1"));
+            claim("the new tree's three pages stand beside them",
+                    () -> assertThat(site.pages().stream().filter(page -> !ids.contains(page.id))
+                            .map(page -> described(page)).toList()).containsExactly(
+                            Rendering.ROOT_TITLE + " [" + Rendering.LABEL + "] " + Rendering.ROOT,
+                            Rendering.TOPIC_TITLE + " [" + Rendering.LABEL + "] " + Rendering.TOPIC,
+                            Rendering.CLUSTER_TITLE + " [" + Rendering.LABEL + "] " + Rendering.CLUSTER));
         }
     }
 
