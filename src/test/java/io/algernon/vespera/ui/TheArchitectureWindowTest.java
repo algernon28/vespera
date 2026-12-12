@@ -457,11 +457,23 @@ class TheArchitectureWindowTest {
             Path rendering = Files.createDirectories(working.resolve("deliverable").resolve(A_RUN).resolve(destination));
             Files.writeString(rendering.resolve(ChildCommand.DESTINATION_LISTS.get(destination)), "{}");
         }
+        // every Confluence value a publish reads, so that Confluence's box is enabled and ticked (ADR-487 §2)
+        String profile = null;
+        for (Map.Entry<ProfileKey, String> value : List.of(
+                Map.entry(ProfileKey.CONFLUENCE_BASE_URL, "https://example.atlassian.net"),
+                Map.entry(ProfileKey.CONFLUENCE_SPACE_KEY, "KT"),
+                Map.entry(ProfileKey.CONFLUENCE_FOLDER_TITLE, "Release notes"),
+                Map.entry(ProfileKey.CONFLUENCE_EMAIL, "someone@example.com"))) {
+            profile = ProfileEdit.rewrite(Optional.ofNullable(profile), value.getKey(), value.getValue(), "set by the test");
+        }
+        Files.writeString(working.resolve(ProfileEdit.FILE_NAME), profile);
         List<String> confluence;
         List<String> websiteAfterTicking;
         try (WindowForTests window = WindowForTests.shown(aStateOver(folder))) {
             window.dialogs.typed = Optional.of("a-token");
-            window.awaiting(root -> root.lookup("#publish-to-website") != null, drawn -> drawn);
+            window.awaiting(root -> root.lookup("#publish-to-website") != null
+                    && root.lookup("#publish-to-confluence") instanceof CheckBox box && !box.isDisabled()
+                    && box.isSelected(), drawn -> drawn);
             window.act(root -> WindowForTests.node(root, "publish", Button.class).fire());
             window.openArchitecture();
             confluence = window.awaitingArchitecture(root -> styleOf(root, "confluence"),

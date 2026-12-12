@@ -3687,7 +3687,6 @@ public final class Adr {
     public static final String THE_HEADER_SPANS_THE_WINDOW_AND_HOLDS_PREFLIGHT_AND_THE_SIDEBAR_HOLDS_NO_PREFLIGHT_SECTION = FILE
             + "0483-the-cockpits-header-spans-the-window-above-the-sidebar-and-holds-preflights-rows-and-the-sidebar-none.md";
 
-
     /**
      * ADR-484 -- vespera publish --deliverable names a deliverable folder, by its path or by its generation run's id
      * looked for in the working directory's deliverable folder and then at the deliverable root named, and delivers
@@ -3707,6 +3706,17 @@ public final class Adr {
      */
     public static final String A_LANGUAGE_TREE_RETITLED_ON_THE_SITE_IS_LEFT_BESIDE_A_NEW_TREE = FILE
             + "0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
+
+    /**
+     * ADR-487 -- Publish checks the profile's Confluence values before the API token, by a copy of ConfluenceSite's rule
+     * the window holds: a missing confluenceEmail is asked beside the token in one dialog and saved in the profile before
+     * the publish starts; a missing site, space or parent, or a parent named twice, disables and unticks Confluence's
+     * box, a line beside it naming the keys, and so does a choice of another working directory until its first
+     * snapshot is drawn; the website and the retrieval records unaffected; no run id moves (amends ADR-359 section 3,
+     * ADR-345 section 4, ADR-439 section 7 and ADR-469 section 8).
+     */
+    public static final String PUBLISH_CHECKS_THE_CONFLUENCE_VALUES_BEFORE_THE_TOKEN = FILE
+            + "0487-publish-checks-the-confluence-values-before-the-token-asks-a-missing-email-with-it-and-disables-the-box-for-the-rest.md";
 
     private Adr() {
     }
