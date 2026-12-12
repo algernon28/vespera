@@ -633,15 +633,21 @@ final class ControlPanelState {
     /**
      * What the window starts an invocation with (ADR-344 §3, §4, ADR-345 §4): the values passed to the child, the values
      * kept in the launch values file as it starts, the presets passed as options of the command line, and the
-     * destinations ticked, which only a publish passes, and the invocation chosen in Earlier deliverables, empty where
-     * none is (ADR-439 §7). No label file is among them (ADR-377 §10).
+     * destinations ticked, which only a publish passes, the invocation chosen in Earlier deliverables, empty where none is
+     * (ADR-439 §7), and the folder of a row no kept report names, null where none (ADR-486). No label file is among them (ADR-377 §10).
      */
     record Plan(LaunchValues toPass, LaunchValues toKeep, Map<String, String> presets, List<String> destinations,
-            String invocation) {
+            String invocation, Path folder) {
 
         Plan {
             destinations = List.copyOf(destinations);
             invocation = invocation == null ? "" : invocation;
+        }
+
+        /** A plan naming no deliverable folder (ADR-486). */
+        Plan(LaunchValues toPass, LaunchValues toKeep, Map<String, String> presets, List<String> destinations,
+                String invocation) {
+            this(toPass, toKeep, presets, destinations, invocation, null);
         }
 
         /** A plan naming no invocation (ADR-439 §7). */
@@ -662,8 +668,10 @@ final class ControlPanelState {
             case RUN -> ChildCommand.run(runtime.java(), runtime.jar(), now);
             case LABEL -> ChildCommand.label(runtime.java(), runtime.jar(), false, now);
             case LABEL_AUTO -> ChildCommand.label(runtime.java(), runtime.jar(), true, now);
-            case PUBLISH -> ChildCommand.publish(runtime.java(), runtime.jar(), now, plan.destinations(),
-                    plan.invocation());
+            case PUBLISH -> plan.folder() != null
+                    ? ChildCommand.publishDeliverable(runtime.java(), runtime.jar(), now, plan.destinations(),
+                            plan.folder())
+                    : ChildCommand.publish(runtime.java(), runtime.jar(), now, plan.destinations(), plan.invocation());
         };
         return command.withOptions(plan.presets());
     }

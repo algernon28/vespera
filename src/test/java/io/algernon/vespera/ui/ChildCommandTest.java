@@ -245,7 +245,7 @@ class ChildCommandTest {
 
     @Test
     @Story("The control panel starts the jar as shipped")
-    @DisplayName("Only the run, label and publish command lines can be built")
+    @DisplayName("Only the run, label, publish and publish-a-deliverable-folder command lines can be built")
     void onlyRunLabelAndPublishCanBeBuilt() {
         List<String> factories = Arrays.stream(ChildCommand.class.getMethods())
                 .filter(method -> Modifier.isStatic(method.getModifiers()))
@@ -256,8 +256,8 @@ class ChildCommandTest {
 
         claim("no command line is built by a public constructor",
                 () -> assertThat(ChildCommand.class.getConstructors()).isEmpty());
-        claim("and the only ways to build one are label, publish and run",
-                () -> assertThat(factories).containsExactly("label", "publish", "run"));
+        claim("and the only ways to build one are label, publish, publishDeliverable (ADR-486 §6) and run",
+                () -> assertThat(factories).containsExactly("label", "publish", "publishDeliverable", "run"));
     }
 
     private static List<String> with(String... after) {

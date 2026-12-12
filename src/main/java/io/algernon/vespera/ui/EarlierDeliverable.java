@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,7 +29,8 @@ import java.util.regex.Pattern;
  * lock taken and no other file of a tree read (ADR-285 §3, ADR-429 §5). In
  * {@code java.base} alone.
  *
- * @param invocation the id of the newest copy that reached the generation run, which a publish names (ADR-439 §1)
+ * @param invocation the id of the newest copy that reached the generation run, which a publish names (ADR-439 §1);
+ *     empty for a marked folder no kept report names, which a publish names by its folder (ADR-486)
  * @param started that invocation's {@code invocation.started}, as {@code yyyy-MM-dd HH:mm} in the zone given
  * @param corpusRoot that copy's {@code places.corpusRoot} as it holds it
  * @param tree the tree, absolute and normalised, as ADR-439 §3 places it
@@ -64,7 +66,16 @@ public record EarlierDeliverable(String invocation, String started, String corpu
      * listed.
      */
     public static List<EarlierDeliverable> of(Path workingDirectory, ZoneId zone) {
-        return read(workingDirectory, zone).rows();
+        return of(workingDirectory, "", zone);
+    }
+
+    /**
+     * As {@link #of(Path, ZoneId)}, then the marked folders no kept report names: each folder directly under the working
+     * directory's {@code deliverable} folder and the output folder {@code deliverableRoot} as the field holds it, where
+     * it names another folder (ADR-486).
+     */
+    public static List<EarlierDeliverable> of(Path workingDirectory, String deliverableRoot, ZoneId zone) {
+        return read(workingDirectory, deliverableRoot, zone).rows();
     }
 
     /**
@@ -85,14 +96,107 @@ public record EarlierDeliverable(String invocation, String started, String corpu
     }
 
     /** The rows and whether a run's copy is kept, from one reading of the copies; never throws. */
-    static Listing read(Path workingDirectory, ZoneId zone) {
+    static Listing read(Path workingDirectory, String deliverableRoot, ZoneId zone) {
         List<Run> runs;
         try {
             runs = runsOf(workingDirectory);
         } catch (RuntimeException unreadable) {
             return Listing.NONE;
         }
-        return new Listing(rowsOf(workingDirectory, runs, zone), !runs.isEmpty());
+        List<EarlierDeliverable> rows = new ArrayList<>(rowsOf(workingDirectory, runs, zone));
+        rows.addAll(foldersNoReportNames(workingDirectory, deliverableRoot, runs));
+        return new Listing(rows, !runs.isEmpty());
+    }
+
+    /** The marked folders whose run no kept copy reached and that hold a destination's list, in the order of their paths (ADR-486). */
+    private static List<EarlierDeliverable> foldersNoReportNames(Path workingDirectory, String deliverableRoot,
+            List<Run> runs) {
+        try {
+            Set<String> reached = new HashSet<>();
+            for (Run run : runs) {
+                if (run.generationRun() != null) {
+                    reached.add(run.generationRun());
+                }
+            }
+            Path trees = workingDirectory.toAbsolutePath().normalize().resolve("deliverable");
+            Set<Path> folders = new TreeSet<>();
+            try (DirectoryStream<Path> each = Files.newDirectoryStream(trees, Files::isDirectory)) {
+                for (Path folder : each) {
+                    folders.add(folder.toAbsolutePath().normalize());
+                }
+            } catch (IOException | RuntimeException none) {
+                // no deliverable folder, or one that cannot be read
+            }
+            if (deliverableRoot != null && !deliverableRoot.isBlank()
+                    && !ControlPanelState.namesTheSameFolder(deliverableRoot, trees.toString())) {
+                try {
+                    Path named = Path.of(deliverableRoot.strip()).toAbsolutePath().normalize();
+                    if (!alreadyRead(folders, named)) {
+                        folders.add(named);
+                    }
+                } catch (RuntimeException notAPath) {
+                    // not a folder name
+                }
+            }
+            List<EarlierDeliverable> rows = new ArrayList<>();
+            for (Path folder : folders) {
+                String run = generationRunOf(folder);
+                if (run == null || reached.contains(run)) {
+                    continue;
+                }
+                List<String> drawn = ChildCommand.DESTINATIONS.stream()
+                        .filter(each -> Files.isRegularFile(
+                                folder.resolve(each).resolve(ChildCommand.DESTINATION_LISTS.get(each))))
+                        .toList();
+                if (!drawn.isEmpty()) {
+                    rows.add(new EarlierDeliverable("", "", "", folder, drawn, false));
+                }
+            }
+            return rows;
+        } catch (RuntimeException unreadable) {
+            return List.of();
+        }
+    }
+
+    /** Whether {@code named} is, by its real path, one of {@code folders} already read. */
+    private static boolean alreadyRead(Set<Path> folders, Path named) {
+        Path real = realOrNull(named);
+        for (Path each : folders) {
+            if (each.equals(named)) {
+                return true;
+            }
+            if (real != null && real.equals(realOrNull(each))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The real path of {@code folder}, or null where it cannot be read: such a folder is compared by its normalised absolute path alone. */
+    private static Path realOrNull(Path folder) {
+        try {
+            return folder.toRealPath();
+        } catch (IOException | RuntimeException unreal) {
+            return null;
+        }
+    }
+
+    /** The generation run the marker at the top of {@code folder} names, as the jar reads it: null where it is unreadable or lacks either line. */
+    private static String generationRunOf(Path folder) {
+        String markedFor = null;
+        String markedRun = null;
+        try {
+            for (String line : Files.readAllLines(folder.resolve(MARKER_FILE_NAME), StandardCharsets.UTF_8)) {
+                if (line.startsWith(WORKING_DIRECTORY_KEY)) {
+                    markedFor = line.substring(WORKING_DIRECTORY_KEY.length());
+                } else if (line.startsWith(GENERATION_RUN_KEY)) {
+                    markedRun = line.substring(GENERATION_RUN_KEY.length());
+                }
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
+        return markedFor == null ? null : markedRun;
     }
 
     private static List<EarlierDeliverable> rowsOf(Path workingDirectory, List<Run> runs, ZoneId zone) {
@@ -136,6 +240,9 @@ public record EarlierDeliverable(String invocation, String started, String corpu
 
     /** What the row shows: its date, {@code (latest)} where it is, its corpus root, its output folder and what is drawn. */
     public String words() {
+        if (invocation.isEmpty()) {
+            return "no kept report names it — output folder: " + tree + "; drawn: " + String.join(", ", destinations);
+        }
         return started + (latest ? " (latest)" : "") + " — corpus root: " + corpusRoot + "; output folder: " + tree
                 + "; drawn: " + String.join(", ", destinations);
     }

@@ -12,6 +12,8 @@
 
 > **Partly amended — see [ADR-439](0439-a-publish-may-name-an-earlier-run-by-its-invocation-and-the-control-panel-lists-the-earlier-deliverables.md).** Of §4: the boxes are offered for each destination drawn in the tree of the earlier deliverable chosen, or else of the latest, and for one drawn in any run's tree only where no `vespera run`'s report is kept; with one chosen, Publish starts `publish --invocation <id> --to <destinations>`, and asks before it publishes an earlier deliverable than the latest to Confluence or the website. The rest of this record stands.
 
+> **Partly amended — see [ADR-486](0486-earlier-deliverables-lists-a-deliverable-folder-no-kept-report-names-and-publish-names-it-by-its-folder.md).** Of §4, as ADR-439 amended it: with a row of Earlier deliverables chosen that no kept report names, the boxes are that row's destinations and Publish starts `publish --deliverable <folder> --to <destinations>`. The rest of this record stands.
+
 > **Partly amended — see [ADR-487](0487-publish-checks-the-confluence-values-before-the-token-asks-a-missing-email-with-it-and-disables-the-box-for-the-rest.md).** Of §4: Confluence's box is drawn disabled and not ticked where the profile lacks the site, the space or the parent, or names the parent twice, a line beside it saying which key, and is ticked as it is enabled. The rest of this record stands.
 
 - **Date**: 2026-11-05

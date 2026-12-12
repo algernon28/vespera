@@ -1,5 +1,7 @@
 # ADR-484 — A publish may name a deliverable folder, and sends its rendering as it stands, judged by the folder's own files
 
+> **Partly amended — see [ADR-486](0486-earlier-deliverables-lists-a-deliverable-folder-no-kept-report-names-and-publish-names-it-by-its-folder.md).** Of §7, its Keeps line's *the window lists rows read from the kept copies alone*, its Consequences' *The window does not offer it* and the first bullet of *What this does not decide*: Earlier deliverables lists each folder under the working directory's `deliverable` folder, and the deliverable root in use, whose marker names a generation run no kept report reached, and Publish starts `publish --deliverable <folder>` for it after ADR-439 §7's confirmation; `ChildCommand.ARGUMENTS`' row `publish deliverable` has the control `earlier-deliverables`. A folder whose run a kept copy says is not finished is still published from the command line alone. The rest of this record stands.
+
 - **Date**: 2026-12-11
 - **Status**: accepted on 2026-12-11.
 - **Release**: minor
