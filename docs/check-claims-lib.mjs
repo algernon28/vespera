@@ -250,11 +250,12 @@ export function testMethodCount(texts) {
 
 /**
  * Whether a source file under src/test/java is a class measuring the operator's own Confluence site (ADR-489): its name
- * ends in neither Test nor IT, and it is tagged `confluence`. Its methods are not counted toward the reference (§4).
+ * ends in neither Test nor IT and matches none of the names surefire or failsafe take by default (Test*, *Test, *Tests,
+ * *TestCase, IT*, *IT, *ITCase), and it is tagged `confluence`. Its methods are not counted toward the reference (§4).
  */
 export function measuresTheOperatorsSite(fileName, text) {
   const simple = String(fileName).replace(/\.java$/, "");
-  return !/(?:Test|IT)$/.test(simple) && /^\s*@Tag\("confluence"\)/m.test(String(text));
+  return !/^(?:Test|IT)|(?:Test|Tests|TestCase|IT|ITCase)$/.test(simple) && /^\s*@Tag\("confluence"\)/m.test(String(text));
 }
 
 /**

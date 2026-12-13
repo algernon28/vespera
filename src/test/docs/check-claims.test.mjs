@@ -530,6 +530,8 @@ test("a class named neither Test nor IT and tagged confluence measures the opera
   assert.equal(measuresTheOperatorsSite("ATitleDifferingOnlyByCaseOnTheSite.java", tagged), true);
   assert.equal(measuresTheOperatorsSite("PublishUpdatesOneTreeInPlaceIT.java", tagged), false);
   assert.equal(measuresTheOperatorsSite("PublishTest.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("FooTests.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("TestFoo.java", tagged), false);
   assert.equal(measuresTheOperatorsSite("ATitleDifferingOnlyByCaseOnTheSite.java", untagged), false);
 });
 

@@ -22,7 +22,7 @@ A class under `src/test/java` that sends requests to the operator's own Confluen
 
 ### §2. Its name and its tag
 
-Its name ends in neither `Test` nor `IT`, so neither surefire's includes nor failsafe's `*IT` take it. It is tagged `confluence`, as the publish's integration test is, so a run excluding that tag, as CI's does (ADR-320 §6), excludes it even where it is named.
+Its name ends in neither `Test` nor `IT`, and matches none of the names surefire or failsafe take by default (`Test*`, `*Test`, `*Tests`, `*TestCase`, `IT*`, `*IT`, `*ITCase`), so neither surefire's includes nor failsafe's take it. It is tagged `confluence`, as the publish's integration test is, so a run excluding that tag, as CI's does (ADR-320 §6), excludes it even where it is named.
 
 ### §3. Run only where it is named
 
@@ -30,7 +30,7 @@ Neither the unit run nor `verify` runs it. The operator runs it by naming it, wi
 
 ### §4. Not counted
 
-It is not one of ADR-368 §3's integration tests, and `AGENTS.md`'s list of them does not name it. Its methods do not count toward ADR-368 §1's reference of 700 methods annotated as tests: the claims check leaves out a source file whose name ends in neither `Test` nor `IT` and which is tagged `confluence`.
+It is not one of ADR-368 §3's integration tests, and `AGENTS.md`'s list of them does not name it. Its methods do not count toward ADR-368 §1's reference of 700 methods annotated as tests: the claims check leaves out a source file whose name ends in neither `Test` nor `IT`, matches none of the names surefire or failsafe take by default (`Test*`, `*Test`, `*Tests`, `*TestCase`, `IT*`, `*IT`, `*ITCase`), and which is tagged `confluence`.
 
 ### §5. What it asserts
 
@@ -57,6 +57,6 @@ Nothing about the answers it measures: it prints them, in the shape the research
 
 ## Tests
 
-- `docs/check-claims.mjs`'s claim of the suite's size leaves out a class of this kind, by `measuresTheOperatorsSite` in `docs/check-claims-lib.mjs`; `src/test/docs/check-claims.test.mjs` holds the reading on fixtures: a file named neither `Test` nor `IT` and tagged `confluence` is left out, and one named `*IT` tagged `confluence`, one named `*Test`, and one of neither name untagged are not (§4).
+- `docs/check-claims.mjs`'s claim of the suite's size leaves out a class of this kind, by `measuresTheOperatorsSite` in `docs/check-claims-lib.mjs`; `src/test/docs/check-claims.test.mjs` holds the reading on fixtures: a file named neither `Test` nor `IT` nor any other name surefire or failsafe takes by default, and tagged `confluence`, is left out, and one named `*IT` tagged `confluence`, one named `*Test`, one named `*Tests` and one named `Test*`, each tagged `confluence`, and one of neither name untagged are not (§2, §4).
 - `docs/check-claims.mjs`'s claim of the integration tests still holds `AGENTS.md`'s seven against the `*IT` classes on disk, which this kind is not among (§2, §4).
 - `ATitleDifferingOnlyByCaseOnTheSite` itself is skipped, every request unsent, where a variable it needs is unset (§3); it asserts that the pages it made are moved to the trash (§5).
