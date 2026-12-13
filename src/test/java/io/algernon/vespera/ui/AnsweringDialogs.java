@@ -88,6 +88,23 @@ final class AnsweringDialogs implements Dialogs {
         return typed;
     }
 
+    /** A dialog asking for the account's email beside the API token (ADR-487 §3): its title and its sentence. */
+    record EmailAndTokenAsked(String title, String sentence) {
+    }
+
+    /** Every dialog that asked for the email and the token, in order (ADR-487 §3). */
+    final List<EmailAndTokenAsked> emailAndTokenAsked = new CopyOnWriteArrayList<>();
+
+    /** What the next such dialog is answered: the email and the token typed, or empty where it is cancelled. */
+    volatile Optional<Dialogs.EmailAndToken> emailAndTokenTyped = Optional.empty();
+
+    /** Answers {@code Dialogs.emailAndToken} (ADR-487 §3): keeps the dialog asked and gives {@link #emailAndTokenTyped}. */
+    @Override
+    public Optional<Dialogs.EmailAndToken> emailAndToken(String title, String sentence) {
+        emailAndTokenAsked.add(new EmailAndTokenAsked(title, sentence));
+        return emailAndTokenTyped;
+    }
+
     @Override
     public Optional<String> warnAndAsk(String title, String sentence, String initial) {
         warned.add(new Warned(title, sentence, initial));

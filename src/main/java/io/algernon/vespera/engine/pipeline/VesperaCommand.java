@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -820,6 +821,10 @@ public class VesperaCommand implements Callable<Integer> {
      * tree lies is the deliverable root {@code run} draws it at (ADR-276). It mints no run and opens no archive file;
      * what each sends and how is its plugin's.
      *
+     * <p>{@code --deliverable <folder or run>} names one deliverable folder instead (ADR-484): delivered as it stands,
+     * judged by its own files, the generation run its marker names, an unfinished one with a line saying so (§5).
+     * It is refused beside {@code --invocation}.
+     *
      * <p>{@code --invocation <id>} names an earlier invocation of this working directory instead (ADR-439 §1): the
      * rendering delivered is that of the generation run its report copy's {@code arrivedAt} names, in the tree at the
      * output folder that copy's {@code places.deliverableRoot} names, or at the root in use now where it names none
@@ -835,7 +840,7 @@ public class VesperaCommand implements Callable<Integer> {
     @Component
     @Command(name = "publish", description = "Delivers the rendering of the generation run the last vespera run's report copy names in arrivedAt,"
             + " the last one minted only where no such copy is kept, or of the one the invocation named on --invocation"
-            + " reached, to each destination"
+            + " reached, or the one in the folder named on --deliverable, to each destination"
             + " named on --to: the operator's Confluence Cloud site, as the VESPERA_CONFLUENCE_* variables name it,"
             + " or the website folder of the working directory. Bare, it delivers to Confluence.")
     public static class Publish implements Callable<Integer> {
@@ -875,6 +880,14 @@ public class VesperaCommand implements Callable<Integer> {
                         + " run's.")
         private String invocation;
 
+        /** The deliverable folder named, by its path or its generation run's id; none where not given (ADR-484 §1). */
+        @Option(
+                names = "--deliverable",
+                paramLabel = "<folder or run>",
+                description = "Delivers the rendering a deliverable folder holds, named by its path or by the id of the"
+                        + " generation run that drew it, as it stands, in place of the last vespera run's.")
+        private String deliverable;
+
         /**
          * The plugins in the jar, sorted by name as a drawing orders them, of which a bare publish takes the one named
          * {@value #DESTINATION} (ADR-333 §6).
@@ -910,6 +923,7 @@ public class VesperaCommand implements Callable<Integer> {
             databaseDirectory = new WorkingDirectoryOption();
             destinations = new java.util.ArrayList<>();
             invocation = null;
+            deliverable = null;
         }
 
         /** A refusal after the working-directory lock: its line is printed whole, and the report says it, once. */
@@ -944,6 +958,10 @@ public class VesperaCommand implements Callable<Integer> {
                     chosen.add(named.get());
                 }
             }
+            if (deliverable != null && invocation != null) {
+                return refuse("vespera publish takes --deliverable or --invocation, not both.",
+                        CommandLine.ExitCode.USAGE);
+            }
             if (invocation != null && !PublishedInvocation.ID.matcher(invocation).matches()) {
                 return refuse("vespera publish has no invocation " + invocation + ": an invocation is named by its id,"
                         + " as 20261114T083000Z or 20261114T083000Z-2.", CommandLine.ExitCode.USAGE);
@@ -972,6 +990,14 @@ public class VesperaCommand implements Callable<Integer> {
                 }
                 earlier = (Earlier) refusedOrEarlier;
             }
+            Named named = null;
+            if (deliverable != null) {
+                Object refusedOrNamed = namedFolder();
+                if (refusedOrNamed instanceof String line) {
+                    return refuse(line, CommandLine.ExitCode.SOFTWARE);
+                }
+                named = (Named) refusedOrNamed;
+            }
             OperatorLines.info("Report: " + ReportHtml.pathIn(workingDirectoryInUse));
             if (report != null) {
                 report.publishStarts();
@@ -982,10 +1008,21 @@ public class VesperaCommand implements Callable<Integer> {
                     finished = ledger.runs().finishedSteps();
                 }
                 List<Runs.Listed> runs = ledger.runs().listed();
+                if (named != null) {
+                    String run = named.generationRun();
+                    boolean unfinished = runs.stream().anyMatch(listed -> listed.id().equals(run)
+                            && StageModules.GENERATION.stage().equals(listed.stage()))
+                            && !finished.getOrDefault(run, Set.of()).contains(StepNames.GENERATION);
+                    if (unfinished) {
+                        OperatorLines.info("The deliverable at " + named.tree() + " is not finished: it is sent as it"
+                                + " was drawn, each group left unwritten saying so on its page.");
+                    }
+                }
                 boolean anyStopped = false;
                 int ownCode = CommandLine.ExitCode.OK;
                 for (Plugin plugin : chosen) {
-                    int code = deliverTo(plugin, bare, finished, runs, earlier);
+                    int code = named != null ? deliverNamed(plugin, bare, named)
+                            : deliverTo(plugin, bare, finished, runs, earlier);
                     anyStopped |= code != CommandLine.ExitCode.OK;
                     if (ownCode == CommandLine.ExitCode.OK && code != CommandLine.ExitCode.OK
                             && code != CommandLine.ExitCode.SOFTWARE) {
@@ -1104,6 +1141,61 @@ public class VesperaCommand implements Callable<Integer> {
                 report.destinationEnds(plugin.name(), "delivered", outcome.closingLine());
             }
             return CommandLine.ExitCode.OK;
+        }
+
+        /** What a publish naming a deliverable folder delivers, once its refusals are passed (ADR-484 §1). */
+        private record Named(Path tree, String generationRun) {}
+
+        /** The folder named and the run its marker names, or the line refusing it as a {@link String} (ADR-484 §3). */
+        private Object namedFolder() {
+            String nameAnother = " Name another, or publish without --deliverable.";
+            String value = deliverable.strip();
+            Path tree;
+            if (value.matches("[0-9a-f]{64}")) {
+                Path inDefault = DeliverableRoot.UNNAMED.treeOf(workingDirectoryInUse, value).toAbsolutePath().normalize();
+                if (DeliverableRoot.UNNAMED.standingFor(workingDirectoryInUse, value) == DeliverableRoot.Standing.STANDS) {
+                    tree = inDefault;
+                } else if (deliverableRoot != DeliverableRoot.UNNAMED
+                        && deliverableRoot.standingFor(workingDirectoryInUse, value) == DeliverableRoot.Standing.STANDS) {
+                    tree = deliverableRoot.treeOf(workingDirectoryInUse, value).toAbsolutePath().normalize();
+                } else {
+                    Path defaultFolder = DeliverableRoot.UNNAMED.folderOf(workingDirectoryInUse)
+                            .toAbsolutePath().normalize();
+                    Path namedFolder = deliverableRoot.folderOf(workingDirectoryInUse).toAbsolutePath().normalize();
+                    return "vespera publish sent nothing: no deliverable folder " + value + " stands in "
+                            + defaultFolder + (namedFolder.equals(defaultFolder) ? "" : " or at " + namedFolder)
+                            + "." + nameAnother;
+                }
+            } else {
+                try {
+                    tree = Path.of(value).toAbsolutePath().normalize();
+                } catch (InvalidPathException notAPath) {
+                    return "vespera publish sent nothing: " + value + " is no folder that is there." + nameAnother;
+                }
+                if (!Files.isDirectory(tree)) {
+                    return "vespera publish sent nothing: " + tree + " is no folder that is there." + nameAnother;
+                }
+            }
+            Optional<String> run = DeliverableRoot.UNNAMED.generationRunOf(tree);
+            if (run.isEmpty()) {
+                return "vespera publish sent nothing: " + tree + " holds no " + DeliverableRoot.MARKER_FILE_NAME
+                        + " naming the run that drew it, so it is no deliverable folder." + nameAnother;
+            }
+            return new Named(tree, run.get());
+        }
+
+        /** Delivers {@code plugin}'s rendering in the folder named, refused where it holds none (ADR-484 §4). */
+        private int deliverNamed(Plugin plugin, boolean bare, Named named) {
+            Path rendering = named.tree().resolve(plugin.name());
+            if (!Files.isRegularFile(rendering.resolve(plugin.listName()))
+                    && !Files.isRegularFile(rendering.resolve(Plugin.DRAWING_STATE_FILE_NAME))) {
+                return stopped(plugin, (bare
+                                ? "vespera publish sent nothing: "
+                                : "vespera publish sent nothing to " + plugin.name() + ": ")
+                        + named.tree() + " holds no " + (bare ? "Confluence" : plugin.name()) + " rendering."
+                        + " Name another, or publish without --deliverable.");
+            }
+            return deliverRendering(plugin, rendering, named.generationRun());
         }
 
         /**

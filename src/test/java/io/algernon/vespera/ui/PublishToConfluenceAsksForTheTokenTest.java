@@ -42,12 +42,17 @@ import org.junit.jupiter.api.io.TempDir;
  * blank title, saves nothing and starts nothing. The child is {@link ATitleCheckingChildForTests}, which reads the title
  * in {@code profile.yaml} as the jar does and exits as the jar would. The warning stays as it was, and the ending panel
  * records the ending beside it as it records any other (ADR-417 §6).
+ *
+ * <p>Each profile here names every Confluence value a publish reads, so that Confluence's box is enabled and the token
+ * alone is asked for (ADR-487): {@code PublishChecksTheConfluenceValuesBeforeTheTokenTest} holds what a value missing
+ * does.
  */
 @Epic("Operation")
 @Feature("The control panel")
 @Link(name = "ADR-359", url = Adr.THE_PUBLISH_READS_ITS_CONFLUENCE_VALUES_FROM_THE_PROFILE_AND_THE_CONTROL_PANEL_PASSES_THE_TOKEN, type = "adr")
 @Link(name = "ADR-345", url = Adr.THE_COCKPIT_REPLACES_THE_BROWSER_CONTROL_PANEL_AND_ITS_TREE_WRITES_THE_FOLDERS_NOT_WALKED, type = "adr")
 @Link(name = "ADR-292", url = Adr.THE_CONTROL_PANEL_REMEMBERS_ITS_LAUNCH_VALUES, type = "adr")
+@Link(name = "ADR-487", url = Adr.PUBLISH_CHECKS_THE_CONFLUENCE_VALUES_BEFORE_THE_TOKEN, type = "adr")
 class PublishToConfluenceAsksForTheTokenTest {
 
     /** A generation run's folder, as the trees under the working directory's {@code deliverable} folder are named. */
@@ -63,6 +68,13 @@ class PublishToConfluenceAsksForTheTokenTest {
 
     /** The space's key the profile names. */
     private static final String SPACE = "KT";
+
+    /** The site's address, the parent's title and the account's email the profile names besides, synthetic. */
+    private static final String SITE = "https://example.atlassian.net";
+
+    private static final String PARENT_TITLE = "Release notes";
+
+    private static final String EMAIL = "someone@example.com";
 
     /** The provenance the profile states for the two values the test writes in it. */
     private static final String THE_TESTS_PROVENANCE = "set by the test";
@@ -94,6 +106,7 @@ class PublishToConfluenceAsksForTheTokenTest {
     void theTokenTypedReachesTheChildAndIsWrittenNowhere(@TempDir Path folder) throws Exception {
         Path workingDirectory = Files.createDirectories(folder.resolve("working"));
         aListAt(workingDirectory.resolve("deliverable").resolve(A_RUN).resolve("confluence"), "pages.json");
+        aProfileTitling(workingDirectory, PARENT_TITLE);
         ControlPanelState state = aStateOver(folder, workingDirectory, new ChildRuntime(java(), tokenCheckingJar()));
 
         List<String> asked;
@@ -102,7 +115,7 @@ class PublishToConfluenceAsksForTheTokenTest {
         List<String> shown;
         try (WindowForTests window = WindowForTests.shown(state)) {
             window.dialogs.typed = Optional.of(TOKEN);
-            window.awaiting(PublishToConfluenceAsksForTheTokenTest::boxes, drawn -> drawn.contains("confluence"));
+            window.awaiting(PublishToConfluenceAsksForTheTokenTest::confluenceEnabledAndTicked, ready -> ready);
             window.act(root -> WindowForTests.node(root, "publish", Button.class).fire());
             ended = WindowForTests.within(() -> state.ending().isPresent());
             ending = state.ending();
@@ -152,7 +165,7 @@ class PublishToConfluenceAsksForTheTokenTest {
         try (WindowForTests window = WindowForTests.shown(state)) {
             window.dialogs.typed = Optional.of(TOKEN);
             window.dialogs.entered = Optional.of(ATitleCheckingChildForTests.TITLE_ENTERED);
-            window.awaiting(PublishToConfluenceAsksForTheTokenTest::boxes, drawn -> drawn.contains("confluence"));
+            window.awaiting(PublishToConfluenceAsksForTheTokenTest::confluenceEnabledAndTicked, ready -> ready);
             window.act(root -> WindowForTests.node(root, "publish", Button.class).fire());
             endedAgain = WindowForTests.within(() -> state.ending().filter(
                     ended -> ended.exitCode() != ATitleCheckingChildForTests.NO_PAGE_SO_TITLED).isPresent());
@@ -166,9 +179,11 @@ class PublishToConfluenceAsksForTheTokenTest {
                 () -> assertThat(warned).containsExactly(new AnsweringDialogs.Warned(WARNING_TITLE, WARNING_OF_NO_PAGE,
                         ATitleCheckingChildForTests.TITLE_OF_NO_PAGE)));
         claim("profile.yaml now states the title entered as the parent's, saved as set in the control panel, and the"
-                        + " space as it was",
+                        + " site, the space and the email as they were",
                 () -> assertThat(ProfileEdit.read(Files.readString(profile, StandardCharsets.UTF_8))).isEqualTo(Map.of(
+                        ProfileKey.CONFLUENCE_BASE_URL, new ProfileEdit.Stated(SITE, THE_TESTS_PROVENANCE),
                         ProfileKey.CONFLUENCE_SPACE_KEY, new ProfileEdit.Stated(SPACE, THE_TESTS_PROVENANCE),
+                        ProfileKey.CONFLUENCE_EMAIL, new ProfileEdit.Stated(EMAIL, THE_TESTS_PROVENANCE),
                         ProfileKey.CONFLUENCE_FOLDER_TITLE, new ProfileEdit.Stated(
                                 ATitleCheckingChildForTests.TITLE_ENTERED, SET_IN_THE_CONTROL_PANEL))));
         claim("the token was asked for again, once for each publish started",
@@ -198,7 +213,7 @@ class PublishToConfluenceAsksForTheTokenTest {
         List<String> asked;
         try (WindowForTests window = WindowForTests.shown(state)) {
             window.dialogs.typed = Optional.of(TOKEN);
-            window.awaiting(PublishToConfluenceAsksForTheTokenTest::boxes, drawn -> drawn.contains("confluence"));
+            window.awaiting(PublishToConfluenceAsksForTheTokenTest::confluenceEnabledAndTicked, ready -> ready);
             for (Optional<String> answer : List.of(Optional.<String>empty(), Optional.of("   "))) {
                 int before = window.dialogs.warned.size();
                 window.dialogs.entered = answer;
@@ -234,6 +249,12 @@ class PublishToConfluenceAsksForTheTokenTest {
                 () -> assertThat(asked).hasSize(2));
         claim("and profile.yaml is byte for byte as the test wrote it",
                 () -> assertThat(Files.readAllBytes(profile)).isEqualTo(asWritten));
+    }
+
+    /** Whether Confluence's box is drawn, enabled and ticked, the profile naming every value a publish reads (ADR-487 §2). */
+    private static boolean confluenceEnabledAndTicked(Parent root) {
+        return boxes(root).contains("confluence") && HeadlessToolkit.nodeWithId(root, "publish-to-confluence")
+                .map(CheckBox.class::cast).filter(box -> !box.isDisabled() && box.isSelected()).isPresent();
     }
 
     /** The destinations of the boxes {@code publish-to} holds, ticked or not, in order. */
@@ -295,12 +316,15 @@ class PublishToConfluenceAsksForTheTokenTest {
     }
 
     /**
-     * The working directory's {@code profile.yaml}, naming the space {@link #SPACE} and the parent by {@code title},
-     * each with {@link #THE_TESTS_PROVENANCE}, as the Profile window writes a value.
+     * The working directory's {@code profile.yaml}, naming the site {@link #SITE}, the space {@link #SPACE}, the parent by
+     * {@code title} and the email {@link #EMAIL}, each with {@link #THE_TESTS_PROVENANCE}, as the Profile window writes a
+     * value: every value a publish reads, so that Confluence's box is enabled (ADR-487 §2) and no email is asked (§3).
      */
     private static Path aProfileTitling(Path workingDirectory, String title) throws IOException {
-        String text = ProfileEdit.rewrite(Optional.empty(), ProfileKey.CONFLUENCE_SPACE_KEY, SPACE, THE_TESTS_PROVENANCE);
+        String text = ProfileEdit.rewrite(Optional.empty(), ProfileKey.CONFLUENCE_BASE_URL, SITE, THE_TESTS_PROVENANCE);
+        text = ProfileEdit.rewrite(Optional.of(text), ProfileKey.CONFLUENCE_SPACE_KEY, SPACE, THE_TESTS_PROVENANCE);
         text = ProfileEdit.rewrite(Optional.of(text), ProfileKey.CONFLUENCE_FOLDER_TITLE, title, THE_TESTS_PROVENANCE);
+        text = ProfileEdit.rewrite(Optional.of(text), ProfileKey.CONFLUENCE_EMAIL, EMAIL, THE_TESTS_PROVENANCE);
         return Files.writeString(workingDirectory.resolve(ProfileEdit.FILE_NAME), text, StandardCharsets.UTF_8);
     }
 

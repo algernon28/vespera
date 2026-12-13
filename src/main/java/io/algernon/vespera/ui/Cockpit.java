@@ -171,6 +171,13 @@ final class Cockpit implements AutoCloseable {
     private final Map<String, TitledPane> sections = new LinkedHashMap<>();
     private final Map<String, LaunchField> fields = new LinkedHashMap<>();
     private final HBox publishTo = new HBox();
+    /** Why the box of Confluence cannot be ticked, shown only while it cannot (ADR-487 §2). */
+    private final SelectableText.Line confluenceMissing = SelectableText.line("");
+    /** The values profile.yaml states as the window last drew them (ADR-487 §1), and whether the box was last left disabled. */
+    private Map<ProfileKey, ProfileEdit.Stated> statedNow = Map.of();
+    private boolean confluenceBlocked;
+    /** Whether {@link #statedNow} is the working directory's own: false from its choice to its first snapshot (ADR-487 §2). */
+    private boolean statedDrawn;
     private final SelectableText.Wrapping seedOutcome = SelectableText.wrapping("");
     private final WorkingFolders folders = new WorkingFolders(this::workingDirectory, this::corpusRoot);
     private final ProgressCharts charts = new ProgressCharts();
@@ -214,6 +221,8 @@ final class Cockpit implements AutoCloseable {
     private final Button earlierDeliverablesClear = new Button("Clear the choice");
     /** The working directory the list was last read for; null before the first reading (ADR-439 §6). */
     private Optional<Path> earlierRead;
+    /** The root text of the working directory the list was last read for, as typed; empty before the first reading (ADR-439 §6). */
+    private String earlierReadRoot = "";
     /** Whether the working directory read keeps a copy of a {@code vespera run}'s report, as Publish's boxes then follow the rows (ADR-439 §7). */
     private boolean keepsARun;
     /** Set while the list is read again, so that clearing its selection is not a choice. */
@@ -366,7 +375,10 @@ final class Cockpit implements AutoCloseable {
         actions.getChildren().addAll(runWrapper, captioned(stop, "Stops the running invocation. Asks first."),
                 captioned(startDocker, START_DOCKERS_CAPTION),
                 captioned(shutDownDocker, "Stops the containers, then Docker and every other container it runs. Asks first."),
-                publishTo);
+                publishTo, confluenceMissing);
+        confluenceMissing.setId("confluence-missing");
+        confluenceMissing.setVisible(false);
+        confluenceMissing.setManaged(false);
         actions.setId("actions");
         actions.getStyleClass().add("actions");
         VBox actionCard = new VBox(actions, wanted.node());
@@ -558,8 +570,9 @@ final class Cockpit implements AutoCloseable {
                 .map(CheckBox.class::cast).filter(CheckBox::isSelected)
                 .map(box -> box.getId().substring("publish-to-".length())).toList();
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
+        boolean byFolder = chosen != null && chosen.invocation().isEmpty();
         return new ControlPanelState.Plan(valuesOf(passed, seed), valuesOf(kept, seed), passedOptions, ticked,
-                chosen == null ? "" : chosen.invocation());
+                chosen == null ? "" : chosen.invocation(), byFolder ? chosen.tree() : null);
     }
 
     /** Draws a box for each destination whose rendering is drawn, Confluence's ticked and the others not, as each is added (ADR-345 §4). */
@@ -584,7 +597,41 @@ final class Cockpit implements AutoCloseable {
             boxes.add(box);
         }
         publishTo.getChildren().setAll(boxes);
+        checkTheConfluenceBox();
         showCommandLines();
+    }
+
+    private Map<ProfileKey, ProfileEdit.Stated> snapshotStated() {
+        return statedNow;
+    }
+
+    /**
+     * Disables and unticks the box of Confluence while the site, the space or the parent is missing or the parent is
+     * named twice, with the line saying why beside it; ticks it as it becomes enabled again (ADR-487 §2). Until the
+     * first snapshot of the working directory chosen is drawn the box is disabled and not ticked and the line hidden,
+     * the values held being the directory's before (ADR-469 §8, ADR-487 §2).
+     */
+    private void checkTheConfluenceBox() {
+        ConfluenceValuesCheck check = ConfluenceValuesCheck.of(statedNow);
+        boolean blocked = !statedDrawn || check.boxCannotBeTicked();
+        Node box = publishTo.getChildren().stream().filter(each -> "publish-to-confluence".equals(each.getId()))
+                .findFirst().orElse(null);
+        if (box instanceof CheckBox confluence) {
+            confluence.setDisable(blocked);
+            if (blocked) {
+                confluence.setSelected(false);
+            } else if (confluenceBlocked) {
+                confluence.setSelected(true);
+            }
+            confluenceBlocked = blocked;
+        } else {
+            blocked = false;
+            confluenceBlocked = false;
+        }
+        boolean saysWhy = blocked && statedDrawn;
+        confluenceMissing.setText(saysWhy ? check.line() : "");
+        confluenceMissing.setVisible(saysWhy);
+        confluenceMissing.setManaged(saysWhy);
     }
 
     private static LaunchValues valuesOf(Map<String, String> by, String lastSeedFolder) {
@@ -605,26 +652,56 @@ final class Cockpit implements AutoCloseable {
         ControlPanelState.Plan plan = plan();
         Optional<String> token = Optional.empty();
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
-        boolean toConfluence = plan.destinations().contains("confluence");
+        // never before the first snapshot of the working directory chosen is drawn (ADR-469 §8, ADR-487 §2)
+        boolean toConfluence = statedDrawn && plan.destinations().contains("confluence");
         boolean toTheWebsite = plan.destinations().contains("website");
-        if (kind == ControlPanelState.Start.PUBLISH && chosen != null && !chosen.latest()
+        boolean byFolder = chosen != null && chosen.invocation().isEmpty();
+        if (kind == ControlPanelState.Start.PUBLISH && chosen != null && (byFolder || !chosen.latest())
                 && (toConfluence || toTheWebsite)) {
             // an earlier deliverable replaces what is published, and is asked once, before the token (ADR-439 §7)
             String where = toConfluence && toTheWebsite ? "Confluence and the website"
                     : toConfluence ? "Confluence" : "the website";
-            if (!dialogs.confirm("Publish an earlier deliverable", "The deliverable of " + chosen.started()
-                    + " replaces what is published to " + where + ", and what it does not hold is taken off there.",
-                    "Publish", "Cancel")) {
+            String sentence = byFolder
+                    ? "The deliverable in " + chosen.tree() + ", which no kept report names, is sent as it was drawn,"
+                            + " its writing finished or not, and replaces what is published to " + where
+                            + "; what it does not hold is taken off there."
+                    : "The deliverable of " + chosen.started() + " replaces what is published to " + where
+                            + ", and what it does not hold is taken off there.";
+            if (!dialogs.confirm("Publish an earlier deliverable", sentence, "Publish", "Cancel")) {
                 say(words + " is not started: it was cancelled");
                 return;
             }
         }
         if (kind == ControlPanelState.Start.PUBLISH && toConfluence) {
-            token = dialogs.masked("Publish to Confluence", "The API token of the Confluence account, which is passed"
-                    + " to this publish alone and kept nowhere:").filter(typed -> !typed.isBlank());
-            if (token.isEmpty()) {
-                say(words + " is not started: no API token was typed");
-                return;
+            ConfluenceValuesCheck check = ConfluenceValuesCheck.of(snapshotStated());
+            if (check.onlyTheEmailIsMissing()) {
+                // the email is asked beside the token and saved as confluenceEmail (ADR-487 §3)
+                Optional<Dialogs.EmailAndToken> typed = dialogs.emailAndToken("Publish to Confluence",
+                        "profile.yaml names no email for the Confluence account. Type the account's email, which is"
+                                + " saved as confluenceEmail in the Profile window, and its API token, which is passed to"
+                                + " this publish alone and kept nowhere:")
+                        .filter(both -> both.email() != null && !both.email().isBlank() && both.token() != null
+                                && !both.token().isBlank());
+                if (typed.isEmpty()) {
+                    say(words + " is not started: the email and the API token were not both typed");
+                    return;
+                }
+                Optional<Path> folder = workingDirectory();
+                Optional<String> refusal = folder.isEmpty() ? Optional.of(words + " is not started: no working directory")
+                        : saveTheEmail(folder.get(), typed.get().email().strip());
+                loadFiles();
+                if (refusal.isPresent()) {
+                    say(refusal.get());
+                    return;
+                }
+                token = Optional.of(typed.get().token());
+            } else {
+                token = dialogs.masked("Publish to Confluence", "The API token of the Confluence account, which is passed"
+                        + " to this publish alone and kept nowhere:").filter(typed -> !typed.isBlank());
+                if (token.isEmpty()) {
+                    say(words + " is not started: no API token was typed");
+                    return;
+                }
             }
         }
         Optional<String> refusal = state.start(kind, plan, token, stored);
@@ -709,24 +786,33 @@ final class Cockpit implements AutoCloseable {
 
     /** Saves {@code title} as confluenceFolderTitle as the Profile window saves a key; a title as the file states it is not written. */
     private Optional<String> saveTheTitle(Path folder, String title) {
+        return saveTheValue(folder, ProfileKey.CONFLUENCE_FOLDER_TITLE, title);
+    }
+
+    /** Saves {@code email} as confluenceEmail the same way (ADR-487 §3). */
+    private Optional<String> saveTheEmail(Path folder, String email) {
+        return saveTheValue(folder, ProfileKey.CONFLUENCE_EMAIL, email);
+    }
+
+    private Optional<String> saveTheValue(Path folder, ProfileKey key, String title) {
         Optional<ProfileEdit.Stated> inFile;
         try {
-            inFile = Optional.ofNullable(ProfileRow.statedIn(folder).get(ProfileKey.CONFLUENCE_FOLDER_TITLE));
+            inFile = Optional.ofNullable(ProfileRow.statedIn(folder).get(key));
         } catch (IOException | RuntimeException unreadable) {
             return Optional.of(unreadable.getMessage() == null ? ProfileEdit.FILE_NAME + " cannot be read"
                     : unreadable.getMessage());
         }
-        Optional<String> provenance = ProfileEdit.provenanceToSave(ProfileKey.CONFLUENCE_FOLDER_TITLE, title, inFile);
+        Optional<String> provenance = ProfileEdit.provenanceToSave(key, title, inFile);
         if (provenance.isEmpty()) {
             return Optional.empty();
         }
-        Optional<String> refused = ProfileEdit.refusalOfSave(ProfileKey.CONFLUENCE_FOLDER_TITLE, title,
+        Optional<String> refused = ProfileEdit.refusalOfSave(key, title,
                 provenance.get(), inFile, Optional.empty());
         if (refused.isPresent()) {
             return refused;
         }
         return state.write(folder, ProfileEdit.FILE_NAME, current -> ProfileEdit.rewrite(current,
-                ProfileKey.CONFLUENCE_FOLDER_TITLE, title, provenance.get()));
+                key, title, provenance.get()));
     }
 
     /** Stop is confirmed with the one sentence a stop is confirmed by (ADR-278 §6); the child is stopped only on the answer that goes on. */
@@ -1308,6 +1394,11 @@ final class Cockpit implements AutoCloseable {
         LaunchField corpus = launchField("vespera.corpus-root", true, false);
         LaunchField working = launchField("vespera.working-dir", true, true);
         LaunchField deliverable = launchField("vespera.deliverable-root", true, true);
+        deliverable.input.textProperty().addListener((observed, was, now) -> {
+            if (earlierRead != null) {
+                readEarlierDeliverables();
+            }
+        });
         corpus.input.textProperty().addListener((observed, was, now) -> {
             where();
         });
@@ -1445,7 +1536,9 @@ final class Cockpit implements AutoCloseable {
      */
     private void readEarlierDeliverables() {
         Optional<Path> folder = workingDirectory();
+        String root = fields.get("vespera.deliverable-root").text();
         earlierRead = folder;
+        earlierReadRoot = root;
         long reading = ++earlierReading;
         // emptied at once, so that no row of the folder read before stays chosen while this reading is out
         readingEarlier = true;
@@ -1458,7 +1551,7 @@ final class Cockpit implements AutoCloseable {
         }
         Thread.ofPlatform().daemon().name("the control panel reads the earlier deliverables").start(() -> {
             EarlierDeliverable.Listing listing = folder
-                    .map(each -> EarlierDeliverable.read(each, ZoneId.systemDefault()))
+                    .map(each -> EarlierDeliverable.read(each, root, ZoneId.systemDefault()))
                     .orElse(EarlierDeliverable.Listing.NONE);
             Platform.runLater(() -> showEarlierDeliverables(reading, listing));
         });
@@ -1486,12 +1579,12 @@ final class Cockpit implements AutoCloseable {
      * latest; as ADR-345 §4 has it only where no copy of a {@code vespera run}'s report is kept.
      */
     private List<String> offeredDestinations() {
-        if (!keepsARun) {
-            return renderingsNow;
-        }
         EarlierDeliverable chosen = earlierDeliverables.getSelectionModel().getSelectedItem();
         if (chosen != null) {
             return chosen.destinations();
+        }
+        if (!keepsARun) {
+            return renderingsNow;
         }
         return earlierDeliverables.getItems().stream().filter(EarlierDeliverable::latest).findFirst()
                 .map(EarlierDeliverable::destinations).orElse(List.of());
@@ -1927,6 +2020,10 @@ final class Cockpit implements AutoCloseable {
         drawnCharts = -1;
         drawnEffective = -1;
         drawnEnding = -1;
+        // the values held are the directory's before: nothing is asked or saved from them (ADR-469 §8, ADR-487 §2)
+        statedNow = Map.of();
+        statedDrawn = false;
+        checkTheConfluenceBox();
         disableTheWorkingDirectorysPanes(true);
     }
 
@@ -2064,7 +2161,8 @@ final class Cockpit implements AutoCloseable {
         showModelsInForce(snapshot.models());
         readFieldValues();
         showEnablement();
-        if (earlierRead == null || !earlierRead.equals(workingDirectory())) {
+        if (earlierRead == null || !earlierRead.equals(workingDirectory())
+                || !earlierReadRoot.equals(fields.get("vespera.deliverable-root").text())) {
             readEarlierDeliverables();
         }
         List<String> drawnDestinations = offeredDestinations();
@@ -2075,6 +2173,9 @@ final class Cockpit implements AutoCloseable {
             actions.getChildren().remove(publish);
         }
         drawDestinations(drawnDestinations);
+        statedNow = snapshot.files().stated();
+        statedDrawn = true;
+        checkTheConfluenceBox();
         // the parts the reader read again, in the order a choice of another working directory has them drawn (ADR-404 §2)
         if (snapshot.effective().read() != drawnEffective) {
             drawnEffective = snapshot.effective().read();

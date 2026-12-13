@@ -363,8 +363,11 @@
                       the one value that turns virtual threads off here: one the JDK does not know is read as its default).
                       The tests' Java runs in English as used in the United States whatever the machine's locale, so a
                       text JavaFX or the JDK localizes reads the same on every machine (ADR-386).
+                      The fork's heap is 2 GB on every machine, not a quarter of the machine's memory: the whole unit run
+                      passes in 1 GB with at most eight test contexts cached, which src/test/resources/spring.properties
+                      bounds, and the heap is twice that (ADR-488).
                     -->
-                    <argLine>-javaagent:"${settings.localRepository}/org/aspectj/aspectjweaver/${aspectj.version}/aspectjweaver-${aspectj.version}.jar" -Djdk.internal.httpclient.tcp.selector.useVirtualThreads=never -Duser.language=en -Duser.country=US --enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>-javaagent:"${settings.localRepository}/org/aspectj/aspectjweaver/${aspectj.version}/aspectjweaver-${aspectj.version}.jar" -Djdk.internal.httpclient.tcp.selector.useVirtualThreads=never -Duser.language=en -Duser.country=US --enable-native-access=ALL-UNNAMED -Xmx2g</argLine>
                     <excludes>
                         <exclude>**/*IT.java</exclude>
                     </excludes>

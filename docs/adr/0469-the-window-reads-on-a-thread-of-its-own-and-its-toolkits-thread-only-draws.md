@@ -8,6 +8,8 @@
 
 > **Partly amended — see [ADR-476](0476-the-windows-own-child-holding-the-folders-draws-no-holder-row-in-the-preflight-section.md).** Of §4: in each look the look at the child is taken before the holder lines are read, so that a line of the window's own child is never read held beside a look finding that child ended. The rest of this record stands.
 
+> **Partly amended — see [ADR-487](0487-publish-checks-the-confluence-values-before-the-token-asks-a-missing-email-with-it-and-disables-the-box-for-the-rest.md).** Of §8: as another working directory is chosen, Confluence's box beside Publish is disabled and not ticked, and the line `confluence-missing` hidden, until a snapshot of that act is drawn, so that no email is asked for or saved into the working directory chosen from the profile of the one before it. The rest of this record stands.
+
 - **Date**: 2026-12-07
 - **Status**: accepted on 2026-12-07.
 - **Release**: minor
