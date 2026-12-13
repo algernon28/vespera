@@ -35,7 +35,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { adrCollisionClaim, adrOrderClaim, agentsMdSize, readsTrackerState, reconcileRetired, retiredNames, sharedNumbers, slugClaim, suiteSizeClaim } from "./check-claims-lib.mjs";
+import { adrCollisionClaim, adrOrderClaim, agentsMdSize, measuresTheOperatorsSite, readsTrackerState, reconcileRetired, retiredNames, sharedNumbers, slugClaim, suiteSizeClaim } from "./check-claims-lib.mjs";
 import { branchName as currentBranch, fetchOrigin, readBranches, readPullRequests, run as runCommand } from "./adr-numbers-read.mjs";
 
 const AGENTS = "AGENTS.md";
@@ -853,14 +853,18 @@ function markerPattern(source, whole = false) {
 
 // ADR-368, as ADR-369 amends it: the Java suite is kept near 700 tests, a reference and not a limit, so a count past it
 // is a warning and fails nothing. What is counted here is the methods annotated as tests, each once; a parameterized
-// test's cases, which surefire counts one by one, are not, so this is the floor of what a build runs.
+// test's cases, which surefire counts one by one, are not, so this is the floor of what a build runs. A class measuring
+// the operator's own Confluence site is not counted: neither phase runs it (ADR-489 §4).
 {
   const NAME = "the suite's size";
   const texts = [];
   (function walk(dir) {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (e.isDirectory()) walk(join(dir, e.name));
-      else if (e.name.endsWith(".java")) texts.push(readFileSync(join(dir, e.name), "utf8"));
+      else if (e.name.endsWith(".java")) {
+        const text = readFileSync(join(dir, e.name), "utf8");
+        if (!measuresTheOperatorsSite(e.name, text)) texts.push(text);
+      }
     }
   })(TEST);
   results.push({ name: NAME, ...suiteSizeClaim({ texts, dir: TEST }) });

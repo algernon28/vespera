@@ -3737,6 +3737,17 @@ public final class Adr {
     public static final String THE_UNIT_RUNS_HEAP_IS_STATED_AND_ITS_CONTEXT_CACHE_BOUNDED = FILE
             + "0488-the-unit-runs-heap-is-two-gigabytes-and-its-test-context-cache-holds-eight.md";
 
+    /**
+     * ADR-489 -- a class measuring how the operator's own Confluence site answers is a third kind of test, neither a
+     * unit test nor an integration test: named with neither a Test nor an IT suffix and matching none of the names
+     * surefire or failsafe take by default (Test*, *Test, *Tests, *TestCase, IT*, *IT, *ITCase), tagged confluence, run
+     * by neither the unit run nor verify but only where named by -Dtest, not counted among ADR-368's integration tests
+     * nor toward its reference, asserting nothing of the site's answers but that its pages are moved to the trash
+     * (amends ADR-368 section 3).
+     */
+    public static final String A_CLASS_MEASURING_THE_OPERATORS_SITE_IS_A_THIRD_KIND_OF_TEST = FILE
+            + "0489-a-class-measuring-the-operators-confluence-site-is-a-third-kind-of-test-run-only-where-it-is-named.md";
+
     private Adr() {
     }
 }

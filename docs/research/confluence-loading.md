@@ -338,3 +338,28 @@ caps differently.
 "Whether the request cap reaches a multipart file": no cap up to 10 MiB [Cloud]. The 5,242,880-byte figure (§2.6)
 did not hold on this site. Left open: whether Cloud takes `PUT` on files, whether `/wiki/` follows the cloudId,
 CONFCLOUD-66773's number, and anything on Data Center.
+
+**Pending: titles differing only by letter case ([#1025](https://github.com/algernon28/vespera/issues/1025)).**
+Row 5 tried a second page with the same title, not one differing only by letter case. Rows 9 to 12 wait on the
+operator's run, against their own Cloud site, of `ATitleDifferingOnlyByCaseOnTheSite` (under
+`src/test/java/io/algernon/vespera/publish/confluence/`): whether `POST /wiki/api/v2/pages` (9) and
+`PUT /wiki/api/v2/pages/{id}` (10) take or refuse `vespera_it` beside `Vespera_IT`, `é` beside `É` and `ä` beside
+`Ä`, and whether v2's `?title=` (11) and CQL's `title = "…"` (12) answer the page whose title differs only by case.
+It makes synthetic pages under one page under the parent a publish would use, moves every one to the trash at the
+end, a page whose id never reached it found among that page's children, and prints the four rows in this table's
+shape, also writing them to `target/titles-differing-only-by-case.md`. Row 10 renames each page first to a title no
+page holds, and is not measured for a pair where that is refused. ADR-480 compares a root page's titles character
+for character and leaves the create and the search unmeasured ("What this does not decide", a site that compares
+titles regardless of case); a decision on that is to rest on these rows once they are pasted here. Neither
+`./mvnw test` nor `./mvnw verify` runs it, and it is skipped where a variable is unset: it is the first of
+[ADR-489](../adr/0489-a-class-measuring-the-operators-confluence-site-is-a-third-kind-of-test-run-only-where-it-is-named.md)'s
+third kind of test, a class measuring the operator's own site, which asserts nothing of the site's answers, only that
+the pages it made are moved to the trash. With the variables of a publish on the command line set in the shell (run the working directory's
+`confluence-env.sh`, or `confluence-env.ps1`), from the repository's root:
+
+```
+./mvnw test -Dtest='ATitleDifferingOnlyByCaseOnTheSite' -Dmaven.test.redirectTestOutputToFile=false
+```
+
+On Windows it is `.\mvnw.cmd test "-Dtest=ATitleDifferingOnlyByCaseOnTheSite" "-Dmaven.test.redirectTestOutputToFile=false"`,
+the quotes kept.

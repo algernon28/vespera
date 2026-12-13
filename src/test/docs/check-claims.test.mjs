@@ -15,7 +15,8 @@
 // rows of docs/adr/README.md and of the constants of Adr.java (ADR-363 §2) is held on fixtures by adrOrderClaim, and on
 // this tree by the claim's line, against the rows and constants the test counts itself. The suite's size against its
 // reference of 700 methods annotated as tests (suiteSizeClaim, ADR-369), and the reading of docs/retired-tests.txt against the names the
-// records' Tests sections yield as missing (retiredNames, reconcileRetired), are held on fixtures (ADR-368).
+// records' Tests sections yield as missing (retiredNames, reconcileRetired), are held on fixtures (ADR-368), and so is
+// which class the size leaves out as measuring the operator's site (measuresTheOperatorsSite, ADR-489).
 //
 //   node --test src/test/docs/check-claims.test.mjs
 
@@ -520,6 +521,18 @@ test("700 methods annotated as tests across the sources pass the suite's size, a
     state: "WARN",
     detail: "701 test methods under src/test/java, 1 past the reference of 700: look for tests to cut when the suite is next cut",
   });
+});
+
+test("a class named neither Test nor IT and tagged confluence measures the operator's site and is left out of the suite's size, and no other is (ADR-489)", async () => {
+  const { measuresTheOperatorsSite } = await lib();
+  const tagged = `@Tag("confluence")\nclass X {\n${tests(1)}}\n`;
+  const untagged = `class X {\n${tests(1)}}\n`;
+  assert.equal(measuresTheOperatorsSite("ATitleDifferingOnlyByCaseOnTheSite.java", tagged), true);
+  assert.equal(measuresTheOperatorsSite("PublishUpdatesOneTreeInPlaceIT.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("PublishTest.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("FooTests.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("TestFoo.java", tagged), false);
+  assert.equal(measuresTheOperatorsSite("ATitleDifferingOnlyByCaseOnTheSite.java", untagged), false);
 });
 
 const RETIRED = "docs/retired-tests.txt";

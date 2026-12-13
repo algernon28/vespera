@@ -1,5 +1,7 @@
 # ADR-368 — The test suite holds at most seven hundred tests, and seven integration tests
 
+> **Partly amended — see [ADR-489](0489-a-class-measuring-the-operators-confluence-site-is-a-third-kind-of-test-run-only-where-it-is-named.md).** Of §3: besides the unit tests and the seven integration tests, a class that measures how the operator's own Confluence site answers is a third kind, neither: its name ends in neither `Test` nor `IT` and matches none of the names surefire or failsafe take by default (`Test*`, `*Test`, `*Tests`, `*TestCase`, `IT*`, `*IT`, `*ITCase`), it is tagged `confluence`, neither the unit run nor `verify` runs it, and it is run only where named by `-Dtest`. It is not one of the seven, and its methods do not count toward §1's reference. `ATitleDifferingOnlyByCaseOnTheSite` is the first. The rest of this record stands.
+
 - **Date**: 2026-11-08
 - **Status**: accepted on 2026-11-08.
 - **Settles**: the size of the Java test suite, which the operator asked to be cut to no more than six or seven hundred tests, its integration tests to the fewest the build needs.
