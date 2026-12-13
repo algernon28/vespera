@@ -3708,6 +3708,18 @@ public final class Adr {
             + "0485-a-language-tree-retitled-on-the-site-is-left-beside-a-new-tree-and-a-profile-title-change-still-retitles-it-in-place.md";
 
     /**
+     * ADR-486 -- Earlier deliverables also lists, after the rows read from the kept copies and in the order of their
+     * paths, each folder under the working directory's deliverable folder, and the deliverable root in use, whose
+     * marker can be read and names a generation run no kept run's copy reached, holding a destination's list: no
+     * invocation, no date, never the latest, its writing unknown to the window; a run a kept copy says is not finished
+     * still has no row; chosen, it offers its own boxes and Publish starts publish --deliverable with the folder,
+     * absolute, after the confirmation naming it (amends ADR-439 sections 6 and 7, ADR-479 section 6, ADR-484 section
+     * 7, and ADR-345 section 4).
+     */
+    public static final String EARLIER_DELIVERABLES_LISTS_A_DELIVERABLE_FOLDER_NO_KEPT_REPORT_NAMES = FILE
+            + "0486-earlier-deliverables-lists-a-deliverable-folder-no-kept-report-names-and-publish-names-it-by-its-folder.md";
+
+    /**
      * ADR-487 -- Publish checks the profile's Confluence values before the API token, by a copy of ConfluenceSite's rule
      * the window holds: a missing confluenceEmail is asked beside the token in one dialog and saved in the profile before
      * the publish starts; a missing site, space or parent, or a parent named twice, disables and unticks Confluence's

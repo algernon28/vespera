@@ -54,10 +54,10 @@ public final class ChildCommand {
             new Argument("publish", "to", "publish-to",
                     "The boxes beside Publish, one for each destination drawn; never a launch value."),
             new Argument("publish", "invocation", "earlier-deliverables",
-                    "The row chosen in Earlier deliverables, where one is (ADR-439 §7)."),
-            new Argument("publish", "deliverable", "",
-                    "Never passed: a deliverable folder is named on the command line; the window publishes what"
-                            + " Earlier deliverables lists (ADR-484 §7)."),
+                    "The row chosen in Earlier deliverables that a kept report names (ADR-439 §7)."),
+            new Argument("publish", "deliverable", "earlier-deliverables",
+                    "The row chosen in Earlier deliverables that no kept report names, by its folder, absolute"
+                            + " (ADR-486)."),
             new Argument("publish", "db-dir", "vespera.working-dir", "As for run; Publish stands in the action row."),
             new Argument("serve", "db-dir", "",
                     "Never passed: the window starts no vespera serve, a reader's server being a command the operator"
@@ -206,6 +206,37 @@ public final class ChildCommand {
      */
     public static ChildCommand publish(Path java, Path jar, LaunchValues values, List<String> destinations,
             String invocation) {
+        checked(values, destinations);
+        boolean named = invocation != null && !invocation.isEmpty();
+        if (named && !INVOCATION_ID.matcher(invocation).matches()) {
+            throw new IllegalArgumentException(INVOCATION_REFUSED);
+        }
+        return new ChildCommand(java, jar, values, Path.of(values.workingDirectory()),
+                named ? List.of("publish", "--invocation", invocation, "--to", String.join(",", destinations))
+                        : List.of("publish", "--to", String.join(",", destinations)),
+                "publish", Map.of());
+    }
+
+    /**
+     * {@code publish --deliverable <folder> --to <destinations>}, the folder absolute and normalised, {@code --to}
+     * staying the last of the command's own arguments (ADR-486).
+     *
+     * @throws IllegalArgumentException as {@link #publish} does for the values and destinations, or with a line of its
+     *     own where {@code folder} is null
+     */
+    public static ChildCommand publishDeliverable(Path java, Path jar, LaunchValues values, List<String> destinations,
+            Path folder) {
+        if (folder == null) {
+            throw new IllegalArgumentException("no deliverable folder was named");
+        }
+        checked(values, destinations);
+        return new ChildCommand(java, jar, values, Path.of(values.workingDirectory()),
+                List.of("publish", "--deliverable", folder.toAbsolutePath().normalize().toString(), "--to",
+                        String.join(",", destinations)),
+                "publish", Map.of());
+    }
+
+    private static void checked(LaunchValues values, List<String> destinations) {
         values.refusalToLabel().ifPresent(line -> {
             throw new IllegalArgumentException(line);
         });
@@ -215,14 +246,6 @@ public final class ChildCommand {
         if (!DESTINATIONS.containsAll(destinations)) {
             throw new IllegalArgumentException("a destination outside the ones the control panel offers was named");
         }
-        boolean named = invocation != null && !invocation.isEmpty();
-        if (named && !INVOCATION_ID.matcher(invocation).matches()) {
-            throw new IllegalArgumentException(INVOCATION_REFUSED);
-        }
-        return new ChildCommand(java, jar, values, Path.of(values.workingDirectory()),
-                named ? List.of("publish", "--invocation", invocation, "--to", String.join(",", destinations))
-                        : List.of("publish", "--to", String.join(",", destinations)),
-                "publish", Map.of());
     }
 
     /**

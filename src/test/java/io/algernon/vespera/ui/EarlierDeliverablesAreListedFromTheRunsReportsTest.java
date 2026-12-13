@@ -131,7 +131,7 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
 
     @Test
     @Story("The window lists the earlier deliverables of a working folder")
-    @DisplayName("A working folder with no logs, or with a label's report alone, lists nothing")
+    @DisplayName("A working folder with no logs, or with a label's report alone, lists nothing where no folder there carries a marker")
     void aFolderKeepingNoRunsReportListsNothing() throws IOException {
         List<EarlierDeliverable> noLogs = EarlierDeliverable.of(workingDirectory, ROME);
         unnamedTree(FIRST, "confluence");
@@ -139,7 +139,8 @@ class EarlierDeliverablesAreListedFromTheRunsReportsTest {
 
         List<EarlierDeliverable> aLabelsAlone = EarlierDeliverable.of(workingDirectory, ROME);
 
-        claim("nothing is listed with no logs folder, nor with a label's copy alone though a tree stands",
+        claim("nothing is listed with no logs folder, nor with a label's copy alone though a tree with no marker"
+                        + " stands",
                 () -> {
                     assertThat(noLogs).isEmpty();
                     assertThat(aLabelsAlone).isEmpty();
