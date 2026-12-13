@@ -351,7 +351,10 @@ shape, also writing them to `target/titles-differing-only-by-case.md`. Row 10 re
 page holds, and is not measured for a pair where that is refused. ADR-480 compares a root page's titles character
 for character and leaves the create and the search unmeasured ("What this does not decide", a site that compares
 titles regardless of case); a decision on that is to rest on these rows once they are pasted here. Neither
-`./mvnw test` nor `./mvnw verify` runs it, and it is skipped where a variable is unset. With the variables of a publish on the command line set in the shell (run the working directory's
+`./mvnw test` nor `./mvnw verify` runs it, and it is skipped where a variable is unset: it is the first of
+[ADR-489](../adr/0489-a-class-measuring-the-operators-confluence-site-is-a-third-kind-of-test-run-only-where-it-is-named.md)'s
+third kind of test, a class measuring the operator's own site, which asserts nothing of the site's answers, only that
+the pages it made are moved to the trash. With the variables of a publish on the command line set in the shell (run the working directory's
 `confluence-env.sh`, or `confluence-env.ps1`), from the repository's root:
 
 ```

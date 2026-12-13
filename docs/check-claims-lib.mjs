@@ -249,6 +249,15 @@ export function testMethodCount(texts) {
 }
 
 /**
+ * Whether a source file under src/test/java is a class measuring the operator's own Confluence site (ADR-489): its name
+ * ends in neither Test nor IT, and it is tagged `confluence`. Its methods are not counted toward the reference (§4).
+ */
+export function measuresTheOperatorsSite(fileName, text) {
+  const simple = String(fileName).replace(/\.java$/, "");
+  return !/(?:Test|IT)$/.test(simple) && /^\s*@Tag\("confluence"\)/m.test(String(text));
+}
+
+/**
  * { state, detail } of the claim of the suite's size, given the text of each source file under `dir`: WARN past
  * `reference`, which fails nothing, else PASS, each naming the count and the reference (ADR-369 §2).
  */

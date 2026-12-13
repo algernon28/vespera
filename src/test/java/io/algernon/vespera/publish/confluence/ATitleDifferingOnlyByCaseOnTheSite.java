@@ -4,11 +4,13 @@ import static io.algernon.vespera.TestSteps.claim;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.algernon.vespera.Adr;
 import io.algernon.vespera.publish.confluence.ConfluenceApi.Reply;
 import io.algernon.vespera.publish.confluence.ConfluenceApi.SitePage;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.qameta.allure.Issue;
+import io.qameta.allure.Link;
 import io.qameta.allure.Story;
 import java.io.IOException;
 import java.io.InputStream;
@@ -76,11 +78,14 @@ import tools.jackson.databind.json.JsonMapper;
  * cell for its pair not measured, with that reply, a refusal of the lower-case title being then no answer about the
  * title.
  *
- * <p>Its name ends in neither {@code Test} nor {@code IT}: neither {@code ./mvnw test} nor {@code ./mvnw verify} runs
- * it, and the seven integration tests ADR-368 §3 keeps stay seven. It runs only where named, by {@code -Dtest}.
+ * <p>It is the first of ADR-489's third kind of test, a class measuring the operator's own Confluence site, neither a
+ * unit test nor one of ADR-368 §3's integration tests. Its name ends in neither {@code Test} nor {@code IT}: neither
+ * {@code ./mvnw test} nor {@code ./mvnw verify} runs it, and the seven integration tests ADR-368 §3 keeps stay seven,
+ * its method counted toward neither them nor the suite's reference of 700. It runs only where named, by {@code -Dtest}.
  */
 @Epic("Operation")
 @Feature("The publish")
+@Link(name = "ADR-489", url = Adr.A_CLASS_MEASURING_THE_OPERATORS_SITE_IS_A_THIRD_KIND_OF_TEST, type = "adr")
 @Issue("1025")
 @Tag("confluence")
 class ATitleDifferingOnlyByCaseOnTheSite {
