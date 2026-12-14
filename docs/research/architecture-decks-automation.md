@@ -120,9 +120,9 @@ Each row packs the two versions together with `git pack-objects --window=250` an
 | #948's briefing: the author's PowerPoint sessions up to 4 December, then #948's scripted edits | 127, plus 11 added and 16 removed | 1,500,892 |
 | The PNG, `745069f6` → `b2de8cfc` | — | 142,134: no delta, the whole file |
 
-The repository's pack is 36.6 MiB. Main's first-parent history has 123 commits in the 20 days since 14 November, 6.2 a day.
+The repository's pack is 36.6 MiB. Main's first-parent history has 123 commits from 15 November to 13 December: 30 days, 20 of them with a commit; 4.1 a calendar day, 6.2 a day with a commit.
 
-**A writer would put the volatile counts in on every push.** Slide 23's counts change with every push. Rewriting them each time costs about 10 KB × 6.2 a day, roughly 22 MB a year.
+**A writer would put the volatile counts in on every push.** Slide 23's counts change with every push. Rewriting them each time costs about 10 KB × 4.1 a day, about 15 MB a year (22 MB at the rate of days with a commit).
 
 **"Only at a release" is no cheaper.** [ADR-444](../adr/0444-the-release-version-is-computed-from-git-and-the-records-merged-since-the-last-tag-and-every-push-to-main-is-released.md) makes every push to `main` a release, so updating only at a release still means updating on every push.
 
@@ -193,7 +193,7 @@ The repository's pack is 36.6 MiB. Main's first-parent history has 123 commits i
 | | 1. Generate the deck | 2. Template plus data | 3. Detect, do not write | 4. Generate the factual slides, check the rest |
 | --- | --- | --- | --- | --- |
 | **Rendering** | Slides are laid out by coordinates, and nothing checks that text fits without a renderer, which can only approximate PowerPoint (§5) | A longer value, "thirteen" for "twelve", can overflow, and CI cannot say whether it fits at the margin (§5) | Nothing is laid out, so nothing is rendered | As 1 for the generated slides |
-| **Binary diffs** | Every part may be rewritten. Bytes differ between runs (§3) | About 10 KB per update (§4). Writing the volatile counts on each push: about 22 MB a year | None: nothing is written | As 1 and 2 together |
+| **Binary diffs** | Every part may be rewritten. Bytes differ between runs (§3) | About 10 KB per update (§4). Writing the volatile counts on each push: about 15 MB a year (22 MB at the rate of days with a commit) | None: nothing is written | As 1 and 2 together |
 | **Trigger** | Has to be chosen | Has to be chosen | None needed: it runs where `docs/check-claims.mjs` runs, on every pull request and push and daily, and a change matters exactly when it changes a checked fact | Has to be chosen for the writer, none for the check |
 | **Hand edits** | The 24 speaker notes, 11,418 characters, and 17,060 characters of slide text move into code. A later PowerPoint edit, as in #951, is lost at the next generation. The briefing cannot be generated at all | Writes into files people edit in PowerPoint, so a commit made in CI conflicts with them (§4). 36 of the facts sit inside prose (§3) | Touches nothing | Generated slides have to be merged into a hand-made deck. python-pptx 1.0.2 has no API to copy a slide from one presentation into another (SOURCE: its API; NOT MEASURED beyond that) |
 | **The PNG** | Needs a renderer in CI (§5) | Needs a renderer in CI (§5) | The fingerprint check (§6), or no PNG check | Needs a renderer in CI (§5) |
@@ -206,7 +206,7 @@ The repository's pack is 36.6 MiB. Main's first-parent history has 123 commits i
 
 **Where the evidence comes from:**
 
-- **Measured:** the probe catches the module, job step, exception, verdict, version and cited-path drift on the day it happens, in 90 ms, with no dependency. It needs no renderer and writes no binary file.
+- **Measured:** the probe catches module, job step, exception and verdict drift on the day it happened (§2's replay), and the stale cited path at bad7c44; version drift was not exercised. It runs in 90 ms, with no dependency. It needs no renderer and writes no binary file.
 - **Measured:** every writer either churns about 10 KB per push in a file that cannot be merged, or rewrites prose and speaker notes a person wrote. The briefing is edited in PowerPoint and cannot take a writer at all.
 - **Measured:** LibreOffice renders the decks closely, but not exactly as PowerPoint does: 0.33% of pixels on slide 4 with Gelasio, and one line breaks differently. So no option can verify text fit in CI.
 - **Inferred:** catching drift on the day it happens is what was missing. The deck was stale when it was committed and stayed stale for three weeks.
