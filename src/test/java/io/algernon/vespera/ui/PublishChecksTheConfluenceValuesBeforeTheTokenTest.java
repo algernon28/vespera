@@ -82,6 +82,13 @@ class PublishChecksTheConfluenceValuesBeforeTheTokenTest {
     /** The root page's title typed in the Profile window and left unsaved. */
     private static final String ROOT_TITLE_EDITED = "Hand-overs {language}";
 
+    /** The email typed in the Profile window and left unsaved, other than the one typed in Publish's dialog. */
+    private static final String EMAIL_EDITED = "edited@example.com";
+
+    /** The Profile window's refusal of a Save of the email, the file having changed it since the form was drawn (ADR-330 §5). */
+    private static final String THE_EMAIL_CHANGED_SINCE_DRAWN = ProfileKey.CONFLUENCE_EMAIL.key() + " is not saved:"
+            + " profile.yaml has changed this value since the page was drawn; look at it and save again";
+
     /** The provenance the test states its values with, and the one the window saves a value it changed with (ADR-343 §2). */
     private static final String THE_TESTS_PROVENANCE = "set by the test";
 
@@ -480,6 +487,81 @@ class PublishChecksTheConfluenceValuesBeforeTheTokenTest {
                         .containsExactly(true, Optional.of(AnEmailCheckingChildForTests.AS_EXPECTED)));
     }
 
+    /**
+     * ADR-487 §4's edit of {@code confluenceEmail} itself: the email typed in Publish's dialog is a value the file changed
+     * since the form was drawn, so the question's Save is refused for the edit as ADR-330 §5 refuses one, the form kept;
+     * the publish starts with the email typed; and Discard, at the next load, draws the email typed.
+     */
+    @Test
+    @Story("Publish asks for a missing email with the token, and saves it")
+    @Link(name = "ADR-389", url = Adr.THE_PROFILE_IS_EDITED_IN_A_WINDOW_OF_ITS_OWN, type = "adr")
+    @Link(name = "ADR-473", url = Adr.A_LOAD_DISABLES_THE_PROFILE_FORM_UNTIL_ITS_SNAPSHOT_IS_DRAWN, type = "adr")
+    @Link(name = "ADR-330", url = Adr.THE_CONTROL_PANEL_EDITS_THE_WHOLE_PROFILE_AND_TEN_TECHNICAL_CHOICES_SHIP_AS_PRESETS, type = "adr")
+    @DisplayName("With an edit of the email unsaved in the Profile window, the email typed with the token is saved, Save is refused for the edit, the form keeping it, and the publish starts with the email typed; Discard at the next load draws the email typed")
+    void anEditOfTheEmailUnsavedIsRefusedBySaveAndDiscardDrawsTheEmailTyped(@TempDir Path folder) throws Exception {
+        Path working = aWorkingDirectoryDrawing(folder, "confluence");
+        Path profile = aProfile(working, Map.of(ProfileKey.CONFLUENCE_BASE_URL, SITE,
+                ProfileKey.CONFLUENCE_SPACE_KEY, SPACE, ProfileKey.CONFLUENCE_FOLDER_TITLE, PARENT_TITLE));
+        String seedFolder = Files.createDirectories(folder.resolve("seed")).toString();
+        ControlPanelState state = aStateOver(folder, working, new ChildRuntime(java(), emailCheckingJar()));
+        String emailField = "profile-" + ProfileKey.CONFLUENCE_EMAIL.key();
+
+        boolean ended;
+        Optional<Ending> ending;
+        String formAfterSave;
+        String outcomeAfterSave;
+        String formAfterDiscard;
+        List<AnsweringDialogs.Chose> choices;
+        try (WindowForTests window = WindowForTests.shown(state)) {
+            window.dialogs.emailAndTokenTyped = Optional.of(new Dialogs.EmailAndToken(EMAIL_TYPED, TOKEN));
+            window.dialogs.chosen = Optional.of("Save");
+            window.awaiting(PublishChecksTheConfluenceValuesBeforeTheTokenTest::confluenceBox,
+                    ENABLED_AND_TICKED::equals);
+            window.openProfile();
+            window.actOnProfile(root -> WindowForTests.node(root, emailField, TextInputControl.class)
+                    .setText(EMAIL_EDITED));
+            // another program writes the seed folder: Seed folder's row showing it is the snapshot of the load that
+            // follows the email saved, drawn, and the form kept is read after it (ADR-473 §5)
+            written(profile, ProfileKey.SEED_FOLDER, seedFolder);
+            window.act(root -> WindowForTests.node(root, "publish", Button.class).fire());
+            ended = WindowForTests.within(() -> state.ending().isPresent());
+            ending = state.ending();
+            window.awaiting(root -> WindowForTests.node(root, "seed-" + ProfileKey.SEED_FOLDER.key(),
+                    TextInputControl.class).getText(), seedFolder::equals);
+            formAfterSave = window.readProfile(root -> WindowForTests.node(root, emailField, TextInputControl.class)
+                    .getText());
+            outcomeAfterSave = window.readProfile(root -> WindowForTests.node(root, "profile-outcome",
+                    TextInputControl.class).getText());
+
+            window.dialogs.chosen = Optional.of("Discard");
+            loadTheFilesAgain(window);
+            formAfterDiscard = window.awaitingProfile(root -> WindowForTests.node(root, emailField,
+                    TextInputControl.class).getText(), EMAIL_TYPED::equals);
+            choices = List.copyOf(window.dialogs.choices);
+        }
+        Optional<ProfileEdit.Stated> emailStated = Optional.ofNullable(
+                ProfileEdit.read(Files.readString(profile, StandardCharsets.UTF_8)).get(ProfileKey.CONFLUENCE_EMAIL));
+
+        claim("the question about the edit unsaved was asked at the load that followed the email saved, answered Save,"
+                        + " and at the next load, answered Discard, each time in its title, sentence and three answers",
+                () -> assertThat(choices).containsExactly(THE_QUESTION, THE_QUESTION));
+        claim("Save was refused for the email edited, profile.yaml having changed it since the form was drawn, and the"
+                        + " Profile window says so",
+                () -> assertThat(outcomeAfterSave).isEqualTo(THE_EMAIL_CHANGED_SINCE_DRAWN));
+        claim("the form still holds the email edited, unsaved",
+                () -> assertThat(formAfterSave).isEqualTo(EMAIL_EDITED));
+        claim("the publish started whatever the answer, its child finding the email typed in the dialog in profile.yaml"
+                        + " and the token in its environment: it exits " + AnEmailCheckingChildForTests.AS_EXPECTED
+                        + " where it found both, " + AnEmailCheckingChildForTests.NO_EMAIL + " where profile.yaml"
+                        + " stated no email and " + AnEmailCheckingChildForTests.NOT_AS_EXPECTED + " otherwise",
+                () -> assertThat(List.of(ended, ending.map(Ending::exitCode)))
+                        .containsExactly(true, Optional.of(AnEmailCheckingChildForTests.AS_EXPECTED)));
+        claim("Discard drew the email typed in the dialog in the form, in place of the edit",
+                () -> assertThat(formAfterDiscard).isEqualTo(EMAIL_TYPED));
+        claim("and profile.yaml states the email typed, saved as set in the control panel, never the edit",
+                () -> assertThat(emailStated).contains(new ProfileEdit.Stated(EMAIL_TYPED, SET_IN_THE_CONTROL_PANEL)));
+    }
+
     @Test
     @Story("A Confluence value the profile lacks disables Confluence's box")
     @Link(name = "ADR-439", url = Adr.A_PUBLISH_MAY_NAME_AN_EARLIER_RUN_BY_ITS_INVOCATION, type = "adr")
@@ -649,6 +731,17 @@ class PublishChecksTheConfluenceValuesBeforeTheTokenTest {
             }
         }
         return Files.writeString(working.resolve(ProfileEdit.FILE_NAME), text.orElseThrow(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Has the control panel load the working directory's files again, as Seed folder's Save does after it saves, which
+     * here writes nothing, the row being as the file stated it when it was loaded (as in {@link TheProfileWindowTest}).
+     */
+    private static void loadTheFilesAgain(WindowForTests window) throws Exception {
+        window.act(root -> {
+            WindowForTests.section(root, "seed-folder").setExpanded(true);
+            WindowForTests.node(root, "seed-folder-save", Button.class).fire();
+        });
     }
 
     /** Writes {@code value} for {@code key} into {@code profile}, as another program does, with the test's provenance. */
